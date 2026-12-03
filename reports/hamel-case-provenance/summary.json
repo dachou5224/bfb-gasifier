@@ -1,0 +1,16 @@
+{
+  "source_records": 29,
+  "source_fields": 574,
+  "legacy_fields": 2272,
+  "status_counts": {
+    "text_not_rechecked": 486,
+    "consistent": 437,
+    "unverified": 954,
+    "missing_or_placeholder": 232,
+    "conflict": 25,
+    "source_dash": 20,
+    "adr_override": 2,
+    "decision_not_rechecked": 62,
+    "cited_not_rechecked": 54
+  }
+}

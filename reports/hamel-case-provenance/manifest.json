@@ -1,0 +1,92 @@
+[
+  {
+    "file_path": "data/validation_cases.json",
+    "sha256": "153a102677fa45f8725dfacbc49a99d3f572ec7a94c1481897ef5742c80e1095",
+    "bytes": 93323
+  },
+  {
+    "file_path": "data/cases/vtt_pressurized.json",
+    "sha256": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+    "bytes": 98955
+  },
+  {
+    "file_path": "data/cases/wsv400.json",
+    "sha256": "001ac9e965953e40687723cba98ef5c3909113e8c278489d798e13287c7b126a",
+    "bytes": 26881
+  },
+  {
+    "file_path": "docs/_2001_VDI-Dis._Mathematische Modellierung und experimentelle Untersuchung der Vergasung verschiedener fester Brennstoffe.pdf",
+    "sha256": "1e1a83a1e87c7de45f20811fe3322aa4d036c541d1c45a63cb845ddcb30990ef",
+    "bytes": 9782600
+  },
+  {
+    "file_path": "refs/hamel/pages/072.txt",
+    "sha256": "0ec2012c06de79fbc3fbaedfef7f84681514cbf2b76b8e007d98521e6510fad0",
+    "bytes": 4682
+  },
+  {
+    "file_path": "refs/hamel/pages/072.png",
+    "sha256": "85217ad37dba95babf2fa9bdf53120afa09453d6f54f3bc4102edf789199d221",
+    "bytes": 239529
+  },
+  {
+    "file_path": "refs/hamel/pages/073.txt",
+    "sha256": "d298d47a3ef8602e70fcf3f68da20ec5dc659334603e1fd9e8014fc2a1bd7647",
+    "bytes": 3032
+  },
+  {
+    "file_path": "refs/hamel/pages/073.png",
+    "sha256": "e9456384e5a668ff1ac6a1ba64c8fd91ca3a225de64bb2efe7c1ea1cdf86a77d",
+    "bytes": 199969
+  },
+  {
+    "file_path": "refs/hamel/pages/074.txt",
+    "sha256": "b6485d2ad0dc1e2a9965010db0eda579ed6b6c4b2e9af6313f9c7e5812b2454f",
+    "bytes": 3860
+  },
+  {
+    "file_path": "refs/hamel/pages/074.png",
+    "sha256": "f7a0e899ca72e16875d8090c20b89b269735583a0574876e545d0de861d508e8",
+    "bytes": 229333
+  },
+  {
+    "file_path": "refs/hamel/pages/076.txt",
+    "sha256": "9ca460ad053a20ae4f90b8ea7ec6883d376a27314a03087c8d78395674600209",
+    "bytes": 3324
+  },
+  {
+    "file_path": "refs/hamel/pages/076.png",
+    "sha256": "1b4f93ef39baa31e73dda49c46a12fdcb242c9e009c9ab3877dd2a9c8a2c4149",
+    "bytes": 214242
+  },
+  {
+    "file_path": "refs/hamel/pages/077.txt",
+    "sha256": "4350b4b4b349919ef60a66c61b0936755a69a6b917f39416e4a9b4685deaa1f6",
+    "bytes": 3936
+  },
+  {
+    "file_path": "refs/hamel/pages/077.png",
+    "sha256": "4bbb9f6eed5fd8124a30c586b8b021212ac27490364c3b6cf70d58a3fd537f41",
+    "bytes": 235113
+  },
+  {
+    "file_path": "refs/hamel/pages/079.txt",
+    "sha256": "68574c0daa7a5b35c26a6e547fff1ee8090c062356cb1e7f973e09bd40e7ca17",
+    "bytes": 3502
+  },
+  {
+    "file_path": "refs/hamel/pages/079.png",
+    "sha256": "de2aca57bf1c6e971684d5a8a6a59f49c18db362adcfbb8ab775ba0e7edc79ec",
+    "bytes": 206118
+  },
+  {
+    "file_path": "refs/hamel/pages/081.txt",
+    "sha256": "7db05217f450e3f4581dfdc4907e86dc7ba457945c6d5b99e198fa9bc9d0b9cd",
+    "bytes": 2816
+  },
+  {
+    "file_path": "refs/hamel/pages/081.png",
+    "sha256": "911543803f9b0f90b8e8a4802d871574f8f76c50e3a958a0e1014155abce0ad9",
+    "bytes": 178208
+  }
+]

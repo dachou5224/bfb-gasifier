@@ -1,0 +1,6 @@
+# 含原文逐字段摘录的完整数据包仅本地保留（CHARTER §11）。
+hamel_records.json
+hamel_records.jsonl
+legacy_field_audit.jsonl
+unverified.json
+verification.json
