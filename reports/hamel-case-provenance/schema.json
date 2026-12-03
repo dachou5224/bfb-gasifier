@@ -1,0 +1,115 @@
+{
+  "scope": "Hamel 第7章既有 HTW 与类HTW BFB 数据审计；表7.1–7.4全部29工况",
+  "record_key": [
+    "plant",
+    "simulation_id"
+  ],
+  "units": {
+    "pressure": {
+      "field": "pressure_Pa",
+      "raw_unit": "MPa",
+      "target_unit": "Pa",
+      "factor": 1000000.0
+    },
+    "feed": {
+      "field": "fuel_mass_flow",
+      "raw_unit": "kg/h",
+      "target_unit": "kg/s",
+      "factor": 0.0002777777777777778
+    },
+    "primary": {
+      "field": "primary_air_volume_flow",
+      "raw_unit": "m3(VN)/h",
+      "target_unit": "m3(VN)/s",
+      "factor": 0.0002777777777777778
+    },
+    "secondary": {
+      "field": "secondary_air_volume_flow",
+      "raw_unit": "m3(VN)/h",
+      "target_unit": "m3(VN)/s",
+      "factor": 0.0002777777777777778
+    },
+    "steam": {
+      "field": "steam_mass_flow",
+      "raw_unit": "kg/h",
+      "target_unit": "kg/s",
+      "factor": 0.0002777777777777778
+    },
+    "lambda": {
+      "field": "lambda_o2",
+      "raw_unit": "1",
+      "target_unit": "1",
+      "factor": 1
+    },
+    "recycle": {
+      "field": "recirculation",
+      "raw_unit": "1",
+      "target_unit": "1",
+      "factor": 1
+    },
+    "water": {
+      "field": "moisture_mass_fraction",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "ash": {
+      "field": "ash_mass_fraction_wf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "vm": {
+      "field": "volatiles_mass_fraction_waf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "fuel": {
+      "field": "fuel_name",
+      "raw_unit": "text",
+      "target_unit": "text",
+      "factor": 1
+    },
+    "agent": {
+      "field": "gasifying_agent",
+      "raw_unit": "text",
+      "target_unit": "text",
+      "factor": 1
+    },
+    "C": {
+      "field": "carbon_mass_fraction_wf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "H": {
+      "field": "hydrogen_mass_fraction_wf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "O": {
+      "field": "oxygen_mass_fraction_wf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "N": {
+      "field": "nitrogen_mass_fraction_wf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    },
+    "S": {
+      "field": "sulfur_mass_fraction_wf",
+      "raw_unit": "Gew.-%",
+      "target_unit": "kg/kg",
+      "factor": 0.01
+    }
+  },
+  "missing": "null + 原始短横；不默认为零",
+  "deduplication": "表7.2续表不另算装置；同表同列燃料合并单元格分配给各工况，保留列号",
+  "evidence": "每个非空 data 字段对应 provenance；原页图像为数值依据，quote为既有OCR连续原文；文本匹配不证明数值或列归属",
+  "excluded": "模型写回、验收判据调整、重新数字化整幅曲线、外部文献补充值和ADR重新裁定"
+}
