@@ -283,6 +283,8 @@ T19（PR #78）、T20（PR #77）、T21（PR #86）已合并。T22 代码已交�
 
 ## 已知风险
 
+- **偏离检查的 `skill_mismatch` 信号（2026-12-03，目标所有者裁定：忽略）**：`tools/drift_check.py` 比较 `.claude/skills` 与 `.cursor/skills` 中的同名 `SKILL.md`。本机新装的 8 个 skill（`credentials`、`literature-search-arxiv`／`-biorxiv`／`-europepmc`／`-openalex`、`scientific-citation-checker`、`scientific-dataset-curator`、`uv`）只装进了 `.cursor/skills`（并镜像到 `.agents/skills`），未装进 `.claude/skills`，故该信号持续触发。**这是本机工具安装产物，不是仓库内容**：三个目录中只有 `hamel-source-check` 被 git 跟踪且两边一致，其余 8 个均未跟踪。**两点须记住**：① 该项是脚本多出的检查，**不在 CHARTER §9 的列举清单内**；② 加进 `.gitignore` **无法**消除它（脚本直接读文件系统，不看 git）。彻底消除只能三选一：镜像到 `.claude/skills`、从 `.cursor/skills` 移除、或按章程修订该检查（后者需目标所有者批准）。**当前裁定为忽略**，交接时不再逐次排查。
+
 - Hamel 原文、`docs/hamel_submodels/` 仅本地保留；本地备份位于 `~/bfb-gasifier-local-backup-2026-10-13/`（含清单与 SHA256）。
 - 本地文献（均不入库，CHARTER §11）：`docs/kurkela1992.pdf`（`KURKELA_1992`，Hamel 表 7.2 的数据来源，SHA256 前缀 6f7a4c0d93ab）、`docs/VTTPubl.249_Part2.pdf`（Hamel 未引用，按上条批准范围使用）。`docs/VTT161_part1.pdf`（`KURKELA_1991`，VTT Publications 161，Hamel 引用，扫描件，SHA256 前缀 6cc286c8a9bb；记录的是 1991–1992 年试验，与表 7.2 的 1988–1990 年试验时期不同，装置数据使用前须核对）；另有 Hamel 未引用、目前未批准使用的 `docs/kurkela1992_part2.pdf`（KURKELA_1992 的 Part II，氮化合物，SHA256 前缀 a17bcc95582a）和 `docs/VTT_part3.pdf`（VTT Publications 291，麦秆与煤，SHA256 前缀 db3a7c4d5a91）。
 - 原文页面图像与逐页全文在主目录 `refs/hamel/pages/`（仅本地）。原扫描 113 页；印刷页 152–153（Bild 7.20、7.21）由补页编为 PDF 114，不插入原页序。PDF 84、85 重复扫描 S.148–149。页码一律以 `refs/hamel/index.json` 为准，不按固定偏移换算。补页 PDF 与页面图像都不入库。
