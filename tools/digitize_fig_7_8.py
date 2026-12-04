@@ -170,7 +170,6 @@ def composition(ink, cal):
         raise SystemExit("曲线追踪串线，停止写读数")
     return series, [round(v, 4) for v in seed]
 
-
 def _follow_temp(ink, cal, xi0, t0, xi_a, xi_b):
     left, right = int(cal["temp_x_px"][0]) + 8, int(cal["temp_x_px"][-1]) - 8
     y = _y(cal, xi0)
@@ -203,9 +202,7 @@ def temperature(ink, cal):
             buckets.setdefault(key, []).append(_kelvin(cal, x))
     return {k: float(np.median(v)) for k, v in buckets.items()}
 
-
 def oxygen(ink, cal, ch4):
-    """O2 只在底部、且位于 CH4 左侧至少 0.008 时单列。"""
     left, right = int(cal["mol_x_px"][0]) + 6, int(cal["mol_x_px"][1])
     found = {}
     for xi in np.round(np.arange(0.04, 0.10, 0.02), 2):
@@ -257,8 +254,11 @@ def main():
     doc = digitize()
     if args.check:
         saved = json.loads(OUT.read_text(encoding="utf-8"))
+        new_pts, old_pts = doc["points"], saved["points"]
+        if len(new_pts) != len(old_pts) or [r["xi"] for r in new_pts] != [r["xi"] for r in old_pts]:
+            raise SystemExit(f"点数或 ξ 不一致：复算 {len(new_pts)}，文件 {len(old_pts)}")
         bad = []
-        for new, old in zip(doc["points"], saved["points"]):
+        for new, old in zip(new_pts, old_pts):
             for key, val in new.items():
                 other = old.get(key)
                 tol = 0.6 if key == "T_K" else 0.002
