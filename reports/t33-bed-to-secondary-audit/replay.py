@@ -173,18 +173,19 @@ def _cone(frozen, state, result, target, gaps):
     rows = []
     for k in range(count):
         mig_in = float(mig_f[k + 1] + mig_h[k + 1]) if k + 1 < count else 0.0
-        dropped = float(frozen.theta_down[cell - 1, k] * (result.char_migration_free_kg_s[cell - 1, k + 1] + result.char_migration_hover_kg_s[cell - 1, k + 1])) if k + 1 < count else 0.0
         up, down = float(frozen.theta_up[cell, k]), float(frozen.theta_down[cell, k])
-        gen_f, gen_h = float(frozen.char_gen_free_kg_s[cell, k]), float(frozen.char_gen_hover_kg_s[cell, k])
-        free_res = float(free_in[k]) + gen_f - float(outflow[k]) - float(cons_f[k]) - float(mig_f[k]) + (1.0 - up - down) * mig_in
-        hover_res = float(hover_in[k]) + gen_h - float(cons_h[k]) - float(mig_h[k]) - float(drift[k]) + up * mig_in + dropped
-        gaps.append(_norm(free_res - target[("freeboard", cell, "free", k)], float(free_in[k]), gen_f, float(outflow[k]), float(cons_f[k]), float(mig_f[k]), mig_in))
-        gaps.append(_norm(hover_res - target.get(("freeboard", cell, "hover", k), 0.0), float(hover_in[k]), gen_h, float(cons_h[k]), float(mig_h[k]), float(drift[k]), mig_in, dropped))
-        rows.append({"k": k + 1, "stock_free_kg": float(state.freeboard_char_free_kg[cell, k]), "stock_hover_kg": float(state.freeboard_char_hover_kg[cell, k]),
-                     "from_bed_kg_s": float(from_bed[k]), "in_free_kg_s": float(free_in[k]), "in_hover_kg_s": float(hover_in[k]), "out_free_kg_s": float(outflow[k]),
-                     "gen_free_kg_s": gen_f, "gen_hover_kg_s": gen_h, "consumption_free_kg_s": float(cons_f[k]), "consumption_hover_kg_s": float(cons_h[k]),
-                     "migration_free_kg_s": float(mig_f[k]), "migration_hover_kg_s": float(mig_h[k]), "drift_kg_s": float(drift[k]),
-                     "residual_free_kg_s": free_res, "residual_hover_kg_s": hover_res})
+        dropped = float(frozen.theta_down[cell - 1, k] * (result.char_migration_free_kg_s[cell - 1, k + 1] + result.char_migration_hover_kg_s[cell - 1, k + 1])) if k + 1 < count else 0.0
+        row = {"k": k + 1, "stock_free_kg": float(state.freeboard_char_free_kg[cell, k]), "stock_hover_kg": float(state.freeboard_char_hover_kg[cell, k]),
+               "from_bed_kg_s": float(from_bed[k]), "in_free_kg_s": float(free_in[k]), "in_hover_kg_s": float(hover_in[k]), "out_free_kg_s": float(outflow[k]),
+               "gen_free_kg_s": float(frozen.char_gen_free_kg_s[cell, k]), "gen_hover_kg_s": float(frozen.char_gen_hover_kg_s[cell, k]),
+               "consumption_free_kg_s": float(cons_f[k]), "consumption_hover_kg_s": float(cons_h[k]),
+               "migration_free_kg_s": float(mig_f[k]), "migration_hover_kg_s": float(mig_h[k]), "drift_kg_s": float(drift[k]),
+               "migration_in_free_kg_s": (1.0 - up - down) * mig_in, "migration_in_hover_kg_s": up * mig_in, "dropped_kg_s": dropped}
+        row["residual_free_kg_s"] = row["in_free_kg_s"] + row["gen_free_kg_s"] - row["out_free_kg_s"] - row["consumption_free_kg_s"] - row["migration_free_kg_s"] + row["migration_in_free_kg_s"]
+        row["residual_hover_kg_s"] = row["in_hover_kg_s"] + row["gen_hover_kg_s"] - row["consumption_hover_kg_s"] - row["migration_hover_kg_s"] - row["drift_kg_s"] + row["migration_in_hover_kg_s"] + row["dropped_kg_s"]
+        gaps.append(_norm(row["residual_free_kg_s"] - target[("freeboard", cell, "free", k)], row["in_free_kg_s"], row["gen_free_kg_s"], row["out_free_kg_s"], row["consumption_free_kg_s"], row["migration_free_kg_s"], row["migration_in_free_kg_s"]))
+        gaps.append(_norm(row["residual_hover_kg_s"] - target.get(("freeboard", cell, "hover", k), 0.0), row["in_hover_kg_s"], row["gen_hover_kg_s"], row["consumption_hover_kg_s"], row["migration_hover_kg_s"], row["drift_kg_s"], row["migration_in_hover_kg_s"], row["dropped_kg_s"]))
+        rows.append(row)
     return rows
 def _out(state, zone, cell, name):
     if zone == "bed":
@@ -274,7 +275,6 @@ def _adr0012(frozen, run, result):
             "replay": {"gas": peak(("gas_outflow",)) / n_ref, "solid": peak(("char", "ash")) / m_ref, "energy_inf_W": peak(("temperature",))},
             "t31": run["ratios"], "q_ref_implied_W": peak(("temperature",)) / run["ratios"]["energy"]}
 def _norm(diff, *terms) -> float:
-    scale = sum(float(np.sum(np.abs(np.asarray(term, dtype=float)))) for term in terms)
-    return abs(float(diff)) / max(scale, 1.0)
+    return abs(float(diff)) / max(sum(float(np.sum(np.abs(np.asarray(term, dtype=float)))) for term in terms), 1.0)
 if __name__ == "__main__":
     main()
