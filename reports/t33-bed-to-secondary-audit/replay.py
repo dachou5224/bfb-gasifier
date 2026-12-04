@@ -5,8 +5,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import numpy as np
-from hamel.balances.energy import energy_residual
-from hamel.balances.solid import solid_mass_flow_residual
 from hamel.kinetics.arrhenius import arrhenius_rate_constant
 from hamel.kinetics.common import _particle_count, _sphere_area_m2
 from hamel.kinetics.heterogeneous import r2_steam_gasification_rate
@@ -38,7 +36,7 @@ def main() -> None:
         "identity": identity, "adr0012": _adr0012(frozen, run, result),
         "gas": _gas(frozen, state, result, gaps),
         "energy": _energy(frozen, state, captured, result, gaps),
-        "char_bed": _char(frozen, state, result, gaps),
+        "char_bed": (char := _char(frozen, state, result, gaps))[0], "char_cone": char[1],
         "water": _water(frozen, state, result), "oxygen": _oxygen(frozen, result),
         "carbon": _carbon(state), "r2": _r2(frozen, state, result),
         "tracer": _tracer(frozen, state), "hamel_total_carbon": "缺失", "hamel_cell_char": "缺失",
@@ -47,44 +45,27 @@ def main() -> None:
     ledger["reconstruction_ok"] = bool(gaps) and ledger["reconstruction_max"] <= 1e-10
     OUT.write_text(json.dumps(ledger, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"reconstruction_max={ledger['reconstruction_max']:.3e} ok={ledger['reconstruction_ok']}")
-    print("adr0012", ledger["adr0012"]["replay"], "t31", ledger["adr0012"]["t31"])
 def _load():
     files = {name: SCRATCH / name for name in ("state.npz", "frozen.pkl", "run.json")}
-    vector = np.load(files["state.npz"])["x"]
-    with files["frozen.pkl"].open("rb") as handle:
-        frozen = pickle.load(handle)
+    vector, frozen = np.load(files["state.npz"])["x"], pickle.load(files["frozen.pkl"].open("rb"))
     run = json.loads(files["run.json"].read_text(encoding="utf-8"))
     identity = {
         "files": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()},
         "git": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-        "t31": {"status": run["status"], "rounds": run["rounds"], "iterations": run["iterations"],
-                "elapsed_s": run["elapsed_s"], "ratios": run["ratios"], "measurements": run["measurements"],
-                "heat_w": run["balance"]["heat_w"]},
+        "t31": {"status": run["status"], "rounds": run["rounds"], "iterations": run["iterations"], "elapsed_s": run["elapsed_s"],
+                "ratios": run["ratios"], "measurements": run["measurements"], "heat_w": run["balance"]["heat_w"]},
         "primary_n2_mol_s": float(frozen.primary_feed_mol_s[INDEX["N2"]]), "air_n2_mol_s": AIR_N2,
         "purge_check_mol_s": float(frozen.primary_feed_mol_s[INDEX["N2"]] - 0.07684),
-        "secondary_index": int(frozen.secondary_balance_index), "k_w": float(frozen.k_w_w_m2_k),
-        "hover_closure": frozen.hover_closure,
+        "secondary_index": int(frozen.secondary_balance_index), "k_w": float(frozen.k_w_w_m2_k), "hover_closure": frozen.hover_closure,
     }
     return frozen, unpack_state(vector, frozen), vector, run, identity
 def _patch():
-    box = {"energy": [], "bed": None, "free": None, "wall": {}}
+    box = []
     original = residual_mod.energy_residual
     def record(*args, **kwargs):
-        box["energy"].append([np.asarray(arg, dtype=float).copy() for arg in args])
+        box.append([np.asarray(arg, dtype=float).copy() for arg in args])
         return original(*args, **kwargs)
-    def keep(name):
-        method = getattr(residual_mod._Context, name)
-        def wrapped(self, *args, **kwargs):
-            out = method(self, *args, **kwargs)
-            if name == "_wall":
-                box["wall"][args[0]] = np.asarray(out).copy()
-            else:
-                box["bed" if name == "_bed_enthalpy" else "free"] = out
-            return out
-        setattr(residual_mod._Context, name, wrapped)
     residual_mod.energy_residual = record
-    for name in ("_bed_enthalpy", "_free_enthalpy", "_wall"):
-        keep(name)
     return box
 def _gas(frozen, state, result, gaps):
     slots = {}
@@ -104,52 +85,54 @@ def _gas(frozen, state, result, gaps):
         rows.append({"zone": row["zone"], "cell": row["cell"], "phase": row["phase"], **picked})
     return rows
 def _energy(frozen, state, captured, result, gaps):
-    temperatures = {"bed": state.bed_temperature_k, "freeboard": state.freeboard_temperature_k}
-    walls = {}
-    for zone, temperature in temperatures.items():
-        count, height = len(temperature), frozen.bed_height_m if zone == "bed" else frozen.freeboard_height_m
-        area = [wall_area_m2(zone, i, count, height, frozen.bed_diameter_m, frozen.freeboard_diameter_m) for i in range(count)]
-        walls[zone] = frozen.k_w_w_m2_k * np.array(area) * (temperature - AMBIENT)
-        gaps.append(_norm(np.max(np.abs(walls[zone] - captured["wall"][zone])), walls[zone], captured["wall"][zone]))
-    rebuilt = []
-    for args, zone in zip(captured["energy"], ("bed", "freeboard")):
-        residual = energy_residual(*args).residual_w
-        target = [float(value) for slot, value in zip(result.slots, result.values) if slot.kind == "temperature" and slot.zone == zone]
-        gaps.append(_norm(np.max(np.abs(residual - target)), args[0], args[2], args[3], args[4], args[5]))
-        rebuilt.append(residual)
-    bed_up, bed_down, bed_out, bed_ext = captured["bed"]
-    free_up, free_down, free_ext = captured["free"]
-    rows = []
-    for zone, cell in [("bed", i) for i in range(7, -1, -1)] + [("freeboard", 7), ("freeboard", 6)]:
-        up, down, out, ext, residual, wall = (
-            (bed_up, bed_down, bed_out, bed_ext, rebuilt[0], walls["bed"]) if zone == "bed"
-            else (free_up, free_down, np.zeros(frozen.n_freeboard), free_ext, rebuilt[1], walls["freeboard"]))
+    target = {}
+    for slot, value in zip(result.slots, result.values):
+        if slot.kind == "temperature":
+            target[(slot.zone, slot.balance_index)] = float(value)
+    def gas_at(zone, cell):
         flow = state.bed_gas_mol_s[cell].sum(axis=0) if zone == "bed" else state.freeboard_gas_mol_s[cell]
-        gas_up = _gas_enthalpy(flow, float(temperatures[zone][cell]))
-        rows.append({
-            "zone": zone, "cell": cell, "T_K": float(temperatures[zone][cell]),
-            "H_ext_W": float(ext[cell]), "H_up_W": float(up[cell]), "H_down_W": float(down[cell]),
-            "H_out_W": float(out[cell]), "Q_W": float(wall[cell]), "Q_WU_W": 0.0,
-            "gas_up_W": gas_up, "solid_up_W": float(up[cell] - gas_up), "residual_W": float(residual[cell]),
-            "reaction_W": _heat(result, zone, cell),
-        })
+        temperature = state.bed_temperature_k[cell] if zone == "bed" else state.freeboard_temperature_k[cell]
+        return _gas_enthalpy(flow, float(temperature))
+    rows = []
+    for zone, cells, args in (("bed", range(7, -1, -1), captured[0]), ("freeboard", (7, 6), captured[1])):
+        external, _recycle, up, down, out, wall, _exchanger = args
+        count = len(up)
+        height = frozen.bed_height_m if zone == "bed" else frozen.freeboard_height_m
+        for cell in cells:
+            below = float(up[cell + 1]) if cell + 1 < count else 0.0
+            above = float(down[cell - 1]) if cell > 0 else 0.0
+            ext, upward, downward, leaving = (float(external[cell]), float(up[cell]), float(down[cell]), float(out[cell]))
+            temperature = float(state.bed_temperature_k[cell] if zone == "bed" else state.freeboard_temperature_k[cell])
+            area = wall_area_m2(zone, cell, count, height, frozen.bed_diameter_m, frozen.freeboard_diameter_m)
+            q_formula = float(frozen.k_w_w_m2_k * area * (temperature - AMBIENT))
+            q_used = float(wall[cell])
+            gas_up = gas_at(zone, cell)
+            gas_below = gas_at(zone, cell + 1) if cell + 1 < count else 0.0
+            gas_ext = (_gas_enthalpy(frozen.primary_feed_mol_s, frozen.primary_temperature_k) if cell == count - 1 else 0.0) if zone == "bed" else (_gas_enthalpy(frozen.secondary_feed_mol_s, frozen.secondary_temperature_k) if cell == frozen.secondary_balance_index else gas_at("bed", 0) if cell == count - 1 else 0.0)
+            terms = (ext, below, above, upward, downward, leaving, q_used)
+            rebuilt = ext + below + above - upward - downward - leaving - q_used
+            gaps.append(_norm(rebuilt - target[(zone, cell)], *terms))
+            gaps.append(_norm(q_formula - q_used, q_formula, q_used))
+            rows.append({"zone": zone, "cell": cell, "T_K": temperature, "H_ext_W": ext, "H_from_below_W": below, "H_from_above_W": above,
+                         "H_up_W": upward, "H_down_W": downward, "H_out_W": leaving, "Q_W": q_used, "gas_up_W": gas_up,
+                         "gas_from_below_W": gas_below, "gas_ext_W": gas_ext, "gas_net_W": gas_up - gas_below - gas_ext,
+                         "solid_up_W": upward - gas_up, "solid_net_W": (upward - gas_up) + downward + leaving - (below - gas_below) - above - (ext - gas_ext),
+                         "residual_W": target[(zone, cell)], "reaction_W": _heat(result, zone, cell)})
     entering = state.freeboard_gas_mol_s[7] + frozen.secondary_feed_mol_s
-    cold = _gas_enthalpy(frozen.secondary_feed_mol_s, frozen.secondary_temperature_k)
-    warm = _gas_enthalpy(frozen.secondary_feed_mol_s, float(state.freeboard_temperature_k[6]))
     rows.append({"kind": "no_reaction_mix", "cell": 6, "T_cone_K": float(state.freeboard_temperature_k[7]),
                  "T_cell_K": float(state.freeboard_temperature_k[6]), "T_secondary_K": float(frozen.secondary_temperature_k),
                  "y": {name: float(entering[INDEX[name]] / entering.sum()) for name in SHOW},
-                 "secondary_sensible_W": warm - cold})
+                 "secondary_sensible_W": _gas_enthalpy(frozen.secondary_feed_mol_s, float(state.freeboard_temperature_k[6])) - _gas_enthalpy(frozen.secondary_feed_mol_s, frozen.secondary_temperature_k)})
     return rows
 def _heat(result, zone, cell):
     heat = {}
     for record in result.ledger:
-        if record["zone"] != zone or int(record["cell"]) != cell:
+        if (record["zone"], int(record["cell"])) != (zone, cell):
             continue
         stoich = reaction_stoichiometry(record["reaction"], phi_c=record["phi"], tar=record["tar"])
         extent = next(record["q"][name] / nu for name, nu in stoich.items() if nu)
-        delta = sum(nu * enthalpy_j_mol("C_gr" if name == "C" else name, AMBIENT) * extent for name, nu in stoich.items())
-        heat[record["reaction"]] = heat.get(record["reaction"], 0.0) + delta
+        heat[record["reaction"]] = heat.get(record["reaction"], 0.0) + sum(
+            nu * enthalpy_j_mol("C_gr" if name == "C" else name, AMBIENT) * extent for name, nu in stoich.items())
     return heat
 def _char(frozen, state, result, gaps):
     upward = frozen.k_auf_per_s[:, None] * state.bed_char_kg
@@ -158,57 +141,80 @@ def _char(frozen, state, result, gaps):
     leaving[-1], recycle[0] = frozen.drain_char_kg_s, frozen.b_free_per_s[-1] * state.freeboard_char_free_kg[-1]
     entered = np.zeros_like(result.char_migration_bed_kg_s)
     entered[:, :-1] = result.char_migration_bed_kg_s[:, 1:]
-    residual = solid_mass_flow_residual(
-        np.zeros_like(state.bed_char_kg), recycle, leaving, frozen.char_gen_bed_kg_s - result.char_consumption_bed_kg_s,
-        entered, result.char_migration_bed_kg_s, upward, downward).residual_kg_s
-    target = np.zeros_like(residual)
-    for slot, value in zip(result.slots, result.values):
-        if slot.zone == "bed" and slot.kind == "char":
-            target[slot.balance_index, slot.size_class] = float(value)
-    gaps.append(_norm(np.max(np.abs(residual - target)), residual, target))
-    return [{
-        "cell": cell, "stock_kg": state.bed_char_kg[cell].tolist(), "gen_kg_s": frozen.char_gen_bed_kg_s[cell].tolist(),
-        "consumption_kg_s": result.char_consumption_bed_kg_s[cell].tolist(), "up_kg_s": upward[cell].tolist(),
-        "down_kg_s": downward[cell].tolist(), "migration_out_kg_s": result.char_migration_bed_kg_s[cell].tolist(),
-        "residual_kg_s": residual[cell].tolist(),
-    } for cell in range(8)]
+    reaction = frozen.char_gen_bed_kg_s - result.char_consumption_bed_kg_s
+    target = {(slot.zone, slot.balance_index, slot.phase, slot.size_class): float(value)
+              for slot, value in zip(result.slots, result.values) if slot.kind == "char"}
+    below, above = np.zeros_like(upward), np.zeros_like(downward)
+    below[:-1], above[1:] = upward[1:], downward[:-1]
+    bed = []
+    for cell in range(8):
+        rebuilt_row = []
+        for k in range(frozen.n_class):
+            terms = (float(recycle[cell, k]), float(leaving[cell, k]), float(upward[cell, k]), float(downward[cell, k]), float(below[cell, k]),
+                     float(above[cell, k]), float(reaction[cell, k]), float(entered[cell, k]), float(result.char_migration_bed_kg_s[cell, k]))
+            rebuilt = terms[0] - terms[1] - terms[2] - terms[3] + terms[4] + terms[5] + terms[6] + terms[7] - terms[8]
+            gaps.append(_norm(rebuilt - target[("bed", cell, "bed", k)], *terms))
+            rebuilt_row.append(rebuilt)
+        bed.append({"cell": cell, "stock_kg": state.bed_char_kg[cell].tolist(), "gen_kg_s": frozen.char_gen_bed_kg_s[cell].tolist(),
+                    "consumption_kg_s": result.char_consumption_bed_kg_s[cell].tolist(), "up_kg_s": upward[cell].tolist(), "down_kg_s": downward[cell].tolist(),
+                    "from_below_kg_s": below[cell].tolist(), "from_above_kg_s": above[cell].tolist(),
+                    "migration_out_kg_s": result.char_migration_bed_kg_s[cell].tolist(), "residual_kg_s": rebuilt_row})
+    return bed, _cone(frozen, state, result, target, gaps)
+def _cone(frozen, state, result, target, gaps):
+    cell, count = frozen.n_freeboard - 1, frozen.n_class
+    from_bed = frozen.k_auf_per_s[0] * state.bed_char_kg[0]
+    above = state.freeboard_char_free_kg[cell - 1]
+    free_in = from_bed + frozen.b_free_per_s[cell - 1] * above
+    hover_in = frozen.c_down_per_s[cell - 1] * above + frozen.c_up_per_s[cell] * state.freeboard_char_free_kg[cell]
+    outflow = (frozen.a_free_per_s[cell] + frozen.b_free_per_s[cell] + frozen.c_up_per_s[cell] + frozen.c_down_per_s[cell]) * state.freeboard_char_free_kg[cell]
+    cons_f, cons_h = result.char_consumption_free_kg_s[cell], result.char_consumption_hover_kg_s[cell]
+    mig_f, mig_h = result.char_migration_free_kg_s[cell], result.char_migration_hover_kg_s[cell]
+    drift = cons_h * (frozen.drift_hover_per_s[cell] + frozen.drift_free_per_s[cell])
+    rows = []
+    for k in range(count):
+        mig_in = float(mig_f[k + 1] + mig_h[k + 1]) if k + 1 < count else 0.0
+        dropped = float(frozen.theta_down[cell - 1, k] * (result.char_migration_free_kg_s[cell - 1, k + 1] + result.char_migration_hover_kg_s[cell - 1, k + 1])) if k + 1 < count else 0.0
+        up, down = float(frozen.theta_up[cell, k]), float(frozen.theta_down[cell, k])
+        gen_f, gen_h = float(frozen.char_gen_free_kg_s[cell, k]), float(frozen.char_gen_hover_kg_s[cell, k])
+        free_res = float(free_in[k]) + gen_f - float(outflow[k]) - float(cons_f[k]) - float(mig_f[k]) + (1.0 - up - down) * mig_in
+        hover_res = float(hover_in[k]) + gen_h - float(cons_h[k]) - float(mig_h[k]) - float(drift[k]) + up * mig_in + dropped
+        gaps.append(_norm(free_res - target[("freeboard", cell, "free", k)], float(free_in[k]), gen_f, float(outflow[k]), float(cons_f[k]), float(mig_f[k]), mig_in))
+        gaps.append(_norm(hover_res - target.get(("freeboard", cell, "hover", k), 0.0), float(hover_in[k]), gen_h, float(cons_h[k]), float(mig_h[k]), float(drift[k]), mig_in, dropped))
+        rows.append({"k": k + 1, "stock_free_kg": float(state.freeboard_char_free_kg[cell, k]), "stock_hover_kg": float(state.freeboard_char_hover_kg[cell, k]),
+                     "from_bed_kg_s": float(from_bed[k]), "in_free_kg_s": float(free_in[k]), "in_hover_kg_s": float(hover_in[k]), "out_free_kg_s": float(outflow[k]),
+                     "gen_free_kg_s": gen_f, "gen_hover_kg_s": gen_h, "consumption_free_kg_s": float(cons_f[k]), "consumption_hover_kg_s": float(cons_h[k]),
+                     "migration_free_kg_s": float(mig_f[k]), "migration_hover_kg_s": float(mig_h[k]), "drift_kg_s": float(drift[k]),
+                     "residual_free_kg_s": free_res, "residual_hover_kg_s": hover_res})
+    return rows
 def _out(state, zone, cell, name):
     if zone == "bed":
         return float(state.bed_gas_mol_s[cell, :, INDEX[name]].sum())
     return float(state.freeboard_gas_mol_s[cell, INDEX[name]])
-def _water(frozen, state, result):
+def _sources(result, species):
     grouped = {}
     for record in result.ledger:
-        key = (record["zone"], int(record["cell"]), record["phase"], record["reaction"])
-        grouped[key] = grouped.get(key, 0.0) + float(record["q"].get("H2O", 0.0))
-    bed7, bed0, cone = _out(state, "bed", 7, "H2O"), _out(state, "bed", 0, "H2O"), _out(state, "freeboard", 7, "H2O")
-    free6 = _out(state, "freeboard", 6, "H2O")
-    return {
-        "bed7_out_mol_s": bed7, "bed0_out_mol_s": bed0, "free7_out_mol_s": cone, "free6_out_mol_s": free6,
-        "net_bed7_out_to_top_mol_s": bed7 - bed0, "net_cone_mol_s": bed0 - cone, "net_free6_mol_s": free6 - cone,
-        "primary_steam_mol_s": float(frozen.primary_feed_mol_s[INDEX["H2O"]]),
-        "pyro_h2o_combined_bed_mol_s": frozen.pyro_bed_mol_s[:, INDEX["H2O"]].tolist(),
-        "pyro_h2o_combined_free_mol_s": frozen.pyro_freeboard_mol_s[:, INDEX["H2O"]].tolist(),
-        "pyro_note": "干燥水与热解 H2O 在 pyro_*_mol_s 中合计，快照没有分开的 water_kg_s",
-        "reaction_mol_s": [{"zone": k[0], "cell": k[1], "phase": k[2], "reaction": k[3], "q_mol_s": v}
-                           for k, v in sorted(grouped.items()) if v and (k[0] == "bed" or k[1] in (6, 7))],
-    }
-def _oxygen(frozen, result):
-    grouped = {}
-    for record in result.ledger:
-        q = float(record["q"].get("O2", 0.0))
+        q = float(record["q"].get(species, 0.0))
         if q:
             key = (record["zone"], int(record["cell"]), record["phase"], record["reaction"])
             grouped[key] = grouped.get(key, 0.0) + q
-    return {"primary_mol_s": float(frozen.primary_feed_mol_s[INDEX["O2"]]),
-            "secondary_mol_s": float(frozen.secondary_feed_mol_s[INDEX["O2"]]),
-            "sources": [{"zone": k[0], "cell": k[1], "phase": k[2], "reaction": k[3], "q_mol_s": v}
-                        for k, v in sorted(grouped.items()) if k[0] == "bed" or k[1] >= 6]}
+    return [{"zone": k[0], "cell": k[1], "phase": k[2], "reaction": k[3], "q_mol_s": v}
+            for k, v in sorted(grouped.items()) if k[0] == "bed" or k[1] >= 6]
+def _water(frozen, state, result):
+    bed7, bed0, cone = _out(state, "bed", 7, "H2O"), _out(state, "bed", 0, "H2O"), _out(state, "freeboard", 7, "H2O")
+    free6 = _out(state, "freeboard", 6, "H2O")
+    return {"bed7_out_mol_s": bed7, "bed0_out_mol_s": bed0, "free7_out_mol_s": cone, "free6_out_mol_s": free6,
+            "net_bed7_out_to_top_mol_s": bed7 - bed0, "net_cone_mol_s": bed0 - cone, "net_free6_mol_s": free6 - cone,
+            "primary_steam_mol_s": float(frozen.primary_feed_mol_s[INDEX["H2O"]]),
+            "pyro_h2o_combined_bed_mol_s": frozen.pyro_bed_mol_s[:, INDEX["H2O"]].tolist(),
+            "pyro_h2o_combined_free_mol_s": frozen.pyro_freeboard_mol_s[:, INDEX["H2O"]].tolist(),
+            "pyro_note": "干燥水与热解 H2O 在 pyro_*_mol_s 中合计，快照没有分开的 water_kg_s", "reaction_mol_s": _sources(result, "H2O")}
+def _oxygen(frozen, result):
+    return {"primary_mol_s": float(frozen.primary_feed_mol_s[INDEX["O2"]]), "secondary_mol_s": float(frozen.secondary_feed_mol_s[INDEX["O2"]]),
+            "sources": _sources(result, "O2")}
 def _carbon(state):
     def pack(flow):
-        three = sum(flow[INDEX[name]] for name in ("CO", "CO2", "CH4"))
-        total = sum(CARBON[name] * flow[INDEX[name]] for name in CARBON)
-        return {"three_mol_s": float(three), "all_gas_mol_s": float(total)}
+        return {"three_mol_s": float(sum(flow[INDEX[name]] for name in ("CO", "CO2", "CH4"))),
+                "all_gas_mol_s": float(sum(CARBON[name] * flow[INDEX[name]] for name in CARBON))}
     rows = {f"bed{cell}": pack(state.bed_gas_mol_s[cell].sum(axis=0)) for cell in range(8)}
     rows.update({f"free{cell}": pack(state.freeboard_gas_mol_s[cell]) for cell in (7, 6)})
     return rows
@@ -225,9 +231,9 @@ def _r2(frozen, state, result):
             area, extent = area + piece, extent + rate.extent_mol_s
             classes.append({"k": klass + 1, "area_m2": piece, "extent_mol_s": rate.extent_mol_s})
         ledger = sum(float(record["q"].get("C", 0.0)) for record in result.ledger if record["zone"] == "bed" and int(record["cell"]) == cell and record["reaction"] == "R2")
-        rows.append({"cell": cell, "T_cell_K": temperature, "C_H2O_mol_m3": float(concentration[INDEX["H2O"]]),
-                     "k_m_s": factor, "area_m2": area, "extent_mol_s": extent, "ledger_C_mol_s": ledger, "classes": classes,
-                     "temperature_source": "调用传入格子气温。式 (5.25) 未裁定温度对象；颗粒温度不是该调用的自变量"})
+        rows.append({"cell": cell, "T_cell_K": temperature, "C_H2O_mol_m3": float(concentration[INDEX["H2O"]]), "k_m_s": factor,
+                     "area_m2": area, "extent_mol_s": extent, "ledger_C_mol_s": ledger, "classes": classes,
+                     "temperature_source": "格子气温。式 (5.25) 的温度对象未裁定，颗粒温度不是该调用的自变量"})
     return rows
 def _tracer(frozen, state):
     figure = json.loads((ROOT / "data" / "digitized" / "fig_7_8.json").read_text(encoding="utf-8"))
@@ -240,34 +246,30 @@ def _tracer(frozen, state):
         base = {name: float(points[xi][name]) for name in NAMES}
         nominal = _flow(base, 0.005, n2_full, "含吹扫", "名义")
         low = high = nominal
-        extras = ((0.0, 0.0, "无交叉附加"),) if xi < 0.30 else (
-            (0.0, 0.0, "无交叉附加"), (0.02, 0.0, "CO+0.02"), (0.0, 0.02, "H2+0.02"), (0.02, 0.02, "CO与H2各+0.02"))
-        for (n2, n2_name), others, (dco, dh2, tag), signs in product(
-            ((n2_full, "含吹扫"), (AIR_N2, "仅一次风")), (0.0, 0.005, 0.012), extras, product((-1.0, 1.0), repeat=5)):
+        span = (0.0,) if xi < 0.30 else (-0.02, 0.0, 0.02)
+        for (n2, n2_name), others, dco, dh2, signs in product(
+            ((n2_full, "含吹扫"), (AIR_N2, "仅一次风")), (0.0, 0.005, 0.012), span, span, product((-1.0, 1.0), repeat=5)):
             y = {name: base[name] + sign * float(error[name]) for name, sign in zip(NAMES, signs)}
             y["CO"] += dco
             y["H2"] += dh2
+            tag = "无交叉附加" if dco == dh2 == 0.0 else f"CO{dco:+.2f}/H2{dh2:+.2f}"
             item = _flow(y, others, n2, n2_name, tag)
-            if item is None:
-                continue
-            low, high = (item, high) if item["water_mol_s"] < low["water_mol_s"] else (low, item if item["water_mol_s"] > high["water_mol_s"] else high)
-        out.append({"xi": xi, "y": base, "T_K": points[xi]["T_K"], "O2_unread": points[xi]["O2"] is None,
-                    "cross": xi >= 0.30, "nominal": nominal, "water_low": low, "water_high": high,
-                    "model_bed_top_mol_s": model_top, "model_cone_mol_s": model_cone})
+            if item is not None:
+                low, high = (item, high) if item["water_mol_s"] < low["water_mol_s"] else (low, item if item["water_mol_s"] > high["water_mol_s"] else high)
+        out.append({"xi": xi, "y": base, "T_K": points[xi]["T_K"], "O2_unread": points[xi]["O2"] is None, "cross": xi >= 0.30,
+                    "nominal": nominal, "water_low": low, "water_high": high, "model_bed_top_mol_s": model_top, "model_cone_mol_s": model_cone})
     return out
 def _flow(y, others, n2, n2_name, tag):
     y_n2 = 1.0 - sum(y.values()) - others
     if y_n2 <= 0.0:
         return None
     total = n2 / y_n2
-    return {"F_mol_s": total, "water_mol_s": total * y["H2O"], "three_carbon_mol_s": total * (y["CO"] + y["CO2"] + y["CH4"]),
-            "y_n2": y_n2, "y_others": others, "n2": n2_name, "tag": tag}
+    return {"F_mol_s": total, "water_mol_s": total * y["H2O"], "three_carbon_mol_s": total * (y["CO"] + y["CO2"] + y["CH4"]), "y_n2": y_n2, "y_others": others, "n2": n2_name, "tag": tag}
 def _adr0012(frozen, run, result):
     moisture = float(run["diagnostics"]["final"]["sensitivity"]["moisture_mass_fraction"])
     n_ref = float(frozen.primary_feed_mol_s.sum() + frozen.secondary_feed_mol_s.sum())
     m_ref = float(frozen.fuel_feed_kg_s.sum()) * (1.0 - moisture)
-    def peak(kinds):
-        return max(abs(float(value)) for slot, value in zip(result.slots, result.values) if slot.kind in kinds)
+    peak = lambda kinds: max(abs(float(value)) for slot, value in zip(result.slots, result.values) if slot.kind in kinds)
     return {"n_ref_mol_s": n_ref, "m_ref_kg_s": m_ref, "moisture": moisture,
             "replay": {"gas": peak(("gas_outflow",)) / n_ref, "solid": peak(("char", "ash")) / m_ref, "energy_inf_W": peak(("temperature",))},
             "t31": run["ratios"], "q_ref_implied_W": peak(("temperature",)) / run["ratios"]["energy"]}
