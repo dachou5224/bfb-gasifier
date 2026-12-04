@@ -13,6 +13,7 @@
 | `docs/adr/` | 决策记录；`CANDIDATES.md` 为待核实的旧结论 |
 | `refs/hamel/index.json` | Hamel 原文索引（式号／表号／图号 → 页码）；页面图像仅本地，见 skill |
 | `.claude/skills/hamel-source-check/SKILL.md`（`.cursor/skills/` 下为相同副本） | 涉及 Hamel 方程、常数、表图的任务：如何定位原文、提交原文答卷、独立转录规则、审查清单。动手前必读 |
+| [`docs/skills.md`](docs/skills.md) | 研究类 skill（Gemini 交互、文献检索、引用核对）的安装结构、凭据与**在本仓库中的使用边界**（外部文献不入库、不直接改代码、不充当验收目标） |
 
 最低要求：
 
