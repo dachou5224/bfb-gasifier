@@ -71,23 +71,50 @@ grep -sq "^GEMINI_API_KEY=" .env && echo 有 || echo 无
 
 ## 5. 运行隔离（不要污染求解环境）
 
-项目 `.venv`（Python 3.9.6，numpy 1.23.5 / scipy 1.10.1）是**求解与验收环境**，不得为研究类 skill 追加依赖。Gemini 调用与文献脚本一律在隔离环境里跑：
+### ⚠️ 硬性规定：在项目内调用 skill 脚本必须加 `--no-project`
+
+项目根有 `pyproject.toml`（声明了 `streamlit`、`plotly` 等旧仪表盘依赖）。**在项目目录内直接 `uv run scripts/...`，uv 会把本仓库当成待构建的包，读取 `pyproject.toml`，并把依赖装进项目 `.venv`**——在 arm64 机器上会拉入 **x86_64 轮子**，导致 numpy/scipy 无法导入，求解环境当场损坏。
+
+**正确写法**：
 
 ```sh
-# 一次性：在仓库内已忽略的 .scratch/ 下建隔离环境
+cd .agents/skills/literature-search-arxiv
+uv run --no-project scripts/search_arxiv.py --query 'all:gasification' --max_results 5
+```
+
+`--no-project` 让 uv 忽略当前项目配置、使用独立缓存环境。**已实测（2026-12-04）**：加该参数后脚本正常返回结果，项目 `.venv` 未被改动。
+
+### 事故记录与恢复（2026-12-04）
+
+**经过**：在不加 `--no-project` 的情况下运行 `literature-search-openalex` 的脚本，uv 输出 `Building bfb-gasifier @ file:///…`，随后下载并安装了 `numpy 1.26.4`、`pandas 2.3.3`、`pyarrow`、`plotly`、`streamlit`、`pydeck` 到项目 `.venv`。结果 `import numpy` 抛 `incompatible architecture (have 'x86_64', need 'arm64')`，**求解环境不可用**。
+
+**恢复步骤**（本次实际执行，已验证）：
+
+```sh
+.venv/bin/pip install --force-reinstall --no-deps --only-binary=:all: "numpy==1.23.5"
+.venv/bin/pip install --force-reinstall --no-deps --only-binary=:all: "scipy==1.10.1"
+.venv/bin/pip uninstall -y streamlit plotly pyarrow pydeck pandas
+```
+
+**恢复后的验证基线**：`arch arm64 / py 3.9.6 / numpy 1.23.5 / scipy 1.10.1`；`import hamel.solver.driver` 通过；`pytest` 为 **547 passed、1 failed**（失败项是既有问题 `test_hamel_source_index.py::test_cli_skip_render_does_not_rewrite_png`，与本次事故无关，历来如此）。
+
+**判定依据**：恢复前该套件同样是 547 passed / 1 failed，故环境已回到事故前状态。
+
+### 需要外部依赖时（如 Gemini 调用）
+
+不要装进项目 `.venv`。用独立环境：
+
+```sh
 uv venv .scratch/research-venv --python 3.12
 uv pip install --python .scratch/research-venv/bin/python -U google-genai
 
-# 运行（凭据从 .env 读出后传入环境，不打印）
 set -a; . ./.env; set +a
 .scratch/research-venv/bin/python your_script.py
 ```
 
-各 `literature-search-*` skill 自带 `scripts/`，按各 skill 的 SKILL.md 用 `uv` 调用即可；它们的输出落在 `.scratch/`，**不入库**（CHARTER §11）。
+**本机实测（2026-12-04）**：CPython 3.12.14、**google-genai 3.7.0** 可 `import google.genai`；项目 `.venv` 未被改动。
 
-**本机实测（2026-12-04）**：`uv venv .scratch/research-venv --python 3.12` 得 CPython 3.12.14；`uv pip install -U google-genai` 得 **google-genai 3.7.0**，`import google.genai` 通过。项目 `.venv` 未被改动。
-
-**注意**：`genai.Client()` 在**构造时**就校验凭据——无 key 时直接抛 `ValueError: No API key was provided`，不是等到调用才报。因此凭据缺失会立刻暴露，不会静默失败。
+**注意**：`genai.Client()` 在**构造时**就校验凭据——无 key 时直接抛 `ValueError: No API key was provided`，不会静默失败。
 
 ## 6. 环境自检
 
@@ -95,6 +122,12 @@ set -a; . ./.env; set +a
 # 三视图一致性（应输出「skill 副本一致」）
 .venv/bin/python tools/drift_check.py | rg skill
 
-# 单个 skill 的可达性
-test -f .claude/skills/gemini-interactions-api/SKILL.md && echo OK
+# 求解环境架构与版本（必须 arm64 / 3.9.6 / 1.23.5 / 1.10.1）
+.venv/bin/python -c "import platform,numpy,scipy; \
+  print(platform.machine(), platform.python_version(), numpy.__version__, scipy.__version__)"
+
+# 项目 .venv 不应出现这些包（出现即说明被 uv run 污染）
+ls .venv/lib/python3.9/site-packages/ | rg -i '^(streamlit|plotly|pyarrow|pydeck|pandas)'
 ```
+
+**若最后一条有输出**：按 §5 的「事故记录与恢复」重装 numpy/scipy 并清除多余包，然后跑 `pytest` 确认回到 547 passed。
