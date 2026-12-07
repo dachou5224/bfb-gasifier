@@ -126,7 +126,7 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
     return SolveResult("NOT_CONVERGED", "外层超过 outer_round_limit", int(config.outer_round_limit), iterations, diagnostics=diagnostics, x=x)
 
 
-def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None) -> SolveResult:
+def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None, bed_exchange_factor: float = 1.0) -> SolveResult:
     """第 1 关入口。绝热对照传 adiabatic=True：k_W = 0，初值不扣散热。
 
     config 是 SolverConfig 副本。缺省时用工况装配的默认配置。
@@ -138,7 +138,7 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     case_phi = bounded_share("fly_ash_fraction", _case_field(path, case_id, "fly_ash_fraction"), exclude_zero=True)
     phi_init = min(case_phi, PHI_INIT_CAP)
     switching = phi_init != case_phi
-    holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None}
+    holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None, "exchange": []}
     journal = {"iterations": []}
     # ADR 0059 第 2a 项（2026-11-23 修订）：950 °C 只判最终解，路径上的峰值逐轮与全程报告。
     peaks, track = [], PathPeaks()
@@ -176,7 +176,11 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
             redirected_return_kg_s=bed_return, redirected_fuel_out_kg_s=fuel_out,
             previous_fine_share=holder["fine"],
             fly_ash_fraction=phi_init if holder["state"] is None and not consistency else case_phi,
+            bed_exchange_factor=bed_exchange_factor,
         )
+        audit = result.reported.get("bed_exchange")
+        if audit is not None:
+            holder["exchange"].append({"iteration": int(iteration), "consistency": bool(consistency), "max_relative": audit["max_relative"]})
         holder["drain"] = float(result.frozen.drain_ash_kg_s + result.frozen.drain_char_kg_s.sum())
         holder["fuel_return"] = float(result.frozen.fuel_down_free_kg_s[-1].sum())
         holder["release"] = result.solid_context.released
@@ -283,6 +287,8 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
             pickle.dump(holder["records"][-1].frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
         outcome.diagnostics["frozen_path"] = str(frozen_path)
     outcome.diagnostics["geldart"] = [item.geldart_record for item in holder["records"]]
+    if holder["exchange"]:
+        outcome.diagnostics["bed_exchange"] = holder["exchange"]
     outcome.diagnostics["adiabatic"] = adiabatic
     if holder["records"]:
         # ADR 0050 第 5 项：本次预计算的最大段数、归宿时刻最大值与 99 % 分位、最长的 (粒级, d, φ_S, 起点)。
@@ -351,6 +357,8 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
         np.savez(folder / "state.npz", x=outcome.x)
         with (folder / "frozen.pkl").open("wb") as handle:
             pickle.dump(result.frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        with (folder / "release.pkl").open("wb") as handle:
+            pickle.dump(result.solid_context.released, handle, protocol=pickle.HIGHEST_PROTOCOL)
     from tools.run_prep import attach_converged
     attach_converged(
         outcome, state, result.frozen, holder["assembly"], physical, result.reported,

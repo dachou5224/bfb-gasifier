@@ -53,6 +53,10 @@ class SolidContext:
     released: object
     redirected_return_kg_s: float = 0.0
     redirected_fuel_out_kg_s: float = 0.0
+    # 诊断开关。默认 1 时这两项保持空，预计算与初值牛顿都不读取。不是模型闭合。
+    baseline_up_kg_s: np.ndarray | None = None
+    exchange_delta_kg_s: np.ndarray | None = None
+    bed_exchange_factor: float = 1.0
 @dataclass
 class PrecalcResult:
     """冻结量、第一次使用的状态，以及冒烟要列出的量。"""
@@ -121,7 +125,7 @@ def _halt(iteration, quantity, value, cell=None, klass=None):
     where = "" if cell is None else f"，cell={cell}"
     where += "" if klass is None else f"，粒级={klass}"
     raise PrecalcError(f"迭代 {iteration}：{quantity}={value}{where}")
-def precalculate(path, case_id, previous: ReactorState | None, *, reaction_solid_kg_s=None, previous_drain_kg_s: float = 0.0, previous_fuel_return_kg_s: float = 0.0, previous_release=None, adiabatic: bool = False, iteration: int = 0, consistency: bool = False, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_fine_share: float | None = None, fly_ash_fraction=None) -> PrecalcResult:
+def precalculate(path, case_id, previous: ReactorState | None, *, reaction_solid_kg_s=None, previous_drain_kg_s: float = 0.0, previous_fuel_return_kg_s: float = 0.0, previous_release=None, adiabatic: bool = False, iteration: int = 0, consistency: bool = False, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_fine_share: float | None = None, fly_ash_fraction=None, bed_exchange_factor: float = 1.0) -> PrecalcResult:
     """用上一轮单元解填满冻结量。previous 为空时构造初值。
     自由空间燃料回落由调用方传入，第一次外层为 0。一次风温度是混合焓的等效温度。
     consistency 为真时按真实类别重算，非 B 或产率式越界即停止。求解手段：ADR 0035。
@@ -130,12 +134,12 @@ def precalculate(path, case_id, previous: ReactorState | None, *, reaction_solid
     模型边界选择（敏感性）：ADR 0026 第 6 项、ADR 0038。
     """
     try:
-        return _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver, redirected_return_kg_s, redirected_fuel_out_kg_s, previous_release, previous_fine_share, fly_ash_fraction)
+        return _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver, redirected_return_kg_s, redirected_fuel_out_kg_s, previous_release, previous_fine_share, fly_ash_fraction, bed_exchange_factor)
     except PrecalcError:
         raise
     except (HydrodynamicsError, PyrolysisError, PropertyError, FreeboardError, AssemblyError) as exc:
         raise PrecalcError(f"迭代 {iteration} 停止：{exc}") from exc
-def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_release=None, previous_fine_share: float | None = None, fly_ash_fraction=None) -> PrecalcResult:
+def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_release=None, previous_fine_share: float | None = None, fly_ash_fraction=None, bed_exchange_factor: float = 1.0) -> PrecalcResult:
     case = _load(path, case_id, solver)
     if fly_ash_fraction is not None:
         case.fly_ash_fraction = float(fly_ash_fraction)
@@ -186,6 +190,13 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
     ) + float(redirected_return_kg_s)
     loss, fuel_exit = (None, 0.0) if previous_release is None else bed_release_terms(previous_release, case.n_free)
     down, residual = bed_downflow(upflow, case.fuel_kg_s, reaction, returned, previous_drain_kg_s, loss, fuel_exit)
+    exchange_audit = None
+    baseline_up = delta = None
+    if bed_exchange_factor != 1.0:
+        baseline_up = np.array(upflow, dtype=float, copy=True)
+        upflow, down, delta, worst, rows = exchange_bed_flows(upflow, down, bed_exchange_factor)
+        k_up = upflow / masses
+        exchange_audit = {"factor": float(bed_exchange_factor), "max_relative": worst, "interfaces": rows}
     k_down = down / masses
     k_exit = np.zeros_like(k_down)
     if previous_drain_kg_s:
@@ -231,12 +242,16 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
     reported["hover_drift"] = _drift_report(accounting, case)
     if balance is not None:
         reported["ash_balance"] = balance
+    if exchange_audit is not None:
+        reported["bed_exchange"] = exchange_audit
+    context = SolidContext(case, released, float(redirected_return_kg_s), float(redirected_fuel_out_kg_s))
+    if bed_exchange_factor != 1.0:
+        context = replace(context, baseline_up_kg_s=baseline_up, exchange_delta_kg_s=delta, bed_exchange_factor=float(bed_exchange_factor))
     return PrecalcResult(
         frozen, state, t_ad, dict(equilibrium.fractions), group, d_bar, d_sv, residual,
         ejection.mass_flow, _hover_pairs(hover),
         gas_out / case.fuel_kg_s, t_init, hydro, record, tuple(notes), ratios, intervals, substeps,
-        reported,
-        SolidContext(case, released, float(redirected_return_kg_s), float(redirected_fuel_out_kg_s)),
+        reported, context,
     )
 @dataclass
 class _Case:
@@ -732,6 +747,32 @@ def bed_downflow(up, fuel_feed_kg_s, reaction, returned, drain_kg_s, loss_kg_s=N
     if loss_kg_s is not None:
         reacted = reacted - _column("loss_kg_s", loss_kg_s)
     return downward_mass_flow(upward, added, np.zeros(upward.size), leaving, reacted, returned)
+
+
+def exchange_bed_flows(up, down, factor: float):
+    """床内 7 道界面各加 (m−1)·min(J↑, J↓)。床面抛出与床底下行不动。
+
+    诊断开关，m = 1 时调用方不进入。净流相对差超过 1e-12 即停止。
+    """
+    risen = np.array(up, dtype=float, copy=True)
+    fallen = np.array(down, dtype=float, copy=True)
+    delta = np.zeros_like(risen)
+    rows, worst = [], 0.0
+    for upper in range(risen.size - 1):
+        lower = upper + 1
+        ascent, descent = float(up[lower]), float(down[upper])
+        extra = (float(factor) - 1.0) * min(ascent, descent)
+        delta[lower] = extra
+        risen[lower] = ascent + extra
+        fallen[upper] = descent + extra
+        base = ascent - descent
+        new = float(risen[lower] - fallen[upper])
+        relative = abs(new - base) / abs(base) if base != 0.0 else abs(new - base)
+        worst = max(worst, relative)
+        rows.append({"upper": int(upper), "lower": int(lower), "relative": relative})
+    if worst > 1.0e-12:
+        raise RuntimeError(f"床内界面净流相对差 {worst:.3e} 超过 1e-12")
+    return risen, fallen, delta, worst, rows
 
 
 def bed_release_terms(released, n_free: int):

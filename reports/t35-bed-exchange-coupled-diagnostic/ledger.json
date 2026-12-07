@@ -1,0 +1,2177 @@
+{
+ "head": "85bb991edc213b037c5398effdeb8c664bdbe451",
+ "command": ".venv/bin/python reports/t35-bed-exchange-coupled-diagnostic/run.py <1|2>",
+ "ledger_command": ".venv/bin/python reports/t35-bed-exchange-coupled-diagnostic/ledger.py",
+ "hashes": {
+  "data/cases/vtt_pressurized.json": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+  "reports/t35-bed-exchange-coupled-diagnostic/run.py": "66a84bd55f5e947f00cc757fc1e91dbb22dad71ece9c910fe07f78dbc2002da6",
+  "reports/t35-bed-exchange-coupled-diagnostic/ledger.py": "68483c2d5db32806b3adf8f2506b0c832ebe3894f12e3811d595c10b402f7361",
+  "hamel/solver/precalc.py": "8ace48a2606dc96aa3774e23f9c5ff991af8b8e639e456f92c8b725f94440229",
+  "hamel/solver/driver.py": "00c9ca0d7d33e7b2efefa018325d961a3f1e450168af75c3ececb085c84657de",
+  "hamel/solver/initial.py": "c852b3ddd35d88deb0f941f6ab5fde66a5adf0ea5b8738cf9f24780988944dd0",
+  "reports/t34-bed-solid-exchange/ledger.json": "f77e8786adee98f4f82c3abe0b619a46a8382a0d587b692b72b2ed77177e177f",
+  ".scratch/t31/state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+  ".scratch/t31/run.json": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+  ".scratch/t35/1x/state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+  ".scratch/t35/1x/frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+  ".scratch/t35/1x/release.pkl": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+  ".scratch/t35/1x/run.json": "2ec5275754f3e9f7f510e6f3ae927f4b73fe8ce32ba2e7449c6296e4a75a0e11",
+  ".scratch/t35/2x/run.json": "ccf7625298f8e82c82b6ee1b5e8094bd668744f5ea1a20636aaff88d9c904460"
+ },
+ "t34_frozen_share": {
+  "1x": {
+   "char_kg_s": {
+    "bed_7": 0.6053710217215437,
+    "bed_6": 0.2273746352675522,
+    "bed_7_6": 0.8327456569890959,
+    "bed_5_to_top": 0.16668936918441493,
+    "above_bed": 0.0005649738264893821
+   },
+   "water_kg_s": {
+    "bed_7": 0.8836953563184425,
+    "bed_6": 0.08781767055281817,
+    "bed_7_6": 0.9715130268712607,
+    "bed_5_to_top": 0.02846536723263289,
+    "above_bed": 2.1605896106526348e-05
+   }
+  },
+  "2x": {
+   "char_kg_s": {
+    "bed_7": 0.487819391982292,
+    "bed_6": 0.23918231105658935,
+    "bed_7_6": 0.7270017030388813,
+    "bed_5_to_top": 0.2710309664278745,
+    "above_bed": 0.0019673305332442367
+   },
+   "water_kg_s": {
+    "bed_7": 0.8249013179207967,
+    "bed_6": 0.11752448275000545,
+    "bed_7_6": 0.9424258006708021,
+    "bed_5_to_top": 0.05746363528723083,
+    "above_bed": 0.00011056404196710462
+   }
+  },
+  "4x": {
+   "char_kg_s": {
+    "bed_7": 0.3784459580894256,
+    "bed_6": 0.22788944399263966,
+    "bed_7_6": 0.6063354020820654,
+    "bed_5_to_top": 0.3886399343975628,
+    "above_bed": 0.005024663520371869
+   },
+   "water_kg_s": {
+    "bed_7": 0.7526297088882548,
+    "bed_6": 0.14462302461990037,
+    "bed_7_6": 0.8972527335081553,
+    "bed_5_to_top": 0.10237042201155404,
+    "above_bed": 0.00037684448029070764
+   }
+  }
+ },
+ "runs": {
+  "1x": {
+   "status": "CONVERGED",
+   "reason": "",
+   "rounds": 16,
+   "iterations": 180,
+   "elapsed_s": 5956.966700375,
+   "ratios": {
+    "gas": 2.0203230380580937e-07,
+    "solid": 9.730255704422228e-07,
+    "energy": 4.091150206045431e-08
+   },
+   "balance": {
+    "ok": true,
+    "ratios": {
+     "C": 8.092482833475196e-08,
+     "H": 7.0533461427074705e-09,
+     "O": 4.7419780308566526e-09,
+     "energy": 2.153606204094182e-09
+    },
+    "heat_w": 21700.0,
+    "k_w": 10.762501513976199,
+    "heat_target_w": 21700.0,
+    "heat_relative": 0.0
+   },
+   "nonnegative": true,
+   "measurements": {
+    "CO": 0.16550155875233868,
+    "CO2": 0.11152052199505044,
+    "H2": 0.15081039649453565,
+    "CH4": 0.017476599979452976,
+    "H2O": 0.060270632847835806,
+    "T_FRB_K": 1174.5786279498361,
+    "X_C": 86.63883804995233
+   },
+   "exchange_max_relative": null,
+   "exchange_calls": null,
+   "bottom_relative": 5.014963079349439e-07,
+   "m_inert_min_kg": 0.38084937032656696,
+   "m_dot_ab_min_kg_s": 0.0,
+   "k_w": 10.762501513976199,
+   "release": {
+    "water": {
+     "bed_7": 0.0013584852335937565,
+     "bed_6": 0.00013500015343705728,
+     "bed_7_6": 0.0014934853870308138,
+     "bed_5_to_top": 4.375917648301025e-05,
+     "above_bed": 3.321426395353836e-08,
+     "total": 0.0015372777777777774,
+     "share": {
+      "bed_7": 0.8836953563184425,
+      "bed_6": 0.08781767055281817,
+      "bed_7_6": 0.9715130268712607,
+      "bed_5_to_top": 0.02846536723263289,
+      "above_bed": 2.1605896106526348e-05
+     }
+    },
+    "char": {
+     "bed_7": 0.002809753936977662,
+     "bed_6": 0.0010553309519095685,
+     "bed_7_6": 0.0038650848888872307,
+     "bed_5_to_top": 0.0007736678739367633,
+     "above_bed": 2.6222554042206198e-06,
+     "total": 0.004641375018228214,
+     "share": {
+      "bed_7": 0.6053710217215437,
+      "bed_6": 0.2273746352675522,
+      "bed_7_6": 0.8327456569890959,
+      "bed_5_to_top": 0.16668936918441493,
+      "above_bed": 0.0005649738264893821
+     }
+    },
+    "pyro_gas_mol_s": {
+     "bed_7": 0.17988122577380128,
+     "bed_6": 0.06756258002817238,
+     "bed_7_6": 0.24744380580197367,
+     "bed_5_to_top": 0.049530431712911285,
+     "above_bed": 0.0001678775177411309,
+     "total": 0.29714211503262605,
+     "share": {
+      "bed_7": 0.6053710217215437,
+      "bed_6": 0.22737463526755217,
+      "bed_7_6": 0.8327456569890959,
+      "bed_5_to_top": 0.1666893691844149,
+      "above_bed": 0.0005649738264893821
+     }
+    },
+    "fuel_exit": {
+     "bed_7": 0.0,
+     "bed_6": 0.0,
+     "bed_7_6": 0.0,
+     "bed_5_to_top": 0.0,
+     "above_bed": 8.269136735629815e-10,
+     "total": 8.269136735629815e-10,
+     "share": {
+      "bed_7": 0.0,
+      "bed_6": 0.0,
+      "bed_7_6": 0.0,
+      "bed_5_to_top": 0.0,
+      "above_bed": 1.0
+     }
+    }
+   },
+   "temperature_k": {
+    "bed": [
+     1116.4909273855037,
+     1110.5945493484471,
+     1108.5047803438324,
+     1110.3417239535997,
+     1116.5204206217634,
+     1128.067616559829,
+     1147.5144353160945,
+     1182.0952589120657
+    ],
+    "free": [
+     1066.0015011989653,
+     1094.2842908232258,
+     1131.7041137578371,
+     1171.4377051057709,
+     1213.2000156638828,
+     1259.7067573626375,
+     1315.7117505309773,
+     1144.582889155392
+    ]
+   },
+   "o2_out_mol_s": {
+    "bed": [
+     1.591324880855886e-23,
+     1.5914550110210338e-23,
+     1.59148170329414e-23,
+     1.591376104612616e-23,
+     1.5910401563789427e-23,
+     1.5901237273730817e-23,
+     1.2109658894144643e-19,
+     1.351962566362464e-09
+    ],
+    "free": [
+     3.1812378772538896e-89,
+     0.0,
+     0.0,
+     2.2787475897748936e-92,
+     5.77187872653566e-92,
+     2.985823535024713e-59,
+     2.319862216869667e-15,
+     2.251672571114359e-84
+    ]
+   },
+   "h2o_out_mol_s": {
+    "bed": [
+     0.13246800502417963,
+     0.14209341161622752,
+     0.15345181447837117,
+     0.1673917044992706,
+     0.18518364905347526,
+     0.20878144532214757,
+     0.2411549579014859,
+     0.28589795676927254
+    ],
+    "free": [
+     0.10805540452748925,
+     0.10853694542061511,
+     0.11314835297698349,
+     0.11843278527798069,
+     0.12434202679016865,
+     0.13253843374362317,
+     0.14823252573804904,
+     0.10785958364731392
+    ]
+   },
+   "reactions": [
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0023633335056700844,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -3.403789371209869e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.10898423436595e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0009440909838106845,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.010581857241217418,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -8.607243009223314e-12,
+     "heat_w": -4.871238052373847e-06
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 6.994355145285106e-11,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -3.497177572642553e-11,
+     "heat_w": -1.6914072907769084e-05
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.7721080047119333e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -1.3290810035339499e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 0.0040903937052937525,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 0,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -3.590360472785804e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0024191415203647275,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -3.5416359247705074e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.054030034690399e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0009754703510200688,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.011302026083711699,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -8.081337512836351e-12,
+     "heat_w": -4.57360373866764e-06
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 6.674123365875219e-11,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -3.3370616829376096e-11,
+     "heat_w": -1.613967361693887e-05
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.554476723227964e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -1.165857542420973e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 0.0030403651501922178,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -3.085356888879945e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0025441339917225557,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -3.757308594283519e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.174276096275508e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0010249835391222075,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.012741383051280999,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -7.534052958252895e-12,
+     "heat_w": -4.263870024293986e-06
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 6.334746890265869e-11,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -3.1673734451329345e-11,
+     "heat_w": -1.5318977736846514e-05
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.4010160012451285e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -1.0507620009338464e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 0.0017688278395842254,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.749446917804502e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.00275200852682299,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -4.083357899667545e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.494668877671764e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0010963969267517972,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.015277626143881388,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -6.950890005261928e-12,
+     "heat_w": -3.933831060098337e-06
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 5.933721857225882e-11,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -2.966860928612941e-11,
+     "heat_w": -1.4349200465634992e-05
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.294279009938819e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -9.707092574541143e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 2.571111559258564e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.5344219230271195e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.003060820323441348,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -4.5781084558263405e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -7.074132299128056e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0011946006378594546,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.019730989252475475,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -6.310300860672609e-12,
+     "heat_w": -3.5712919504534386e-06
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 5.3954083749270484e-11,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -2.6977041874635242e-11,
+     "heat_w": -1.304742592063276e-05
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.2219736042609735e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -9.164802031957301e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": -0.002635635629903354,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.4094716052463447e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0034853508764428245,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -5.366664530673142e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -8.040756242566145e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0013242883344990908,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.028100890245305925,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -5.571803117945912e-12,
+     "heat_w": -3.1533418237859807e-06
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 4.565937643563587e-11,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -2.2829688217817934e-11,
+     "heat_w": -1.104156145797396e-05
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.1753209932302248e-22,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -8.814907449226686e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": -0.007044430596813793,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.35496807562985e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.472388408882285e-31,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.003986739337640297,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -1.3505918251132143e-09,
+     "heat_w": -0.0007643625589130664
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 1.622373396515069e-23,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -8.111866982575345e-24,
+     "heat_w": -3.923298337342617e-18
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.0812587727194912e-34,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "bubble",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -8.109440795396185e-35,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -5.173833662927963e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -7.39709999336368e-15,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0014807886267805335,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.046428198475303974,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -4.0502011040783653e-10,
+     "heat_w": -0.00022921966670177028
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 2.350243328343333e-07,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -1.1751216641716665e-07,
+     "heat_w": -0.05683467050339008
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 8.74962384217939e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -6.562217881634543e-19,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": -0.014947604547785548,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.355106232199211e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -0.00036643069313374723,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.004128567315632765,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -0.03167240279246265,
+     "heat_w": -17924.881814935277
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 0.021177704564656022,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -0.010588852282328011,
+     "heat_w": -5121.290406124852
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 4.473148910043327e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "bubble",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -3.354861682532495e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -8.760191170379287e-12,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -1.1172213073113247e-07,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0015785713659622063,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.10219386567230536,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -9.451260640727069e-07,
+     "heat_w": -0.5348906778474627
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 0.18436560847324518,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -0.09218280423662259,
+     "heat_w": -44584.1436219288
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 9.632713346799768e-12,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -7.224535010099826e-12,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": -0.030932275471067264,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "phase": "suspension",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.336183104805574e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -2.6753750776745755e-90,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -5.966026420494092e-85,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0001775683581517326,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.00031361196011170714,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -9.629580531718394e-25,
+     "heat_w": -5.449826275874815e-19
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 8.044891958432004e-76,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -4.022445979216002e-76,
+     "heat_w": -1.9454529587587524e-70
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 3.7270109814529824e-87,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -2.7952582360897367e-87,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 9.65368509935059e-06,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -1.8689773382202826e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 1,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.00029837999460033605,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 1,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.0002995293257451215,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 1,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 1.4388083726371187e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 1,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.6269217739082752e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 1,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.0040278681621534335,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 2,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0005727342456499649,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 2,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.0005117023034153584,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 2,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 2.0708628968354185e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 2,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -4.0478234406867136e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 2,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.004220679121300133,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -2.2082503007363673e-93,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -1.524221843383404e-87,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.00121398421500664,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.0007238188456086422,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -1.8629114986695296e-25,
+     "heat_w": -1.0543080253223466e-19
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 6.704175687572355e-79,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -3.3520878437861777e-79,
+     "heat_w": -1.6212347530355425e-73
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 7.578626838205774e-90,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -5.683970128654331e-90,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 2.8706898195311895e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -6.181190479883912e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "hover",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -1.2192454089694335e-92,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.004000112558967901,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -7.11695038223072e-93,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.65569243971859e-87,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.0028986162728123115,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.00121548851408702,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -2.953730729264923e-25,
+     "heat_w": -1.6716532238538012e-19
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 1.7678778819540359e-78,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -8.839389409770179e-79,
+     "heat_w": -4.2751640095884884e-73
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 2.7255612613767214e-89,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -2.044170946032541e-89,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 3.846987588555677e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -9.269902250346229e-08,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "hover",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -2.3848838534069123e-92,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.004120738667158912,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -4.709110088649392e-60,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -6.465963265430074e-54,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.008127784943231806,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.002149273167867604,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -2.319862215831608e-15,
+     "heat_w": -1.31291763110601e-09
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 9.431942825723728e-46,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -4.715971412861864e-46,
+     "heat_w": -2.2808760107605002e-40
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 1.9894882219981237e-56,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -1.4921161664985927e-56,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 0.0004518850367959751,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -1.2555056221354899e-06,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "hover",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -1.2357690098945057e-59,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.005868067720085015,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -7.848185250365832e-16,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -1.0722530413329831e-09,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.028447111816850647,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.007842546199070391,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -0.041638762636319056,
+     "heat_w": -23565.30712452867
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 0.07339538534095448,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -0.03669769267047724,
+     "heat_w": -17748.81133377318
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 2.149658127932593e-12,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -1.6122435959494446e-12,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 0.008366502707446056,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -2.8445488203324365e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "hover",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -5.305108500475161e-16,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.005077266154264763,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -1.3620454346784455e-84,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R10",
+     "species": "O2",
+     "q_mol_s": -5.877381785912503e-79,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R11",
+     "species": "H2O",
+     "q_mol_s": -0.020447788192369122,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.003431061075238482,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R5",
+     "species": "O2",
+     "q_mol_s": -3.9026700931357554e-23,
+     "heat_w": -2.208702024930948e-17
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "H2O",
+     "q_mol_s": 8.006393372304784e-71,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R6",
+     "species": "O2",
+     "q_mol_s": -4.003196686152392e-71,
+     "heat_w": -1.936143052712006e-65
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "H2O",
+     "q_mol_s": 3.603035488244943e-82,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R7",
+     "species": "O2",
+     "q_mol_s": -2.7022766161837073e-82,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R8",
+     "species": "H2O",
+     "q_mol_s": 0.004604288615398124,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "free",
+     "reaction": "R9",
+     "species": "H2O",
+     "q_mol_s": -1.390107383455294e-05,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "hover",
+     "reaction": "R1",
+     "species": "O2",
+     "q_mol_s": -2.126199867552355e-84,
+     "heat_w": 0.0
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "phase": "hover",
+     "reaction": "R2",
+     "species": "H2O",
+     "q_mol_s": -0.00535120964369604,
+     "heat_w": 0.0
+    }
+   ],
+   "enthalpy": [
+    {
+     "zone": "bed",
+     "cell": 0,
+     "T_K": 1116.4909273855037,
+     "Q_W": 622.558100376188,
+     "gas_net_W": 2365.315082118439,
+     "solid_net_W": -2987.8759285676933
+    },
+    {
+     "zone": "bed",
+     "cell": 1,
+     "T_K": 1110.5945493484471,
+     "Q_W": 618.0723930297673,
+     "gas_net_W": 2196.1296466280182,
+     "solid_net_W": -2814.2019200455397
+    },
+    {
+     "zone": "bed",
+     "cell": 2,
+     "T_K": 1108.5047803438324,
+     "Q_W": 616.4825878786373,
+     "gas_net_W": 2080.7546236156195,
+     "solid_net_W": -2697.2373971686466
+    },
+    {
+     "zone": "bed",
+     "cell": 3,
+     "T_K": 1110.3417239535997,
+     "Q_W": 617.8800544917867,
+     "gas_net_W": 1986.659563263107,
+     "solid_net_W": -2604.5401570510585
+    },
+    {
+     "zone": "bed",
+     "cell": 4,
+     "T_K": 1116.5204206217634,
+     "Q_W": 622.5805375445188,
+     "gas_net_W": 1819.9466494016233,
+     "solid_net_W": -2442.52821533964
+    },
+    {
+     "zone": "bed",
+     "cell": 5,
+     "T_K": 1128.067616559829,
+     "Q_W": 631.3651407915312,
+     "gas_net_W": 1290.11214072055,
+     "solid_net_W": -1921.4789906402002
+    },
+    {
+     "zone": "bed",
+     "cell": 6,
+     "T_K": 1147.5144353160945,
+     "Q_W": 646.1594326790704,
+     "gas_net_W": -692.4720205542981,
+     "solid_net_W": 46.31051889189985
+    },
+    {
+     "zone": "bed",
+     "cell": 7,
+     "T_K": 1182.0952589120657,
+     "Q_W": 672.4670156520166,
+     "gas_net_W": -61994.007735610096,
+     "solid_net_W": 61321.55191266321
+    },
+    {
+     "zone": "freeboard",
+     "cell": 0,
+     "T_K": 1066.0015011989653,
+     "Q_W": 1866.0281612137546,
+     "gas_net_W": -1797.3058999526256,
+     "solid_net_W": -68.72249505863874
+    },
+    {
+     "zone": "freeboard",
+     "cell": 1,
+     "T_K": 1094.2842908232258,
+     "Q_W": 1934.7608287075943,
+     "gas_net_W": -1783.8819978879037,
+     "solid_net_W": -150.87865346946637
+    },
+    {
+     "zone": "freeboard",
+     "cell": 2,
+     "T_K": 1131.7041137578371,
+     "Q_W": 2025.6982603263205,
+     "gas_net_W": -1854.0591229572601,
+     "solid_net_W": -171.6392710828659
+    },
+    {
+     "zone": "freeboard",
+     "cell": 3,
+     "T_K": 1171.4377051057709,
+     "Q_W": 2122.2585982114856,
+     "gas_net_W": -1935.3738586167747,
+     "solid_net_W": -186.88462294524652
+    },
+    {
+     "zone": "freeboard",
+     "cell": 4,
+     "T_K": 1213.2000156638828,
+     "Q_W": 2223.7491174813026,
+     "gas_net_W": -2000.4600241690787,
+     "solid_net_W": -223.28915374216922
+    },
+    {
+     "zone": "freeboard",
+     "cell": 5,
+     "T_K": 1259.7067573626375,
+     "Q_W": 2336.769525152138,
+     "gas_net_W": -1692.329010942849,
+     "solid_net_W": -644.439801982584
+    },
+    {
+     "zone": "freeboard",
+     "cell": 6,
+     "T_K": 1315.7117505309773,
+     "Q_W": 2472.872527174695,
+     "gas_net_W": -16993.378338653863,
+     "solid_net_W": 14520.50606150561
+    },
+    {
+     "zone": "freeboard",
+     "cell": 7,
+     "T_K": 1144.582889155392,
+     "Q_W": 1670.297719289194,
+     "gas_net_W": 4910.378976319058,
+     "solid_net_W": -6580.681147879513
+    }
+   ],
+   "wall_w": {
+    "bed": 5047.565262443517,
+    "free": 16652.434737556483,
+    "total": 21700.0
+   }
+  },
+  "2x": {
+   "status": "NOT_CONVERGED",
+   "reason": "内层超过 nu_max（切换前）",
+   "rounds": 1,
+   "iterations": 200,
+   "elapsed_s": 3668.822451,
+   "exchange_max_relative": 6.852913616320479e-13,
+   "exchange_calls": [
+    {
+     "iteration": 1,
+     "consistency": false,
+     "max_relative": 4.1865202807232543e-16
+    },
+    {
+     "iteration": 1,
+     "consistency": false,
+     "max_relative": 5.53049751163637e-15
+    },
+    {
+     "iteration": 1,
+     "consistency": false,
+     "max_relative": 6.852913616320479e-13
+    },
+    {
+     "iteration": 1,
+     "consistency": false,
+     "max_relative": 3.747297085785105e-14
+    },
+    {
+     "iteration": 1,
+     "consistency": false,
+     "max_relative": 0.0
+    },
+    {
+     "iteration": 1,
+     "consistency": false,
+     "max_relative": 3.603659529942137e-14
+    }
+   ],
+   "stopped": {
+    "inner": "NOT_CONVERGED",
+    "merit": 0.05997009976580326,
+    "blocks": {
+     "gas": 0.05982903009008524,
+     "solid": 0.0027893544120982054,
+     "energy": 0.003019855354777726,
+     "bottom": 0.0006318755568864076
+    },
+    "jacobian_ok": true,
+    "final_check_ok": true
+   }
+  }
+ }
+}
