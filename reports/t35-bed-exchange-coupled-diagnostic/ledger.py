@@ -133,6 +133,7 @@ def main() -> int:
     hashes = {}
     for path in (ROOT / "data/cases/vtt_pressurized.json", OUT.parent / "run.py", OUT.parent / "ledger.py",
                  ROOT / "hamel/solver/precalc.py", ROOT / "hamel/solver/driver.py", ROOT / "hamel/solver/initial.py",
+                 ROOT / "docs/adr/0060-restart-and-exchange-continuation.md",
                  ROOT / "reports/t34-bed-solid-exchange/ledger.json", SCRATCH / "1x/state.npz", SCRATCH / "1x/run.json"):
         hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
     for name, folder in POINTS:
