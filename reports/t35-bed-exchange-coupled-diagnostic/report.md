@@ -6,12 +6,12 @@
 
 诊断倍率 `bed_exchange_factor` 默认 `1.0`，`m = 1` 不进交换分支，路径与原先相同。每轮预计算先用源汇与边界定出基线净流 `J↑, J↓`，再对 7 道床内界面各加 \(\delta J = (m-1)\min(J_\uparrow,J_\downarrow)\)，除以出发格几何存量；床面抛出与床底下行不动。干燥、热解、焦炭输运和固体焓流读同一组扰动后通量。ADR 0009、ADR 0029 与 `data/` 未改。
 
-热启动是 CHARTER §5 的初值手段：`solve_case(..., restart=(state, frozen, release))` 跳过初值构造与 \(\varphi_{\mathrm{init}}\)，直接从工况 \(\varphi = 1\) 的收敛态进入外层。另把恰好为零的 O₂ 出流抬到 \(10^{-24}\,\mathrm{mol/s}\)，因为 O₂ 走 \(s=\dot N^n\) 且起点 \(s=0\) 时任何负步都被判 `s<0`；该量比二次风 O₂ 低 26 个数量级，终解仍由未修改的残差决定。
+热启动是 CHARTER §5 的初值手段（ADR 0060，待批准）：`solve_case(..., restart=(state, frozen, release))` 跳过初值构造与 \(\varphi_{\mathrm{init}}\)，直接从工况 \(\varphi = 1\) 的状态进入外层。跨倍率时初值是已收敛终态；同倍率重试时初值是上一次失败的终态，且只限「外层已对齐、最终一致性检查未过」这一类，理由须是上一轮释放分布滞后（ADR 0060 第 1 项 A／B）。另把恰好为零的 O₂ 出流抬到 \(10^{-24}\,\mathrm{mol/s}\)，因为 O₂ 走 \(s=\dot N^n\) 且起点 \(s=0\) 时任何负步都被判 `s<0`；该量比二次风 O₂ 低约 23 个数量级，终解仍由未修改的残差决定。
 
 | 步骤 | 入口 | 结果 |
 |---|---|---|
 | 1× 冷启动 | `run.py 1` | `CONVERGED`，16 轮 / 180 次，5957 s；`state.npz` 与 T31 同哈希 |
-| 1× 热启动复核 | `run.py continue` 的第 1 步 | `CONVERGED`，2 轮 / 1 次，476 s；X_C 差 1.2×10⁻⁶、`T̄_FRB` 差 9.7×10⁻⁶ K、组分差 < 4×10⁻⁹ |
+| 1× 热启动复核 | `run.py continue` 的第 1 步 | `CONVERGED`，2 轮 / 1 次，476 s；`state.npz` 哈希 `baa1183a…` 与 T31 不同（14 个 O₂ 槽位被抬到 \(10^{-24}\)），七项差为 X_C \(1.2\times10^{-6}\)、`T̄_FRB` \(9.7\times10^{-6}\) K、组分 < 4×10⁻⁹ |
 | 1.25× | 同上 | 首跑只差床底门（1.65×10⁻⁶）；同倍率再热启动后 `CONVERGED`，2 轮 / 2 次，491 s |
 | 1.5× | 同上 | 两次均 `NOT_CONVERGED`（外层 26 轮未对齐），见 §6 |
 | 2.0× | `run.py jump 2.0 1.25` | `CONVERGED`，12 轮 / 163 次，3664 s |
@@ -152,7 +152,7 @@
 在批准之前：
 
 - 这三项只作诊断手段，**不进入模型设置**，`bed_exchange_factor` 默认仍为 1.0，restart 缺省为 `None`。
-- 本报告的 1.25×、2× 记为「该求解路径下的诊断结果」，不作为模型行为的证据；1× 与 T31 同哈希的结论不受影响。
+- 本报告的 1.25×、2× 记为「该求解路径下的诊断结果」，不作为模型行为的证据；冷启动 1× 与 T31 同哈希的结论不受影响。
 - 若裁定否准，须撤回 `hamel/solver/driver.py` 的 restart 入口与本报告的相应结论。
 
 ## 10. 复算与哈希
@@ -164,4 +164,4 @@
 .venv/bin/python reports/t35-bed-exchange-coupled-diagnostic/ledger.py
 ```
 
-求解硬超时 7200 s／次，离线对账 300 s。诊断与对账脚本合计 348 行。基线比较器把只报告字段 `outer` 与 `elapsed_s` 一并排除，状态、三块残差、七项量与其余物量仍严格比较；回归见 `tests/test_t35_baseline_compare.py`（3 项：新增只报告字段不误报、物理量变化必报、状态不一致必报）。输入与产物 SHA-256 见 `ledger.json` 的 `hashes`；全精度沿程账与失败记录见 `ledger.json` 的 `points`。1× 的 `state.npz` 哈希与 T31 相同（`09b58762…`）；2× 的 `state.npz`、`frozen.pkl`、`release.pkl` 与 `run.json` 在 `.scratch/t35/jump/2/`，不入库。
+求解硬超时 7200 s／次，离线对账 300 s。诊断与对账脚本合计 348 行。基线比较器把只报告字段 `outer` 与 `elapsed_s` 一并排除，状态、三块残差、七项量与其余物量仍严格比较；回归见 `tests/test_t35_baseline_compare.py`（3 项：新增只报告字段不误报、物理量变化必报、状态不一致必报）。输入与产物 SHA-256 见 `ledger.json` 的 `hashes`；全精度沿程账与失败记录见 `ledger.json` 的 `points`。**冷启动** 1× 的 `state.npz` 哈希与 T31 相同（`09b58762…`）；热启动 1× 的是 `baa1183a…`，两者不可混用。2× 的 `state.npz`、`frozen.pkl`、`release.pkl` 与 `run.json` 在 `.scratch/t35/jump/2/`，不入库。

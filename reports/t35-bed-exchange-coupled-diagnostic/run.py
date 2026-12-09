@@ -66,7 +66,7 @@ def _load_restart(folder: Path):
 def _positive_o2(state, frozen, floor: float = 1e-24):
     """初值构造，不动方程：O₂ 走 s = Ṅ^n，恰好为零的起点使任何负步都被拒。
 
-    只把低于 floor 的 O₂ 出流抬到 floor。该量比二次风 O₂ 低 26 个数量级，
+    只把低于 floor 的 O₂ 出流抬到 floor。该量比二次风 O₂ 低约 23 个数量级，
     终解仍由未修改的残差决定。CHARTER §5 的初值手段。
     """
     values = pack_state(state, frozen)
