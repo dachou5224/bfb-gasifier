@@ -49,12 +49,11 @@ def _same(left, right, ignore):
 
 
 def _check_baseline(record, folder: Path) -> str:
-    import numpy as np
+    """与 T31 存档比较。``outer`` 是只报告字段，T31 没有；同口令入口也必生成它，故排除。P2-1。"""
     with np.load(folder / "state.npz") as new, np.load(T31 / "state.npz") as old:
         if not np.array_equal(new["x"], old["x"]):
             return "state.npz 与 T31 不一致"
-    previous = json.loads((T31 / "run.json").read_text(encoding="utf-8"))
-    return _same(record, previous, {"elapsed_s"})
+    return _same(record, json.loads((T31 / "run.json").read_text(encoding="utf-8")), {"elapsed_s", "outer"})
 
 
 def _load_restart(folder: Path):
