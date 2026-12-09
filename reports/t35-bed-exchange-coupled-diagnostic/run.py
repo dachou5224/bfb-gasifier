@@ -29,6 +29,10 @@ class _Timeout(BaseException):
     pass
 
 
+def _expire(signum, frame):
+    raise _Timeout()
+
+
 def _same(left, right, ignore):
     if isinstance(left, dict) and isinstance(right, dict):
         keys = (set(left) | set(right)) - ignore
@@ -64,11 +68,7 @@ def _load_restart(folder: Path):
 
 
 def _positive_o2(state, frozen, floor: float = 1e-24):
-    """初值构造，不动方程：O₂ 走 s = Ṅ^n，恰好为零的起点使任何负步都被拒。
-
-    只把低于 floor 的 O₂ 出流抬到 floor。该量比二次风 O₂ 低约 23 个数量级，
-    终解仍由未修改的残差决定。CHARTER §5 的初值手段。
-    """
+    """初值构造，不动方程：只把低于 floor 的 O₂ 出流抬到 floor（比二次风低约 23 个数量级）。"""
     values = pack_state(state, frozen)
     changed = 0
     for slot in unknown_slots(frozen):
@@ -79,15 +79,13 @@ def _positive_o2(state, frozen, floor: float = 1e-24):
 
 
 def _marks(folder: Path) -> dict:
+    """床 7 氧、床 7／床 2 温度、床顶与锥段水：倍率延拓的响应标记。"""
     frozen = pickle.load((folder / "frozen.pkl").open("rb"))
     state = unpack_state(np.load(folder / "state.npz")["x"], frozen)
     water, oxygen = GAS_SPECIES.index("H2O"), GAS_SPECIES.index("O2")
-    return {"o2_bed7": float(state.bed_gas_mol_s[7, :, oxygen].sum()),
-            "o2_bed6": float(state.bed_gas_mol_s[6, :, oxygen].sum()),
+    return {"o2_bed7": float(state.bed_gas_mol_s[7, :, oxygen].sum()), "o2_bed6": float(state.bed_gas_mol_s[6, :, oxygen].sum()),
             "T_bed7": float(state.bed_temperature_k[7]), "T_bed2": float(state.bed_temperature_k[2]),
-            "h2o_bed0": float(state.bed_gas_mol_s[0, :, water].sum()),
-            "h2o_free7": float(state.freeboard_gas_mol_s[7, water])}
-
+            "h2o_bed0": float(state.bed_gas_mol_s[0, :, water].sum()), "h2o_free7": float(state.freeboard_gas_mol_s[7, water])}
 
 def _solve(factor: float, folder: Path, restart=None) -> tuple[int, dict]:
     folder.mkdir(parents=True, exist_ok=True)
@@ -98,11 +96,7 @@ def _solve(factor: float, folder: Path, restart=None) -> tuple[int, dict]:
         restart = (state, frozen, release)
     config = replace(SolverConfig(), wall_timeout_s=LIMIT, outer_round_limit=ROUNDS)
     started, end = time.monotonic(), time.monotonic() + LIMIT
-
-    def expire(signum, frame):
-        raise _Timeout()
-
-    previous = signal.signal(signal.SIGALRM, expire)
+    previous = signal.signal(signal.SIGALRM, _expire)
     signal.setitimer(signal.ITIMER_REAL, LIMIT + 0.05)
     try:
         try:
@@ -115,9 +109,8 @@ def _solve(factor: float, folder: Path, restart=None) -> tuple[int, dict]:
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0.0)
         signal.signal(signal.SIGALRM, previous)
-    label = "1x" if factor == 1.0 else f"{factor:g}x"
     record = convert({
-        "name": "baseline" if factor == 1.0 else label,
+        "name": "baseline" if factor == 1.0 else f"{factor:g}x",
         "change": "不改冻结项" if factor == 1.0 else f"诊断 m={factor:g}",
         "source": "ADR 0030" if factor == 1.0 else "T35 诊断延拓，不是模型设置",
         "status": result.status, "reason": result.reason, "rounds": result.rounds,
@@ -145,37 +138,45 @@ def _solve(factor: float, folder: Path, restart=None) -> tuple[int, dict]:
     return (0 if result.status == "CONVERGED" else 2), summary
 
 
-def _run_factor(factor: float, restart, base: Path) -> tuple[int, dict, Path]:
-    """一个倍率最多两次：先在 base 下求解；若只差有效域门且终态已落盘，再热启动一次。
+_RETRY_REASON = "外部平衡、非负或壁面散热未通过"
 
-    第二次把 ADR 0053 的释放滞后清零，不改门、不改冻结值。CHARTER §5 的初值手段。
+
+def _retry_allowed(summary: dict) -> bool:
+    """ADR 0060 第 1 项 B：只允许外层已对齐、最终一致性检查未过这一类。
+
+    DOMAIN_STOP、DAMPING_FAILED、内层 ν_max、TIMEOUT、外层超轮数与 ADR 0059 拒绝都不重试。
     """
+    return summary.get("status") == "NOT_CONVERGED" and summary.get("reason") == _RETRY_REASON
+
+
+def _run_factor(factor: float, restart, base: Path) -> tuple[int, dict, Path]:
+    """一个倍率最多两次：A 起点一次；失败态再启动（B）一次，只在 _retry_allowed 允许时。"""
     folder = base / f"{factor:g}"
     code, summary = _solve(factor, folder, restart)
-    if code == 0 or not (folder / "state.npz").is_file():
+    if code == 0 or not _retry_allowed(summary):
         return code, summary, folder
-    again = _load_restart(folder)
-    code, summary = _solve(factor, folder / "pass2", again)
+    code, summary = _solve(factor, folder / "pass2", _load_restart(folder))
     summary["pass"] = 2
     return code, summary, folder / "pass2"
+
+
+def _latest(base: Path) -> Path:
+    return base / "pass2" if (base / "pass2" / "state.npz").is_file() else base
 
 
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "jump":
         factor, label = float(sys.argv[2]), sys.argv[3]
-        base = ROOT / ".scratch" / "t35" / "cont" / label
-        restart = _load_restart(base / "pass2" if (base / "pass2" / "state.npz").is_file() else base)
+        restart = _load_restart(_latest(ROOT / ".scratch" / "t35" / "cont" / label))
         return _run_factor(factor, restart, ROOT / ".scratch" / "t35" / "jump")[0]
     if len(sys.argv) > 1 and sys.argv[1] == "continue":
         factors = (1.0, 1.25, 1.5, 2.0)
         first = float(sys.argv[2]) if len(sys.argv) > 2 else factors[0]
-        earlier = [item for item in factors if item < first]
-        restart = _load_restart(ROOT / ".scratch" / "t35" / "1x")
-        if earlier:
-            base = ROOT / ".scratch" / "t35" / "cont" / f"{max(earlier):g}"
-            restart = _load_restart(base / "pass2" if (base / "pass2" / "state.npz").is_file() else base)
+        prior = [item for item in factors if item < first]
+        restart = _load_restart(_latest(ROOT / ".scratch" / "t35" / "cont" / f"{max(prior):g}") if prior
+                                else ROOT / ".scratch" / "t35" / "1x")
         for factor in [item for item in factors if item >= first]:
-            code, summary, done = _run_factor(factor, restart, ROOT / ".scratch" / "t35" / "cont")
+            code, _summary, done = _run_factor(factor, restart, ROOT / ".scratch" / "t35" / "cont")
             if code != 0:
                 return code
             restart = _load_restart(done)

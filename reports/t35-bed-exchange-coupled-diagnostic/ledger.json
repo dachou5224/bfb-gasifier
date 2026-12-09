@@ -1,5 +1,5 @@
 {
- "head": "605ca0764be556777add1dc8a4b0bbbaa81da07b",
+ "head": "925fc9fba36ed6d217f14d00b24ec7ec7c61f714",
  "commands": [
   ".venv/bin/python reports/t35-bed-exchange-coupled-diagnostic/run.py 1",
   ".venv/bin/python reports/t35-bed-exchange-coupled-diagnostic/run.py continue",
@@ -8,12 +8,12 @@
  ],
  "hashes": {
   "data/cases/vtt_pressurized.json": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
-  "reports/t35-bed-exchange-coupled-diagnostic/run.py": "4611eccb03f9e42c3830a9a367d31ee82a9071b65d1c8386b95da0da36e953ba",
+  "reports/t35-bed-exchange-coupled-diagnostic/run.py": "a0cbc0e6105062332b6234b530c9e954943e1a1474972b2e045bd083a560c177",
   "reports/t35-bed-exchange-coupled-diagnostic/ledger.py": "31ea68cee54b43b93777d6c342372a32df334381cf42d29a7a1216f3b4ab9807",
   "hamel/solver/precalc.py": "8ace48a2606dc96aa3774e23f9c5ff991af8b8e639e456f92c8b725f94440229",
   "hamel/solver/driver.py": "dc97b33f7629d05c1ff39d3c156e6359f9d1e1ad28c6b1b1a83b70ed4ce9616f",
   "hamel/solver/initial.py": "c852b3ddd35d88deb0f941f6ab5fde66a5adf0ea5b8738cf9f24780988944dd0",
-  "docs/adr/0060-restart-and-exchange-continuation.md": "6d024758d02f2d075b85fd9e5651286296c199798af0aa7e2b9980effac7e1c2",
+  "docs/adr/0060-restart-and-exchange-continuation.md": "7c7d871bdcf01c73d409bbb16c4b824a8d0c3e7e9483806d54ec3c68ca8d8419",
   "reports/t34-bed-solid-exchange/ledger.json": "f77e8786adee98f4f82c3abe0b619a46a8382a0d587b692b72b2ed77177e177f",
   ".scratch/t35/1x/state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
   ".scratch/t35/1x/run.json": "2ec5275754f3e9f7f510e6f3ae927f4b73fe8ce32ba2e7449c6296e4a75a0e11",
