@@ -87,10 +87,30 @@ def recompute_flows(state: ReactorState, frozen, context, reaction=None):
         float(frozen.fuel_down_free_kg_s[-1].sum()),
     ) + float(context.redirected_return_kg_s)
     loss, fuel_exit = bed_release_terms(context.released, frozen.n_freeboard)
+    factor = float(getattr(context, "bed_exchange_factor", 1.0))
+    if factor == 1.0:
+        up = frozen.k_auf_per_s * frozen.geometric_mass_kg
+    else:
+        up = np.asarray(context.baseline_up_kg_s, dtype=float)
     down, closure = bed_downflow(
-        frozen.k_auf_per_s * frozen.geometric_mass_kg, context.case.fuel_kg_s, reaction, returned,
+        up, context.case.fuel_kg_s, reaction, returned,
         float(drain_ash + np.sum(drain_char)), loss, fuel_exit,
     )
+    if factor != 1.0:
+        base = np.array(down, dtype=float, copy=True)
+        delta = np.asarray(context.exchange_delta_kg_s, dtype=float)
+        down = base.copy()
+        down[:-1] = down[:-1] + delta[1:]
+        worst = 0.0
+        perturbed = up + delta
+        for upper in range(up.size - 1):
+            lower = upper + 1
+            old = float(up[lower] - base[upper])
+            new = float(perturbed[lower] - down[upper])
+            relative = abs(new - old) / abs(old) if old != 0.0 else abs(new - old)
+            worst = max(worst, relative)
+        if worst > 1.0e-12:
+            raise RuntimeError(f"初值牛顿的床内界面净流相对差 {worst:.3e} 超过 1e-12")
     return (
         np.asarray(inert, dtype=float), drain_ash, drain_char,
         np.asarray(down, dtype=float), float(closure), float(returned),

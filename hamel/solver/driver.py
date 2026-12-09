@@ -103,6 +103,14 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
             monitor, previous, m_dot_ref=refs[1], n_dot_ref=refs[0], m_tot=refs[3],
             temperature_tolerance=config.outer_temperature_tolerance_k, relative_tolerance=config.outer_relative_tolerance,
         ) and ash_met(monitor, ASH_RELATIVE_TOLERANCE)
+        if previous is not None:
+            # 只报告：本轮外层判据的四个量，供交替诊断。不参与判定。
+            row["outer"] = {
+                "temperature_k": float(np.max(np.abs(monitor.temperature_k - previous.temperature_k))),
+                "solid": float(np.max(np.abs(monitor.solid_flow_kg_s - previous.solid_flow_kg_s)) / refs[1]),
+                "inventory": float(np.max(np.abs(monitor.inventory_kg - previous.inventory_kg)) / refs[3]),
+                "gas": float(np.max(np.abs(monitor.gas_flow_mol_s - previous.gas_flow_mol_s)) / refs[0]),
+            }
         diagnostics["rounds"][-1]["ash_relative"] = monitor.ash_relative
         previous = monitor
         x = inner.x
@@ -126,10 +134,12 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
     return SolveResult("NOT_CONVERGED", "外层超过 outer_round_limit", int(config.outer_round_limit), iterations, diagnostics=diagnostics, x=x)
 
 
-def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None) -> SolveResult:
+def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None, bed_exchange_factor: float = 1.0, restart=None) -> SolveResult:
     """第 1 关入口。绝热对照传 adiabatic=True：k_W = 0，初值不扣散热。
 
     config 是 SolverConfig 副本。缺省时用工况装配的默认配置。
+    restart 为 (state, frozen, release) 时从该收敛态进入外层，跳过初值构造和 φ_init。
+    求解手段：CHARTER §5 的初值与延拓。缺省 restart 时路径与原先相同。
     """
     assembled = assemble_case(path, case_id)
     config = assembled.solver if config is None else config
@@ -138,7 +148,18 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     case_phi = bounded_share("fly_ash_fraction", _case_field(path, case_id, "fly_ash_fraction"), exclude_zero=True)
     phi_init = min(case_phi, PHI_INIT_CAP)
     switching = phi_init != case_phi
-    holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None}
+    holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None, "exchange": []}
+    if restart is not None:
+        # 已在工况 φ 上的收敛态。不再走 φ_init = 0.3 的冷启动。CHARTER §5。
+        phi_init, switching = case_phi, False
+        state, frozen, release = restart
+        reaction, redirect = solid_feedback(state, frozen)
+        holder.update(
+            state=state, reaction=reaction, redirect=redirect, release=release,
+            drain=float(frozen.drain_ash_kg_s + np.sum(frozen.drain_char_kg_s)),
+            fuel_return=float(np.sum(frozen.fuel_down_free_kg_s[-1])),
+            fine=float(frozen.bed_ash_fine_share),
+        )
     journal = {"iterations": []}
     # ADR 0059 第 2a 项（2026-11-23 修订）：950 °C 只判最终解，路径上的峰值逐轮与全程报告。
     peaks, track = [], PathPeaks()
@@ -176,7 +197,11 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
             redirected_return_kg_s=bed_return, redirected_fuel_out_kg_s=fuel_out,
             previous_fine_share=holder["fine"],
             fly_ash_fraction=phi_init if holder["state"] is None and not consistency else case_phi,
+            bed_exchange_factor=bed_exchange_factor,
         )
+        audit = result.reported.get("bed_exchange")
+        if audit is not None:
+            holder["exchange"].append({"iteration": int(iteration), "consistency": bool(consistency), "max_relative": audit["max_relative"]})
         holder["drain"] = float(result.frozen.drain_ash_kg_s + result.frozen.drain_char_kg_s.sum())
         holder["fuel_return"] = float(result.frozen.fuel_down_free_kg_s[-1].sum())
         holder["release"] = result.solid_context.released
@@ -283,6 +308,8 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
             pickle.dump(holder["records"][-1].frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
         outcome.diagnostics["frozen_path"] = str(frozen_path)
     outcome.diagnostics["geldart"] = [item.geldart_record for item in holder["records"]]
+    if holder["exchange"]:
+        outcome.diagnostics["bed_exchange"] = holder["exchange"]
     outcome.diagnostics["adiabatic"] = adiabatic
     if holder["records"]:
         # ADR 0050 第 5 项：本次预计算的最大段数、归宿时刻最大值与 99 % 分位、最长的 (粒级, d, φ_S, 起点)。
@@ -295,6 +322,15 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
         return result
 
     if outcome.status != "CONVERGED":
+        if artifact_dir is not None and outcome.x is not None and holder["records"]:
+            # 诊断用：外层未对齐时也保留最后一个状态与冻结量，供同倍率再启动。
+            folder = Path(artifact_dir)
+            folder.mkdir(parents=True, exist_ok=True)
+            np.savez(folder / "state.npz", x=outcome.x)
+            with (folder / "frozen.pkl").open("wb") as handle:
+                pickle.dump(holder["records"][-1].frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
+            with (folder / "release.pkl").open("wb") as handle:
+                pickle.dump(holder["records"][-1].solid_context.released, handle, protocol=pickle.HIGHEST_PROTOCOL)
         return fail(outcome)
     result = holder["final"]
     state = holder["state"]
@@ -334,6 +370,15 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     if not outcome.balance["ok"] or not outcome.nonnegative or not heat_ok:
         outcome.status = "NOT_CONVERGED"
         outcome.reason = "外部平衡、非负或壁面散热未通过"
+        if artifact_dir is not None:
+            # 诊断用：平衡门未过时也保留终态，供同倍率再启动。不改变判定与数值。
+            folder = Path(artifact_dir)
+            folder.mkdir(parents=True, exist_ok=True)
+            np.savez(folder / "state.npz", x=outcome.x)
+            with (folder / "frozen.pkl").open("wb") as handle:
+                pickle.dump(result.frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
+            with (folder / "release.pkl").open("wb") as handle:
+                pickle.dump(result.solid_context.released, handle, protocol=pickle.HIGHEST_PROTOCOL)
         return fail(outcome, state=state, check="passed")
     # T31：只在通过 §2.1、2(b) 与 ADR 0059 检查线之后的收敛解上再评价一次，记录反应路径账。
     # 不进入牛顿迭代、雅可比、初值构造或任何试探路径；求解时间与数值不受影响。
@@ -351,6 +396,8 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
         np.savez(folder / "state.npz", x=outcome.x)
         with (folder / "frozen.pkl").open("wb") as handle:
             pickle.dump(result.frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
+        with (folder / "release.pkl").open("wb") as handle:
+            pickle.dump(result.solid_context.released, handle, protocol=pickle.HIGHEST_PROTOCOL)
     from tools.run_prep import attach_converged
     attach_converged(
         outcome, state, result.frozen, holder["assembly"], physical, result.reported,
