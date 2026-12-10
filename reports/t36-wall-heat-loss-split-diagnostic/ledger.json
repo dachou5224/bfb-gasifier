@@ -1,5 +1,5 @@
 {
- "head": "74ead73a7c6b8f9747c2827281c80447783cb14f",
+ "head": "317dc15834872f84f2054f812f14c9e77ed1fd0e",
  "commands": [
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static",
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0",
@@ -16,7 +16,7 @@
   "hamel/solver/driver.py": "5920dc7bfdfb88b0832292aeff8463398a4eabf1239119143f752c1ff2ab7797",
   "docs/adr/0029-vtt-wall-heat-loss.md": "93307463a117674fc91c37918a6eb3d6125cc68f3d2c11b5514b0561f5b636ef",
   "docs/adr/0060-restart-and-exchange-continuation.md": "287d61948b6136657d4a8b1db48d832a39c39ad151f689b0ef323eb049ae7e26",
-  "docs/adr/0061-t36-wall-kw-bed-ratio.md": "a3119da6828d8d6dd6cf7a3f4a6a88aad82875b4922c2f1294976cc1ac1f4634",
+  "docs/adr/0061-t36-wall-kw-bed-ratio.md": "5aeb761ea68663c9137e8020710f7fa0461c6242b63ec17ece041f137deb0889",
   "refs/hamel/answers/T36-wall-heat-loss-scope.md": "fe75c4c8e21da371b9bd75fbad1843abe86137596596cbde7a511792b1029ca4",
   ".scratch/t36/direct/1.0/state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
   ".scratch/t36/direct/1.0/frozen.pkl": "db790053d7850da32a9d02c9bb96a0af47adea01134e9ad1d8ed4e7f89210961",
