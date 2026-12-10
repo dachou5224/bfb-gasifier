@@ -99,17 +99,20 @@ def downward_mass_flow(up, feed, recycle, leaving, reaction, returned):
         incoming = down[index]
     residual = added[-1] + recycled[-1] + incoming - upward[-1] - exited[-1] + reacted[-1]
     return down, float(residual)
-def wall_coefficient(bed_temperature_k, freeboard_temperature_k, bed_height_m, freeboard_height_m, bed_diameter_m, freeboard_diameter_m, heat_loss_w, *, adiabatic: bool) -> float:
+def wall_coefficient(bed_temperature_k, freeboard_temperature_k, bed_height_m, freeboard_height_m, bed_diameter_m, freeboard_diameter_m, heat_loss_w, *, adiabatic: bool, bed_ratio: float = 1.0) -> float:
     """k_W = Q / Σ A·(T−298.15 K)。绝热对照由调用方指定为 0。
-    解释性选择：ADR 0029 第 4 项。
+    解释性选择：ADR 0029 第 4 项。诊断比值 bed_ratio 返回自由空间 k_W：ADR 0061。
     Source: Hamel Eq.2.7, S. 19
     """
+    ratio = float(bed_ratio)
+    if not ratio > 0.0:
+        raise PrecalcError("wall_kw_bed_ratio 必须是正数")
     if adiabatic:
         return 0.0
     loss = float(heat_loss_w)
     if loss < 0.0:
         raise PrecalcError("壁面热损不能为负")
-    areas = _areas(bed_temperature_k, freeboard_temperature_k, bed_height_m, freeboard_height_m, bed_diameter_m, freeboard_diameter_m)
+    areas = _areas(bed_temperature_k, freeboard_temperature_k, bed_height_m, freeboard_height_m, bed_diameter_m, freeboard_diameter_m, bed_ratio=ratio)
     if areas <= 0.0:
         raise PrecalcError("Σ A_W·(T−298.15 K) 不是正数，不能求 k_W")
     return loss / areas
@@ -125,7 +128,7 @@ def _halt(iteration, quantity, value, cell=None, klass=None):
     where = "" if cell is None else f"，cell={cell}"
     where += "" if klass is None else f"，粒级={klass}"
     raise PrecalcError(f"迭代 {iteration}：{quantity}={value}{where}")
-def precalculate(path, case_id, previous: ReactorState | None, *, reaction_solid_kg_s=None, previous_drain_kg_s: float = 0.0, previous_fuel_return_kg_s: float = 0.0, previous_release=None, adiabatic: bool = False, iteration: int = 0, consistency: bool = False, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_fine_share: float | None = None, fly_ash_fraction=None, bed_exchange_factor: float = 1.0) -> PrecalcResult:
+def precalculate(path, case_id, previous: ReactorState | None, *, reaction_solid_kg_s=None, previous_drain_kg_s: float = 0.0, previous_fuel_return_kg_s: float = 0.0, previous_release=None, adiabatic: bool = False, iteration: int = 0, consistency: bool = False, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_fine_share: float | None = None, fly_ash_fraction=None, bed_exchange_factor: float = 1.0, wall_kw_bed_ratio: float = 1.0) -> PrecalcResult:
     """用上一轮单元解填满冻结量。previous 为空时构造初值。
     自由空间燃料回落由调用方传入，第一次外层为 0。一次风温度是混合焓的等效温度。
     consistency 为真时按真实类别重算，非 B 或产率式越界即停止。求解手段：ADR 0035。
@@ -134,12 +137,12 @@ def precalculate(path, case_id, previous: ReactorState | None, *, reaction_solid
     模型边界选择（敏感性）：ADR 0026 第 6 项、ADR 0038。
     """
     try:
-        return _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver, redirected_return_kg_s, redirected_fuel_out_kg_s, previous_release, previous_fine_share, fly_ash_fraction, bed_exchange_factor)
+        return _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver, redirected_return_kg_s, redirected_fuel_out_kg_s, previous_release, previous_fine_share, fly_ash_fraction, bed_exchange_factor, wall_kw_bed_ratio)
     except PrecalcError:
         raise
     except (HydrodynamicsError, PyrolysisError, PropertyError, FreeboardError, AssemblyError) as exc:
         raise PrecalcError(f"迭代 {iteration} 停止：{exc}") from exc
-def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_release=None, previous_fine_share: float | None = None, fly_ash_fraction=None, bed_exchange_factor: float = 1.0) -> PrecalcResult:
+def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_kg_s, previous_fuel_return_kg_s, adiabatic, iteration, consistency, solver=None, redirected_return_kg_s: float = 0.0, redirected_fuel_out_kg_s: float = 0.0, previous_release=None, previous_fine_share: float | None = None, fly_ash_fraction=None, bed_exchange_factor: float = 1.0, wall_kw_bed_ratio: float = 1.0) -> PrecalcResult:
     case = _load(path, case_id, solver)
     if fly_ash_fraction is not None:
         case.fly_ash_fraction = float(fly_ash_fraction)
@@ -163,7 +166,7 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
         )
     share = _feed_share(case, flow, conditions, intervals)
     temperatures = state.bed_temperature_k, state.freeboard_temperature_k
-    coefficient = wall_coefficient(*temperatures, case.bed_cell_m, case.free_cell_m, case.bed_diameter_m, case.free_diameter_m, case.heat_loss_w, adiabatic=adiabatic)
+    coefficient = wall_coefficient(*temperatures, case.bed_cell_m, case.free_cell_m, case.bed_diameter_m, case.free_diameter_m, case.heat_loss_w, adiabatic=adiabatic, bed_ratio=wall_kw_bed_ratio)
     if previous is None:
         state = _initial_inventory(case, flow, profile.solids_mass, share, fractions, t_init, notes, iteration, consistency)
     try:
@@ -208,7 +211,7 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
         raise PrecalcError("几何存量扣去焦炭和未转化燃料后灰分为负")
     terms = _drain_terms(case, state, released, inert, masses, redirected_fuel_out_kg_s)
     drain_ash, drain_char = terms["ash"], terms["char"]
-    frozen = _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, transport, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u)
+    frozen = _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, transport, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u, wall_kw_bed_ratio)
     # 床灰的细灰份额：首次预计算取燃料粒级 1 的质量分数，其后每次按 E(w) = φ·Ṁ_A 更新。
     # 惰性料衡算校正：ADR 0055 第 2、3 项。
     frozen = replace(
@@ -895,7 +898,7 @@ def _drain_terms(case, state, released, inert, masses, redirected_fuel_out_kg_s:
     ash = (1.0 - fraction_phi) * available
     terms.update(ash=ash, char=ash / fraction * np.asarray(state.bed_char_kg[-1], dtype=float) / float(masses[-1]))
     return terms
-def _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, packed, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u):
+def _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, packed, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u, wall_kw_bed_ratio: float = 1.0):
     hover_mask, absent_mask, arrays, theta_up, theta_down, _hover_slip, drift, migration_mu = packed
     bed, free = case.n_bed, case.n_free
     pyro_bed, pyro_free = _pyro_flows(released, bed, free)
@@ -936,6 +939,7 @@ def _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, p
         ejection_to_free=np.ones(case.diameters_m.size), ejection_to_hover=np.zeros(case.diameters_m.size),
         u_r_bed_m_s=bed_u, u_r_freeboard_m_s=free_u, u_r_hover_m_s=hover_u,
         rho_p_kg_m3=rho_p, drain_char_kg_s=drain_char, drain_ash_kg_s=drain_ash, k_w_w_m2_k=coefficient,
+        wall_kw_bed_ratio=wall_kw_bed_ratio,
         bed_height_m=case.bed_cell_m, freeboard_height_m=case.free_cell_m, bed_diameter_m=case.bed_diameter_m,
         freeboard_diameter_m=case.free_diameter_m, epsilon_mf=case.epsilon_mf,
         particle_emissivity=emissivity, hover_closure=case.solver.hover_closure,
@@ -1098,12 +1102,12 @@ def _gas_release(released) -> float:
 def _hover_pairs(hover) -> tuple[tuple[int, int], ...]:
     pairs = np.argwhere(hover)
     return tuple((int(cell), int(klass)) for cell, klass in pairs)
-def _areas(bed_t, free_t, bed_h, free_h, bed_d, free_d) -> float:
+def _areas(bed_t, free_t, bed_h, free_h, bed_d, free_d, bed_ratio: float = 1.0) -> float:
     bed = np.asarray(bed_t, dtype=float)
     free = np.asarray(free_t, dtype=float)
     total = 0.0
     for index, temperature in enumerate(bed):
-        total += wall_area_m2("bed", index, bed.size, bed_h, bed_d, free_d) * (float(temperature) - AMBIENT_K)
+        total += bed_ratio * wall_area_m2("bed", index, bed.size, bed_h, bed_d, free_d) * (float(temperature) - AMBIENT_K)
     for index, temperature in enumerate(free):
         total += wall_area_m2("freeboard", index, free.size, free_h, bed_d, free_d) * (float(temperature) - AMBIENT_K)
     return total

@@ -599,7 +599,9 @@ class _Context:
         height = frozen.bed_height_m if zone == "bed" else frozen.freeboard_height_m
         temperature = state.bed_temperature_k if zone == "bed" else state.freeboard_temperature_k
         areas = np.array([wall_area_m2(zone, index, count, height, frozen.bed_diameter_m, frozen.freeboard_diameter_m) for index in range(count)])
-        return frozen.k_w_w_m2_k * areas * (temperature - _AMBIENT_K)
+        ratio = float(getattr(frozen, "wall_kw_bed_ratio", 1.0))
+        coefficient = frozen.k_w_w_m2_k * (ratio if zone == "bed" else 1.0)
+        return coefficient * areas * (temperature - _AMBIENT_K)
     def _bed_enthalpy(self):
         frozen, state = self.frozen, self.state
         upward = np.zeros(frozen.n_bed)
