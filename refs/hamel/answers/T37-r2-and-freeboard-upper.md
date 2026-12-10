@@ -21,7 +21,7 @@
    - 第 5 章动力学（含 R8）：复用已冻结转录 `refs/hamel/transcription/ch5_kinetics.md`（T4，经 ADR 0010 逐条裁定）。
 3. **本会话做的独立工作是文本层交叉核对**：`refs/hamel/pages/NNN.txt` 只用于检索定位与判断“某一类词是否出现”。两处结论直接用到了这一点，均在下文写明，并注明它不等于图像判读：
    - S. 88 全页没有 `Stoffübergang`／`Filmdiffusion`／`Poren` 一类传质词；唯一的 `Oberfläche` 出现在页首 R1 的 „Oberflächenreaktion mit Sauerstoff“ 一句，不在 R2 的式旁。支持“R2 的式面没有传质修正项”这一条。
-   - 每 kg 灰的单位：S. 92 的引介段（Wen und Chaung 段）印出 `mol CO/(s kgAsche)`，这是式 (5.45) 的单位来源；S. 94 的显式单位行出现在 **式 (5.49)** 旁（OCR 作 `s·kg Asche`），不是式 (5.45)。初稿把 S. 94 单位行系到 (5.45) 是定位错误，本轮按 PR #194 审查意见更正。
+   - 每 kg 灰的单位：式 (5.45) 的引介单位句在 **PDF 56 右／S. 93 末段**（„Wen und Chaung (1979) geben für die homogene Wassergasreaktion die folgende Reaktionsrate in mol CO/(s kg Asche) an“）；S. 94 的显式单位行出现在 **式 (5.49)** 旁（OCR 作 `s·kg Asche`），不是式 (5.45)。初稿把单位句写成 S. 92、并把 S. 94 的单位行系到 (5.45)，两处都按 PR #194 两轮审查更正。
 4. **需要重新目视字形的条目本答卷不新判**，沿用已生效裁定（ADR 0010 第 1、2、11 条等），并在表中写作“由 ADR 裁定”。
 5. 未打开归档代码、`docs/hamel_submodels/`、旧交接；未用现行实现反推原文。
 
@@ -249,7 +249,7 @@ y_{eq,\mathrm{CO}}=\frac{y_{\mathrm{CO_2}}\,y_{\mathrm{H_2}}}{k_{eq,R8}\,y_{\mat
 | 二次风／分级风的气速处理 | — | ✔ | ADR 0016 第 7 条（本卡用冻结量） |
 | 颗粒温度 $T_P$ 的定义 | ✔（式 5.22，由 $T_\infty$ 派生） | — | 冻结参数见 ADR 0017、ADR 0039 |
 | R8 计量、$K_{eq}$、$K_{exp}$ | ✔（5.42–5.44） | — | — |
-| R8 每 kg 灰的比速率 | ✔（S. 92 引介段给 (5.45)；S. 94 单位行在 (5.49) 旁） | — | — |
+| R8 每 kg 灰的比速率 | ✔（(5.45) 的引介单位句在 PDF 56 右／S. 93 末段；S. 94 单位行在 (5.49) 旁） | — | — |
 | R8 的灰质量乘子 | — | ✔ | 现行为本格双态灰存量之和（解释性选择；ADR 0010 未逐项点名） |
 | R8 的 $k_{eq}$ 来源与 $p$ 单位 | — | ✔ | ADR 0010 第 1、2 条 |
 | R8 的有符号进度、保留逆向 | — | ✔ | ADR 0010 第 11 条 |

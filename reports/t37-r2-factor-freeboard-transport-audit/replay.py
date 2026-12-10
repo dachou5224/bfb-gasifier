@@ -19,8 +19,7 @@ FILES, I = ("state.npz", "frozen.pkl", "run.json"), {n: i for i, n in enumerate(
 W, O2, R_G, _CAP = I["H2O"], I["O2"], gas_constant_j_mol_k(), {}
 _ASHES = residual_mod._Context.ashes
 def _capture(self):
-    for key in ("ash_release_free", "ash_release_hover", "ash_migration_free", "ash_migration_hover", "ash_drift", "ash_drift_hover", "char_drift", "char_drift_hover"):
-        _CAP[key] = getattr(self, key).copy()
+    _CAP.update({k: getattr(self, k).copy() for k in ("ash_release_free", "ash_release_hover", "ash_migration_free", "ash_migration_hover", "ash_drift", "ash_drift_hover", "char_drift", "char_drift_hover")})
     return _ASHES(self)
 residual_mod._Context.ashes = _capture
 _seg = lambda zone, cell: ("bed_7" if cell == 7 else "bed_6..0") if zone == "bed" else {7: "free_7", 6: "free_6"}.get(cell, "free_5..0")
@@ -64,8 +63,8 @@ def _r2_classes(frozen, state, result):
         total = sum(ext)
         rows[f"{key[0]}{key[1]}_{key[2]}"] = {"zone": key[0], "cell": key[1], "phase": key[2], "T_K": temperature, "P_Pa": pressure, "C_H2O_mol_m3": float(c[W]),
             "k_m_s": 3.42 * temperature * math.exp(-15_600.0 / temperature), "rho_P_kg_m3": frozen.rho_p_kg_m3, "d_m": frozen.diameter_m.tolist(), "active": mask.tolist(),
-            "stock_kg": mass.tolist(), "area_m2": [6.0 * float(mass[k]) / (frozen.rho_p_kg_m3 * float(d)) if mask[k] else 0.0 for k, d in enumerate(frozen.diameter_m)],
-            "extent_mol_s": ext, "share": [v / total if total else 0.0 for v in ext], "total_extent_mol_s": total, "ledger_extent_mol_s": booked.get(key, 0.0)}
+            "stock_kg": mass.tolist(), "area_m2": [6.0 * float(mass[k]) / (frozen.rho_p_kg_m3 * float(d)) if mask[k] else 0.0 for k, d in enumerate(frozen.diameter_m)], "extent_mol_s": ext,
+            "share": [v / total if total else 0.0 for v in ext], "total_extent_mol_s": total, "ledger_extent_mol_s": booked.get(key, 0.0)}
     return rows
 def _probe(frozen, state, base):
     rows = []
@@ -98,8 +97,7 @@ def _balance(frozen, state, result, cap, m_inert, kind):
         for k in range(nc - 1):
             total, up, down = float(mig_f[cell, k + 1] + mig_h[cell, k + 1]), float(frozen.theta_up[cell, k]), float(frozen.theta_down[cell, k])
             mig_fin[cell, k], mig_hup[cell, k] = (1.0 - up - down) * total, up * total
-            if down:
-                mig_hdown[cell + 1, k] = down * total
+            mig_hdown[min(cell + 1, nf - 1), k] += down * total
     eject = frozen.k_auf_per_s[0] * bed_ash_by_class(m_inert, frozen.bed_ash_fine_share, nc)[0] if kind == "ash" else None
     free, hover = np.zeros((nf, nc)), np.zeros((nf, nc))
     for cell in range(nf):
@@ -128,8 +126,7 @@ def _balance(frozen, state, result, cap, m_inert, kind):
     return rows, free, hover
 def _water(frozen, state, result, n_ref):
     rows, gaps = {}, []
-    for zone in ("bed", "freeboard"):
-        count = frozen.n_bed if zone == "bed" else frozen.n_freeboard
+    for zone, count in (("bed", frozen.n_bed), ("freeboard", frozen.n_freeboard)):
         for cell in range(count):
             flow = state.bed_gas_mol_s[cell].sum(axis=0) if zone == "bed" else state.freeboard_gas_mol_s[cell]
             if zone == "bed":
@@ -147,8 +144,7 @@ def _water(frozen, state, result, n_ref):
             reaction = sum(parts.values())
             slots = sum(float(v) for s, v in zip(result.slots, result.values) if s.kind == "gas_outflow" and s.zone == zone and s.balance_index == cell and s.species == "H2O"); _gate(gaps, f"water {zone}{cell}", inflow + release + reaction - flow[W] - slots, n_ref)
             rows[f"{zone}{cell}"] = {"zone": zone, "cell": cell, "segment": _seg(zone, cell), "in_mol_s": float(inflow), "out_mol_s": float(flow[W]), "release_mol_s": release,
-                **{f"{k}_mol_s": v for k, v in parts.items()}, "R2_free_mol_s": phases["free"], "R2_hover_mol_s": phases["hover"], "reaction_mol_s": reaction,
-                "net_consumption_mol_s": float(inflow - flow[W]), "residual_mol_s": float(inflow + release + reaction - flow[W])}
+                **{f"{k}_mol_s": v for k, v in parts.items()}, "R2_free_mol_s": phases["free"], "R2_hover_mol_s": phases["hover"], "reaction_mol_s": reaction, "net_consumption_mol_s": float(inflow - flow[W]), "residual_mol_s": float(inflow + release + reaction - flow[W])}
     return rows, gaps
 def _r8(frozen, state, result, m_inert):
     rows = {}
@@ -171,18 +167,15 @@ def main():
     signal.alarm(300); head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     snaps, identity, gaps, ledger = {}, {"git": head}, [], {}
     for name in SNAPS:
-        present, missing = _files(name)
-        actual = {f".scratch/{SNAPS[name].relative_to(SCRATCH)}/{f}": v for f, v in present.items()}
+        present, missing = _files(name); actual = {f".scratch/{SNAPS[name].relative_to(SCRATCH)}/{f}": v for f, v in present.items()}
         try:
             data = json.loads((ROOT / LEDGERS[name]).read_text(encoding="utf-8"))
             expected = {f".scratch/t31/{k}": v for k, v in data["identity"]["files"].items()} if name == "t31" else data["hashes"]
-        except (OSError, KeyError):
-            expected = {}
+        except (OSError, KeyError): expected = {}
         if missing or any(expected.get(path) != value for path, value in actual.items()):
             identity[name] = {"status": "MISSING" if missing else "HASH_MISMATCH", "missing": missing, "expected": expected, "actual": actual}
             continue
-        snaps[name] = snap = _load(name)
-        run = snap["run"]
+        snaps[name] = snap = _load(name); run = snap["run"]
         identity[name] = {"sha256": actual, "status": run.get("status"), "rounds": run.get("rounds"), "iterations": run.get("iterations"), "ratios": run.get("ratios")}
         frozen, state, result = snap["frozen"], snap["state"], snap["result"]
         n_ref, m_ref = float(frozen.primary_feed_mol_s.sum() + frozen.secondary_feed_mol_s.sum()), float(frozen.fuel_feed_kg_s.sum()); snap["n_ref"], snap["m_ref"] = n_ref, m_ref
@@ -196,8 +189,7 @@ def main():
         snap["factors"] = factors
         up, recycle = frozen.k_auf_per_s[0] * state.bed_char_kg[0], frozen.b_free_per_s[-1] * state.freeboard_char_free_kg[-1]; gen, cons, drain = float(frozen.char_gen_bed_kg_s.sum()), float(result.char_consumption_bed_kg_s.sum()), float(frozen.drain_char_kg_s.sum())
         control = {"pyro_gen_kg_s": gen, "consumption_kg_s": cons, "surface_up_kg_s": float(up.sum()), "cone_return_kg_s": float(recycle.sum()), "drain_kg_s": drain,
-            "bed_slots_kg_s": float(sum(float(v) for s, v in zip(result.slots, result.values) if s.kind == "char" and s.zone == "bed")),
-            "rebuilt_kg_s": gen - cons + float(recycle.sum()) - float(up.sum()) - drain, "net_surface_out_share": (float(up.sum()) - float(recycle.sum())) / gen if gen else None,
+            "bed_slots_kg_s": float(sum(float(v) for s, v in zip(result.slots, result.values) if s.kind == "char" and s.zone == "bed")), "rebuilt_kg_s": gen - cons + float(recycle.sum()) - float(up.sum()) - drain, "net_surface_out_share": (float(up.sum()) - float(recycle.sum())) / gen if gen else None,
             "free0_elutriation_kg_s": float((frozen.a_free_per_s[0] * state.freeboard_char_free_kg[0]).sum())}
         _gate(local, "bed char control", control["rebuilt_kg_s"] - control["bed_slots_kg_s"], m_ref)
         gaps.extend(local)
@@ -269,6 +261,14 @@ def main():
         block["segment_net_consumption_delta_mol_s"] = block.pop("net_consumption_mol_s")
         block["water_entering_free5_delta_mol_s"] = float(snaps["t36"]["state"].freeboard_gas_mol_s[6][W] - snaps["t31"]["state"].freeboard_gas_mol_s[6][W])
         block["reference_target_mol_s"] = 0.001469; block["closure_mol_s"] = block["segment_net_consumption_delta_mol_s"] + block["reaction_mol_s"] + block["release_mol_s"]
+        split = {}
+        for c in range(6):
+            key, t = f"freeboard{c}", [float(snaps[n]["state"].freeboard_temperature_k[c]) for n in ("t31", "t36")]
+            k = [float(snaps[n]["frozen"].serio_frequency_per_s) * math.exp(-float(snaps[n]["frozen"].serio_activation_j_mol) / (R_G * tv)) for n, tv in zip(("t31", "t36"), t)]
+            r = [-ledger[f"free_{n}"]["water"][key]["R11_mol_s"] for n in ("t31", "t36")]
+            w = (r[1] - r[0]) / (math.log(r[1]) - math.log(r[0])) if r[0] > 0.0 and r[1] > 0.0 and r[1] != r[0] else 0.0
+            split[key] = {"delta_R11_mol_s": float(r[1] - r[0]), "T_part_mol_s": float(w * math.log(k[1] / k[0])), "c_tar_part_mol_s": float(w * math.log((r[1] / k[1]) / (r[0] / k[0]))), "T_K": t}
+        block["R11_serio_split"] = split
         block["by_cell"] = {c: {key: w36[c][key] - w31[c][key] for key in keys} for c in cells}
         ledger["free_delta_t31_to_t36"] = block
     closures = [abs(it["closure_mol_s"]) for key in ("lmdi_t31_to_t36", "lmdi_t31_to_t35") for block in (ledger.get(key),) if isinstance(block, dict) and "rows" in block for it in block["rows"] + list(block["summary"].values())]
