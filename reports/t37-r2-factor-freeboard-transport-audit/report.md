@@ -274,7 +274,7 @@ $Q=p_{\mathrm{CO_2}}p_{\mathrm{H_2}}/(p_{\mathrm{CO}}p_{\mathrm{H_2O}})$，$K_{e
 
 1. **`pytest`**：575 passed，1 failed。失败项为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因 `ModuleNotFoundError: No module named 'pdfplumber'`（本机 venv 无该可选依赖），与本卡改动无关；`hamel/`、`data/`、`tools/` 均未改。
 2. **`check_citations`**：通过（无输出，rc=0）。
-3. **`drift_check`**：触发 2 项——(a) 检查时工作树未提交（本卡的正常开发态，提交后消失）；(b) “工况指标最近变化 2026-11-24，已 16 天”是项目级常驻项，T37 是离线诊断卡、不改变任何工况指标，不由本卡造成。两项均如实上报，请总司令按 CHARTER §9 审查。
+3. **`drift_check`**：触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）**在本会话开始前即已存在**，属本机 skill 安装与研究底稿，不在本卡范围，本卡未处置；(b) “工况指标最近变化 2026-11-24，已 16 天”是项目级常驻项，T37 是离线诊断卡、不改变任何工况指标，不由本卡造成。两项均如实上报，请总司令按 CHARTER §9 审查。
 4. **页面图像复核**：答卷按第 0 节复用 T33／T36 已核定条目与 T4／T17 冻结转录，本会话未做新的字形判读；答卷第 7 节已列为开放项。
 5. **规模**：`replay.py` 280 行（卡上 ≤280）；`hamel/`、`data/`、ADR、求解配置零改动；未跑外层、全炉重解、延拓或参数扫描。
 
