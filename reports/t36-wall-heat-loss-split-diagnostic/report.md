@@ -282,12 +282,11 @@ T31 冻结终态的温度和 ADR 0029 的面积公式。$A_{W,\mathrm{bed}}=8\ti
 ```text
 .venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static
 .venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0
-.venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 2.0
 .venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/ledger.py
 ```
 
-`from 1.0` 是冷启动入口（`prior` 为空，`restart = None`），与 `from` 的延拓路径同一条命令，不另设子命令。求解硬超时 7200 s／次，离线对账 300 s。诊断与对账脚本合计 **350 行**（卡上门限 350）。全精度沿程账、失败记录与全部输入／产物 SHA-256 见同目录 `ledger.json`；失败点 `.scratch/t36/direct/2` 与 `.scratch/t36/final/2` 的 `state.npz`／`frozen.pkl`／`release.pkl`／`run.json` 哈希也一并登记。1× 冷启动的 `state.npz` 哈希 `09b587621e57f334…` 与 T31 相同；`1.5×` 与两次 `2×` 都在 `.scratch/t36/` 下，不入库。1×、1.5×、两次 2× 的 `restart.o2_slots_nudged` 分别为 0、14、14、14。
+`from 1.0` 是**一条完整命令**：从空的 `.scratch/t36/` 冷启动，按 `1.0 → 2.0 → 4.0` 顺序推进，遇到停止条件即停；`1.0` 通过基线门后才写 `paths.json`。冷启动路径**不读** `paths.json`（空目录可复算）；只有延拓（`from 2.0` 等）才要求上一档已登记，缺失时打印所需键与提示并返回 2，不再抛 `FileNotFoundError`。`from 2.0` 只是「上一档已存在时续跑」的用法，**不是**主序列里的独立步骤，复算者不必先跑 `from 1.0` 再跑 `from 2.0`。求解硬超时 7200 s／次，离线对账 300 s。诊断与对账脚本合计 **350 行**（卡上门限 350）。全精度沿程账、失败记录与全部输入／产物 SHA-256 见同目录 `ledger.json`；失败点 `.scratch/t36/direct/2` 与 `.scratch/t36/final/2` 的 `state.npz`／`frozen.pkl`／`release.pkl`／`run.json` 哈希也一并登记。1× 冷启动的 `state.npz` 哈希 `09b587621e57f334…` 与 T31 相同；`1.5×` 与两次 `2×` 都在 `.scratch/t36/` 下，不入库。1×、1.5×、两次 2× 的 `restart.o2_slots_nudged` 分别为 0、14、14、14。
 
-**`1.5×` 登记的来源（如实说明）。** 本轮产出时，`1.5×` 的 `paths.json` 条目是手工写入的：当时的 `_advance` 尚未在目标失败前登记中间点（本轮审查 P2 已修）。修复后该条目由 `_advance` 在解目标前调用 `_record_path` 生成，入口测试 `test_intermediate_recorded_when_target_fails_again` 与 `test_ledger_collects_recorded_intermediate` 覆盖这条链路；当前 `paths.json` 的内容（`1x`、`1.5x`）与修复后命令序列的预期产物一致。**本轮未重跑 `2×`**，因此不声称已由命令端到端重新生成该条目。
+**`1.5×` 登记的来源（如实说明）。** 本轮产出时，`1.5×` 的 `paths.json` 条目是手工写入的：当时的 `_advance` 尚未在目标失败前登记中间点（首轮审查 P2 已修）。修复后该条目由 `_advance` 在解目标前调用 `_record_path` 生成，入口测试覆盖这条链路，另有 `test_cold_start_from_empty_scratch` 证明空 `.scratch` 下 `from 1.0` 能冷启动并写出 `paths.json`；当前 `paths.json` 的内容（`1x`、`1.5x`）与修复后命令序列的预期产物一致。**本轮未重跑 `2×`**，因此不声称已由命令端到端重新生成该条目。
 
 `4×` 与 `8.4×` 的静态预检行（§1）只用于展示面积与温度下的守恒关系，**不是耦合解**，也不进入 §9 的任何结论。

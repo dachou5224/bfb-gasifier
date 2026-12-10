@@ -43,7 +43,7 @@ status: proposed
 
 - `tests/test_t36_wall_split.py`（5 项）：`r_W = 1.0` 与原均一 \(k_W\) 路径逐位相同；\(r_W=2.0,4.0\) 时总散热守恒且每格床区／自由空间系数比精确等于 \(r_W\)；非正比值报错。
 - `tests/test_t36_baseline_compare.py`（3 项）：只报告字段不误报、物理量改动必报、状态不一致必报。
-- `tests/test_t36_interpolation_gate.py`（8 项，不跑模型）：`DOMAIN_STOP`／`TIMEOUT`／Corella 拒绝不插步；码 3 基线失配不插步；1.0 无中间档即返回；普通跨步失败插一档且目标再失败时插步点仍登记；`ledger` 能收集该点。
+- `tests/test_t36_interpolation_gate.py`（11 项，不跑模型）：`DOMAIN_STOP`／`TIMEOUT`／Corella 拒绝不插步；码 3 基线失配不插步；1.0 无中间档即返回；普通跨步失败插一档且目标再失败时插步点仍登记；`ledger` 能收集该点；空 `.scratch` 下 `from 1.0` 可冷启动并在基线门通过后写 `paths.json`；基线失配时不登记；延拓缺上一档时报可读错误且不启动求解。
 - 冷启动 `r_W = 1.0` 的 `state.npz` 须与 T31 基准同 SHA-256，`run.json` 物理量逐项一致（只排除 `elapsed_s` 与只报告字段 `outer`）。
 - 收敛点须通过 ADR 0012 三块残差、外部 C/H/O 与能量、ADR 0029 总壁面散热相对差、ADR 0009 床底固体守恒与有效域、ADR 0059 的 Corella 检查线；逐项写入 T36 报告与 `ledger.json`。
 
@@ -51,3 +51,4 @@ status: proposed
 
 - 2026-12-09 执行者起草。待总司令裁定、codex 审查、目标所有者可否决。
 - 2026-12-10 按 PR #192 首轮独立审查（P1：插步门；P2：插步点登记）修订「失败与重试」与「验证」两节；技术内容仍待审查方确认后按 CHARTER §8 完成裁定／批准记录。
+- 2026-12-10 按复审 P2（空 `.scratch` 下 `from 1.0` 因无条件读 `paths.json` 而失败）修订：冷启动不读 `paths.json`，只有延拓才校验上一档登记；复算命令改为单条 `from 1.0`。

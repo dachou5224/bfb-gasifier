@@ -1,15 +1,15 @@
 {
- "head": "3353eba469ba1df66de8b831a83a4d5cedf9bdc3",
+ "head": "74ead73a7c6b8f9747c2827281c80447783cb14f",
  "commands": [
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static",
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0",
-  ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 2.0",
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/ledger.py"
  ],
+ "commands_note": "from 1.0 从空 .scratch/t36 冷启动并顺序推进 1→2→4，遇停止条件即停；1x 过基线门后才写 paths.json。from <档> 只在上一档已登记时用作续跑，不是独立步骤。",
  "hashes": {
   "data/cases/vtt_pressurized.json": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
-  "reports/t36-wall-heat-loss-split-diagnostic/run.py": "2118c1ce684ce9b4c31229b8f2a10ff6a2dbae416903ff3fcf6313bd08b1f7eb",
-  "reports/t36-wall-heat-loss-split-diagnostic/ledger.py": "af17a400ff9143f1b156c9acc3aff6721c0eda30232b006303ef93f6aa6a9f36",
+  "reports/t36-wall-heat-loss-split-diagnostic/run.py": "829f8ac873b7b92fe17b8918e3daecf2054714105e4082abc0001d4435a7ae21",
+  "reports/t36-wall-heat-loss-split-diagnostic/ledger.py": "6ea596dacd192737345ed6261b3ac7234ef7e9768180823b7efd37565702a5ef",
   "hamel/solver/precalc.py": "6ee31adc46927d9faed4ea8eaa3c74c437380f91143341dddb7a970e19c3a9d9",
   "hamel/solver/frozen.py": "2e933ed86b5a3c20dd7d88fad41ab5ccd7279769aa1546df327328f269a23ee3",
   "hamel/solver/residual.py": "a663f262d082e89895386197c7c3318fd52cabd9297af931263bc8e6bdc80f7b",

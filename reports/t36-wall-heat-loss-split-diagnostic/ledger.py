@@ -141,8 +141,7 @@ def main() -> int:
     for path in (ROOT / "data/cases/vtt_pressurized.json", OUT.parent / "run.py", OUT.parent / "ledger.py",
                  ROOT / "hamel/solver/precalc.py", ROOT / "hamel/solver/frozen.py", ROOT / "hamel/solver/residual.py",
                  ROOT / "hamel/solver/driver.py", ROOT / "docs/adr/0029-vtt-wall-heat-loss.md",
-                 ROOT / "docs/adr/0060-restart-and-exchange-continuation.md",
-                 ROOT / "docs/adr/0061-t36-wall-kw-bed-ratio.md",
+                 ROOT / "docs/adr/0060-restart-and-exchange-continuation.md", ROOT / "docs/adr/0061-t36-wall-kw-bed-ratio.md",
                  ROOT / "refs/hamel/answers/T36-wall-heat-loss-scope.md"):
         hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
     for folder in [*paths.values(), *failures]:
@@ -152,8 +151,8 @@ def main() -> int:
     ledger = {"head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "commands": [".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static",
                            ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0",
-                           ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 2.0",
                            ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/ledger.py"],
+              "commands_note": "from 1.0 从空 .scratch/t36 冷启动并顺序推进 1→2→4，遇停止条件即停；1x 过基线门后才写 paths.json。from <档> 只在上一档已登记时用作续跑，不是独立步骤。",
               "hashes": hashes, "points": points, "failures": failures}
     signal.alarm(0)
     OUT.write_text(json.dumps(ledger, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

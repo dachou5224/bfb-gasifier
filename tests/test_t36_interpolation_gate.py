@@ -87,6 +87,48 @@ def test_interpolation_then_target_converges(monkeypatch, tmp_path):
     assert json.loads((tmp_path / "paths.json").read_text(encoding="utf-8")) == {"1.5x": "intermediate/1.5"}
 
 
+def _wire_main(monkeypatch, tmp_path, argv, statuses):
+    """main 的入口接线：不跑模型，只记录调用与重启来源。"""
+    monkeypatch.setattr(t36, "SCRATCH", tmp_path)
+    monkeypatch.setattr(t36, "ROOT", tmp_path)
+    monkeypatch.setattr(t36, "sys", SimpleNamespace(argv=argv))
+    monkeypatch.setattr(t36, "_load_restart", lambda folder: ("state", "frozen", "release"))
+    calls = []
+
+    def fake_solve(ratio, folder, restart=None):
+        calls.append((ratio, restart is not None))
+        folder.mkdir(parents=True, exist_ok=True)
+        code, summary = statuses.pop(0)
+        return code, summary
+
+    monkeypatch.setattr(t36, "_solve", fake_solve)
+    return calls
+
+
+def test_cold_start_from_empty_scratch(monkeypatch, tmp_path):
+    """空 .scratch 下 from 1.0 必须能冷启动：不读 paths.json，通过基线门后写出登记。"""
+    calls = _wire_main(monkeypatch, tmp_path, ["run.py", "from", "1.0"],
+                       [(0, {"status": "CONVERGED", "reason": "", "mismatch": ""})] * 3)
+    assert t36.main() == 0
+    assert calls == [(1.0, False), (2.0, True), (4.0, True)]
+    assert json.loads((tmp_path / "paths.json").read_text(encoding="utf-8")) == \
+        {"1x": "direct/1", "2x": "direct/2", "4x": "direct/4"}
+
+
+def test_cold_start_stops_before_registering_on_baseline_mismatch(monkeypatch, tmp_path):
+    """基线门失败（码 3）时不登记 1x，也不继续 2x。"""
+    calls = _wire_main(monkeypatch, tmp_path, ["run.py", "from", "1.0"],
+                       [(3, {"status": "CONVERGED", "mismatch": "diagnostics 与 T31 不一致"})])
+    assert t36.main() == 3
+    assert calls == [(1.0, False)] and not (tmp_path / "paths.json").is_file()
+
+
+def test_continuation_without_previous_point_reports_clearly(monkeypatch, tmp_path):
+    """延拓缺上一档时给出可读错误，不用 traceback，也不启动求解。"""
+    calls = _wire_main(monkeypatch, tmp_path, ["run.py", "from", "2.0"], [])
+    assert t36.main() == 2 and calls == []
+
+
 _HASHED = ("run.py", "ledger.py", "data/cases/vtt_pressurized.json", "hamel/solver/precalc.py",
            "hamel/solver/frozen.py", "hamel/solver/residual.py", "hamel/solver/driver.py",
            "docs/adr/0029-vtt-wall-heat-loss.md", "docs/adr/0060-restart-and-exchange-continuation.md",

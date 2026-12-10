@@ -18,13 +18,9 @@ LIMIT, ROUNDS, AMBIENT, SEQUENCE = 7200.0, 26, 298.15, (1.0, 2.0, 4.0)
 INTERMEDIATE = {2.0: 1.5, 4.0: 3.0}
 _RETRY_REASON = "外部平衡、非负或壁面散热未通过"
 _STOP_STATUS, _CORELLA_PREFIX = ("DOMAIN_STOP", "TIMEOUT"), "收敛解床区最高"
-
-class _Timeout(BaseException):
-    pass
-
+class _Timeout(BaseException): pass
 def _expire(signum, frame):
     raise _Timeout()
-
 def _same(left, right, ignore) -> str:
     """递归比较；``outer`` 与 ``elapsed_s`` 是只报告字段。P2-1。"""
     if isinstance(left, dict) and isinstance(right, dict):
@@ -53,8 +49,7 @@ def _check_baseline(record, folder: Path) -> str:
     return _same(record, json.loads((T31 / "run.json").read_text(encoding="utf-8")), {"elapsed_s", "outer"})
 def _load_restart(folder: Path):
     frozen = pickle.load((folder / "frozen.pkl").open("rb"))
-    release = pickle.load((folder / "release.pkl").open("rb"))
-    return unpack_state(np.load(folder / "state.npz")["x"], frozen), frozen, release
+    return (unpack_state(np.load(folder / "state.npz")["x"], frozen), frozen, pickle.load((folder / "release.pkl").open("rb")))
 def _positive_o2(state, frozen, floor: float = 1e-24):
     """不进 hamel/：只把低于 floor 的 O₂ 出流抬到 floor。ADR 0060 第 2 项。"""
     values, changed = pack_state(state, frozen), 0
@@ -95,11 +90,8 @@ def _solve(ratio: float, folder: Path, restart=None) -> tuple[int, dict]:
         record["wall_kw_bed_ratio"] = {"value": ratio, "fixed_mid_run": False}
     (folder / "run.json").write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
     mismatch = _check_baseline(record, folder) if ratio == 1.0 and restart is None and result.status == "CONVERGED" else ""
-    summary = {"ratio": ratio, "status": result.status, "reason": result.reason, "rounds": result.rounds,
-               "iterations": result.iterations, "elapsed_s": record["elapsed_s"], "mismatch": mismatch,
-               "ratios": result.ratios, "measurements": result.measurements, "o2_slots_nudged": nudged,
-               "heat_relative": (result.balance or {}).get("heat_relative"),
-               "bottom_relative": (result.diagnostics or {}).get("bottom_relative")}
+    summary = {"ratio": ratio, "mismatch": mismatch, "o2_slots_nudged": nudged, "heat_relative": (result.balance or {}).get("heat_relative"),
+               "bottom_relative": (result.diagnostics or {}).get("bottom_relative"), **{k: record[k] for k in ("status", "reason", "rounds", "iterations", "elapsed_s", "ratios", "measurements")}}
     print(json.dumps(summary, ensure_ascii=False), flush=True)
     return (3 if mismatch else 0 if result.status == "CONVERGED" else 2), summary
 def _retry_allowed(summary: dict) -> bool:
@@ -132,7 +124,7 @@ def _advance(target: float, previous: float, restart, base: Path) -> tuple[int, 
     if code in (0, 3) or not _interpolate_allowed(summary):
         return code, summary, folder
     mid = INTERMEDIATE.get(target)
-    if mid is None:
+    if mid is None:  # 1.0 没有中间档可插
         return code, summary, folder
     print(json.dumps({"event": "interpolate", "from": previous, "mid": mid, "to": target}, ensure_ascii=False), flush=True)
     code, middling, folder_mid = _run_ratio(mid, restart, base / "intermediate")
@@ -156,21 +148,30 @@ def static() -> int:
                      "total_w": coefficient * (ratio * b_sum + f_sum), "bed_share": coefficient * ratio * b_sum / 21700.0})
     extra = rows[2]["k_bed"] * bed[-1] * (float(state.bed_temperature_k[-1]) - AMBIENT) - frozen.k_w_w_m2_k * bed[-1] * (float(state.bed_temperature_k[-1]) - AMBIENT)
     print(json.dumps({"areas_m2": {"bed_total": sum(bed), "cone_free7": free[-1], "free_cyl": sum(free[:-1])},
-                      "B_A_dT": b_sum, "F_A_dT": f_sum, "uniform_k": frozen.k_w_w_m2_k, "rows": rows,
-                      "bed7_4x_extra_w": extra}, ensure_ascii=False, indent=1))
+                      "B_A_dT": b_sum, "F_A_dT": f_sum, "uniform_k": frozen.k_w_w_m2_k, "rows": rows, "bed7_4x_extra_w": extra}, ensure_ascii=False, indent=1))
     return 0
+def _paths() -> dict:
+    path = SCRATCH / "paths.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 def _record_path(ratio: float, folder: Path) -> None:
-    paths = json.loads((SCRATCH / "paths.json").read_text(encoding="utf-8")) if (SCRATCH / "paths.json").is_file() else {}
+    paths = _paths()
     paths[f"{ratio:g}x"] = str(folder.relative_to(ROOT))
+    SCRATCH.mkdir(parents=True, exist_ok=True)
     (SCRATCH / "paths.json").write_text(json.dumps(paths, ensure_ascii=False), encoding="utf-8")
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "static":
         return static()
     first = float(sys.argv[2]) if len(sys.argv) > 1 and sys.argv[1] == "from" else 1.0
     prior = [item for item in SEQUENCE if item < first]
-    paths = json.loads((SCRATCH / "paths.json").read_text(encoding="utf-8"))
-    restart = _load_restart(_latest(ROOT / paths[f"{max(prior):g}x"])) if prior else None
-    previous = max(prior) if prior else 1.0
+    previous, restart = max(prior) if prior else 1.0, None
+    if prior:
+        # 只有延拓才需要上一档；冷启动不从空 paths.json 起步。
+        known, key = _paths(), f"{previous:g}x"
+        if key not in known:
+            print(json.dumps({"error": "缺少上一档收敛点登记，不能延拓", "need": key,
+                              "have": sorted(known), "hint": "先用 from 1.0 跑完整序列"}, ensure_ascii=False), flush=True)
+            return 2
+        restart = _load_restart(_latest(ROOT / known[key]))
     for target in [item for item in SEQUENCE if item >= first]:
         code, summary, done = _advance(target, previous, restart, SCRATCH)
         previous = target
