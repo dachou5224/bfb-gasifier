@@ -26,7 +26,7 @@ status: proposed
 - `restart` 接口的 A 路径只接同工况、已通过 ADR 0012／0009 全部核验的上一档收敛终态（`state.npz` + `frozen.pkl` + `release.pkl`，同一次运行同一状态写出）。
 - B 路径同一 \(r_W\) 至多一次，入口按 `_retry_allowed` 逐字判定；报告须写明具体失败项（T36 预期为 ADR 0009 床底固体守恒残差）与「上一轮释放分布滞后」的依据。该类别之外的失败不重试。
 - O₂ 零出流单侧边界的 \(10^{-24}\,\mathrm{mol/s}\) 初值下界只写在 `reports/t36-wall-heat-loss-split-diagnostic/run.py`，不进 `hamel/`；逐点记录 `o2_slots_nudged`。
-- 两档之间允许插入一档中间值（`1.5` 或 `3.0`）各一次；不放宽任何残差门、外层门、有效域或 Corella `950\,^\circ\mathrm{C}\) 终解检查线。
+- 两档之间允许插入一档中间值（`1.5` 或 `3.0`）各一次；**插步门与同档 B 重试门分开**：`DOMAIN_STOP`、Corella `950\,^\circ\mathrm{C}` 检查线拒绝与 7200 s 硬超时一律**不插步**、立即停止该分支（`_interpolate_allowed`）。插步点通过收敛核验后先登记（`_record_path`）再解目标档，目标再次失败时该点仍进入 `ledger`。不放宽任何残差门、外层门、有效域或 Corella 检查线。
 - 单次全炉求解硬超时 7200 s。
 
 ## 与现有 ADR 的关系
@@ -42,9 +42,12 @@ status: proposed
 ## 验证
 
 - `tests/test_t36_wall_split.py`（5 项）：`r_W = 1.0` 与原均一 \(k_W\) 路径逐位相同；\(r_W=2.0,4.0\) 时总散热守恒且每格床区／自由空间系数比精确等于 \(r_W\)；非正比值报错。
+- `tests/test_t36_baseline_compare.py`（3 项）：只报告字段不误报、物理量改动必报、状态不一致必报。
+- `tests/test_t36_interpolation_gate.py`（8 项，不跑模型）：`DOMAIN_STOP`／`TIMEOUT`／Corella 拒绝不插步；码 3 基线失配不插步；1.0 无中间档即返回；普通跨步失败插一档且目标再失败时插步点仍登记；`ledger` 能收集该点。
 - 冷启动 `r_W = 1.0` 的 `state.npz` 须与 T31 基准同 SHA-256，`run.json` 物理量逐项一致（只排除 `elapsed_s` 与只报告字段 `outer`）。
 - 收敛点须通过 ADR 0012 三块残差、外部 C/H/O 与能量、ADR 0029 总壁面散热相对差、ADR 0009 床底固体守恒与有效域、ADR 0059 的 Corella 检查线；逐项写入 T36 报告与 `ledger.json`。
 
 ## 批准记录
 
 - 2026-12-09 执行者起草。待总司令裁定、codex 审查、目标所有者可否决。
+- 2026-12-10 按 PR #192 首轮独立审查（P1：插步门；P2：插步点登记）修订「失败与重试」与「验证」两节；技术内容仍待审查方确认后按 CHARTER §8 完成裁定／批准记录。

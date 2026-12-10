@@ -1,23 +1,23 @@
 {
- "head": "532c0d45363428eb4f9e524923033a4b654847e4",
+ "head": "3353eba469ba1df66de8b831a83a4d5cedf9bdc3",
  "commands": [
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static",
-  ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py one 1.0",
+  ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0",
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 2.0",
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/ledger.py"
  ],
  "hashes": {
   "data/cases/vtt_pressurized.json": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
-  "reports/t36-wall-heat-loss-split-diagnostic/run.py": "005965970985b5c834a55a05f914e162416f0c5afa204d647de16bc5e742d3ba",
-  "reports/t36-wall-heat-loss-split-diagnostic/ledger.py": "aad48e43945954185121f6b4d56324b8c2ec76d9bfa36f7751de4625538792e0",
+  "reports/t36-wall-heat-loss-split-diagnostic/run.py": "2118c1ce684ce9b4c31229b8f2a10ff6a2dbae416903ff3fcf6313bd08b1f7eb",
+  "reports/t36-wall-heat-loss-split-diagnostic/ledger.py": "af17a400ff9143f1b156c9acc3aff6721c0eda30232b006303ef93f6aa6a9f36",
   "hamel/solver/precalc.py": "6ee31adc46927d9faed4ea8eaa3c74c437380f91143341dddb7a970e19c3a9d9",
   "hamel/solver/frozen.py": "2e933ed86b5a3c20dd7d88fad41ab5ccd7279769aa1546df327328f269a23ee3",
   "hamel/solver/residual.py": "a663f262d082e89895386197c7c3318fd52cabd9297af931263bc8e6bdc80f7b",
   "hamel/solver/driver.py": "5920dc7bfdfb88b0832292aeff8463398a4eabf1239119143f752c1ff2ab7797",
   "docs/adr/0029-vtt-wall-heat-loss.md": "93307463a117674fc91c37918a6eb3d6125cc68f3d2c11b5514b0561f5b636ef",
   "docs/adr/0060-restart-and-exchange-continuation.md": "287d61948b6136657d4a8b1db48d832a39c39ad151f689b0ef323eb049ae7e26",
-  "docs/adr/0061-t36-wall-kw-bed-ratio.md": "0fd70e1bc53e28982c3f779fae080e70d3f5132e761e22f21c0c234ac873faeb",
-  "refs/hamel/answers/T36-wall-heat-loss-scope.md": "c4c67099414c30c310a591239c33e5eac0716cda9523de7f11670004d839a823",
+  "docs/adr/0061-t36-wall-kw-bed-ratio.md": "a3119da6828d8d6dd6cf7a3f4a6a88aad82875b4922c2f1294976cc1ac1f4634",
+  "refs/hamel/answers/T36-wall-heat-loss-scope.md": "fe75c4c8e21da371b9bd75fbad1843abe86137596596cbde7a511792b1029ca4",
   ".scratch/t36/direct/1.0/state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
   ".scratch/t36/direct/1.0/frozen.pkl": "db790053d7850da32a9d02c9bb96a0af47adea01134e9ad1d8ed4e7f89210961",
   ".scratch/t36/direct/1.0/release.pkl": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
@@ -25,7 +25,15 @@
   ".scratch/t36/intermediate/1.5/state.npz": "aeed095c86a6dce55d8d2c18a2e7268498968d0cfbcd33b4ebee42ca9fd52bb1",
   ".scratch/t36/intermediate/1.5/frozen.pkl": "54161b15eb31c5f6b135b51c2eabc47b1b16be81e9b24f7b71d7551a07b2775a",
   ".scratch/t36/intermediate/1.5/release.pkl": "ba2537113a11e6d12bd1eaae72ba3e35d8409f3f16ba5b73e274774a56b4708a",
-  ".scratch/t36/intermediate/1.5/run.json": "26d34d3e38631cd446d54ec41af1abd58f8c2a357c6a94ae0737de29cb50893f"
+  ".scratch/t36/intermediate/1.5/run.json": "26d34d3e38631cd446d54ec41af1abd58f8c2a357c6a94ae0737de29cb50893f",
+  ".scratch/t36/direct/2/state.npz": "dcec4a0649fa5cb23480c30292f98ff1cbf91b988afe4e68151e9920074aab3d",
+  ".scratch/t36/direct/2/frozen.pkl": "ffc49f3a58b16366d2ae04278dc0f2876a72f1d4b20b72af0c9fae2790351d31",
+  ".scratch/t36/direct/2/release.pkl": "6aa8dac5dfaf2b9a42ed72ef22472561222565c2133cfcba2b5c02a7922b6b7f",
+  ".scratch/t36/direct/2/run.json": "735cf1a7faa8384b1d2f64061150f61728c46962177c1c4df1ed4fc9751bf830",
+  ".scratch/t36/final/2/state.npz": "59c07174f27fd928fc98d89dbae9d8f12bb11ac8a311d8c5f34dba432edd1148",
+  ".scratch/t36/final/2/frozen.pkl": "fe581db3e63be4287ce14fa8d89d6ae2971f17d7e322f7f30993e60ff2635eaa",
+  ".scratch/t36/final/2/release.pkl": "1203874fd30ad93edc74968a4a4fd42737b2ec92734c1fb08d24fda5add3a15c",
+  ".scratch/t36/final/2/run.json": "6a357f00ba0e1a5f077f00271895ed68b71a293981a61b3109fd7e1bf39e2e95"
  },
  "points": {
   "1x": {
@@ -1086,14 +1094,14 @@
   }
  },
  "failures": {
-  "direct/2": {
+  ".scratch/t36/direct/2": {
    "status": "DAMPING_FAILED",
    "reason": "没有使归一残差严格下降的可行步",
    "rounds": 2,
    "iterations": 27,
    "elapsed_s": 607.1834160420001
   },
-  "final/2": {
+  ".scratch/t36/final/2": {
    "status": "NOT_CONVERGED",
    "reason": "外层超过 outer_round_limit",
    "rounds": 26,

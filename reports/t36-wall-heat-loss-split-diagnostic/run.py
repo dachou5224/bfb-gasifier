@@ -17,15 +17,13 @@ T31, SCRATCH = ROOT / ".scratch" / "t31", ROOT / ".scratch" / "t36"
 LIMIT, ROUNDS, AMBIENT, SEQUENCE = 7200.0, 26, 298.15, (1.0, 2.0, 4.0)
 INTERMEDIATE = {2.0: 1.5, 4.0: 3.0}
 _RETRY_REASON = "外部平衡、非负或壁面散热未通过"
-
+_STOP_STATUS, _CORELLA_PREFIX = ("DOMAIN_STOP", "TIMEOUT"), "收敛解床区最高"
 
 class _Timeout(BaseException):
     pass
 
-
 def _expire(signum, frame):
     raise _Timeout()
-
 
 def _same(left, right, ignore) -> str:
     """递归比较；``outer`` 与 ``elapsed_s`` 是只报告字段。P2-1。"""
@@ -44,7 +42,6 @@ def _same(left, right, ignore) -> str:
                 return f"[{index}].{found}"
         return ""
     return "" if left == right else f"{left!r} != {right!r}"
-
 
 def _check_baseline(record, folder: Path) -> str:
     """与 T31 存档比较；状态、三块残差、七项量与其余物量都严格比较。"""
@@ -118,18 +115,30 @@ def _run_ratio(ratio: float, restart, base: Path) -> tuple[int, dict, Path]:
     summary.update({"pass": 2, "retry_failure_item": f"bottom_relative={summary.get('bottom_relative')}"})
     return code, summary, folder / "pass2"
 
-
 def _latest(base: Path) -> Path:
     return base / "pass2" if (base / "pass2" / "state.npz").is_file() else base
+def _interpolate_allowed(summary: dict) -> bool:
+    """跨档插步门，与同档 B 重试门分开。卡上停止条件的三类失败不插步，立即停止该分支。
+
+    DOMAIN_STOP、Corella 950 °C 检查线拒绝与 7200 s 硬超时一律直接返回；普通不收敛
+    （DAMPING_FAILED、外层超过轮数上限）允许在两档之间插一档中间值一次。
+    """
+    if summary.get("status") in _STOP_STATUS:
+        return False
+    return not str(summary.get("reason") or "").startswith(_CORELLA_PREFIX)
 def _advance(target: float, previous: float, restart, base: Path) -> tuple[int, dict, Path]:
+    """先直接解目标档。只有普通不收敛才插一档中间值；中间点收敛后立即登记，再解目标。"""
     code, summary, folder = _run_ratio(target, restart, base / "direct")
-    if code == 0:
+    if code in (0, 3) or not _interpolate_allowed(summary):
         return code, summary, folder
-    mid = INTERMEDIATE[target]
+    mid = INTERMEDIATE.get(target)
+    if mid is None:
+        return code, summary, folder
     print(json.dumps({"event": "interpolate", "from": previous, "mid": mid, "to": target}, ensure_ascii=False), flush=True)
     code, middling, folder_mid = _run_ratio(mid, restart, base / "intermediate")
     if code != 0:
         return code, {"failed_at": mid, "mid": middling, "target": summary}, folder_mid
+    _record_path(mid, _latest(folder_mid))
     return _run_ratio(target, _load_restart(_latest(folder_mid)), base / "final")
 def static() -> int:
     """A.2 静态预检：只算面积与 T31 冻结温度下的壁面热流。"""
@@ -157,12 +166,6 @@ def _record_path(ratio: float, folder: Path) -> None:
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "static":
         return static()
-    if len(sys.argv) > 1 and sys.argv[1] == "one":
-        ratio, folder = float(sys.argv[2]), SCRATCH / "direct" / sys.argv[2]
-        code, _summary = _solve(ratio, folder, None)
-        if code == 0:
-            _record_path(ratio, folder)
-        return code
     first = float(sys.argv[2]) if len(sys.argv) > 1 and sys.argv[1] == "from" else 1.0
     prior = [item for item in SEQUENCE if item < first]
     paths = json.loads((SCRATCH / "paths.json").read_text(encoding="utf-8"))

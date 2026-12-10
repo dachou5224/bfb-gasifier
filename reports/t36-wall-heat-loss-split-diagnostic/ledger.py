@@ -135,8 +135,8 @@ def main() -> int:
     for path in sorted(SCRATCH.rglob("run.json")):
         run = json.loads(path.read_text(encoding="utf-8"))
         if run.get("status") != "CONVERGED":
-            failures[str(path.parent.relative_to(SCRATCH))] = {key: run.get(key) for key in
-                                                               ("status", "reason", "rounds", "iterations", "elapsed_s")}
+            failures[str(path.parent.relative_to(ROOT))] = {key: run.get(key) for key in
+                                                             ("status", "reason", "rounds", "iterations", "elapsed_s")}
     hashes = {}
     for path in (ROOT / "data/cases/vtt_pressurized.json", OUT.parent / "run.py", OUT.parent / "ledger.py",
                  ROOT / "hamel/solver/precalc.py", ROOT / "hamel/solver/frozen.py", ROOT / "hamel/solver/residual.py",
@@ -145,13 +145,13 @@ def main() -> int:
                  ROOT / "docs/adr/0061-t36-wall-kw-bed-ratio.md",
                  ROOT / "refs/hamel/answers/T36-wall-heat-loss-scope.md"):
         hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
-    for folder in paths.values():
+    for folder in [*paths.values(), *failures]:
         for item in ("state.npz", "frozen.pkl", "release.pkl", "run.json"):
             if (ROOT / folder / item).is_file():
                 hashes[str((ROOT / folder / item).relative_to(ROOT))] = hashlib.sha256((ROOT / folder / item).read_bytes()).hexdigest()
     ledger = {"head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "commands": [".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static",
-                           ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py one 1.0",
+                           ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0",
                            ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 2.0",
                            ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/ledger.py"],
               "hashes": hashes, "points": points, "failures": failures}

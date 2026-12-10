@@ -7,7 +7,8 @@
 | 会话 | 本卡执行会话。从 `origin/main` `532c0d4`（PR #191）切出 `task/T36-wall-heat-loss-split-diagnostic`。不是独立转录任务 |
 | 日期 | 2026-12-09 |
 | 审查方 | 总司令（CHARTER §4.4、§8）。审查通过前不改 `hamel/`，不跑耦合求解 |
-| 本卡做什么 | 只核对卡片指定的原页：Hamel 表 2.1、式 (2.7)、§7.1.3 的 VTT 段；Kurkela & Ståhlberg (1992) pp. 4、18。不新选数值，不改 `data/`、ADR 或默认闭合 |
+| 本卡做什么 | 只核对卡片指定的原页：Hamel 表 2.1、式 (2.7)、§7.1.3 的 VTT 段；Kurkela & Ståhlberg (1992) pp. 4、18（TABLE 3 在其 p. 5，见 §4）。不新选数值，不改 `data/`、ADR 或默认闭合 |
+| 修订 | 2026-12-10，按 PR #192 独立审查第 4 项：把正文与 TABLE 3 分开定位，TABLE 3 改到 p. 5（第 4 页只有 TABLE 2 与前向引用）。数值未改，只正出土地点 |
 
 原页：页面图像在主工作树 `refs/hamel/pages/`（`016.png`、`019.png`、`076.png`），文本层只用于定位。Kurkela 原文用 `docs/kurkela1992.pdf` 的文本层逐页核对（pypdf）。未打开归档代码，未用现行实现反推原文。
 
@@ -72,11 +73,11 @@
 
 ---
 
-## 4. Kurkela & Ståhlberg (1992) p. 4（压力壳与耐火衬里内径）
+## 4. Kurkela & Ståhlberg (1992) p. 4 正文与 p. 5 TABLE 3（压力壳与耐火衬里内径）
 
-❓ **Q1 出处**：`docs/kurkela1992.pdf` 第 4 页（PDF 页序 4；期刊页眉 „4 E. Kurkela and P. Ståhlberg / Fuel Processing Technol. 31 (1992) 1–21“），„Test facility and sampling systems“ 段；同页 TABLE 3 „Technical data on the VTT-PFBG test rig“。
+❓ **Q1 出处**：压力壳与衬里内径见 `docs/kurkela1992.pdf` **第 4 页**（PDF 页序 4；期刊页眉 „4 E. Kurkela and P. Ståhlberg / Fuel Processing Technol. 31 (1992) 1–21“）的 „Test facility and sampling systems“ 段；该页只有 TABLE 2，正文写 „some of the technical data for the rig are presented in Table 3“，是前向引用。**TABLE 3 „Technical data on the VTT-PFBG test rig“ 实际在 PDF 第 5 页**（页眉 „5“），不在第 4 页。
 
-❓ **Q2 变量与单位**：正文原句给出压力壳高 \(5{,}6\,\mathrm{m}\)、内径 \(0{,}6\,\mathrm{m}\)；内部经耐火衬里后，床层区直径 \(0{,}15\,\mathrm{m}\)、自由空间直径 \(0{,}25\,\mathrm{m}\)；从布风板到气体出口管的高度 \(3{,}7\,\mathrm{m}\)。TABLE 3 给 „Bed diameter and height“ \(0{,}15\,\mathrm{m},\ 1{,}2\,\mathrm{m}\)，„Freeboard diameter and height“ \(0{,}25\,\mathrm{m},\ 2{,}3\,\mathrm{m}\)。
+❓ **Q2 变量与单位**：正文原句给出压力壳高 \(5{,}6\,\mathrm{m}\)、内径 \(0{,}6\,\mathrm{m}\)；内部经耐火衬里后，床层区直径 \(0{,}15\,\mathrm{m}\)、自由空间直径 \(0{,}25\,\mathrm{m}\)；从布风板到气体出口管的高度 \(3{,}7\,\mathrm{m}\)。**p. 5 TABLE 3** 给 „Bed diameter and height“ \(0{,}15\,\mathrm{m},\ 1{,}2\,\mathrm{m}\)，„Freeboard diameter and height“ \(0{,}25\,\mathrm{m},\ 2{,}3\,\mathrm{m}\)。
 
 ❓ **Q3 原文原句**：„The hearth of the facility is the reactor, which is a 5.6 m high pressure vessel of 0.6 m inside diameter. Its inside is refractory-lined to provide a bed diameter of 0.15 m and freeboard diameter of 0.25 m.“
 
@@ -107,7 +108,7 @@
 ## 6. 三项结论（本卡要回答的内容）
 
 1. **Hamel 是否对床区和自由空间用不同的 \(k_W\)**：**原文未说明**。表 2.1 只列一个 „Wärmedurchgangskoeffizient der Reaktorwand“ 输入项；式 (2.7) 每格只有一个 \(\dot Q_{W,i}\)，没有区段下标，也没有 \(k_W\) 的表达式或面积分配；§7.1.3 只给 VTT 的几何与工况，没有壁面系数或热损。原文既没有写分区，也没有写均一。ADR 0029 的均一 \(k_W\) 是已生效的解释性选择，不是原文的分区依据；本卡的分区比值 \(r_W=k_{W,\mathrm{bed}}/k_{W,\mathrm{free}}\) 同样是**诊断性构造**，原文未说明。
-2. **Kurkela 1992 的原始记载**：p. 4 给压力壳 \(5{,}6\,\mathrm{m}\) 高、内径 \(0{,}6\,\mathrm{m}\)，耐火衬里后床径 \(0{,}15\,\mathrm{m}\)、自由空间径 \(0{,}25\,\mathrm{m}\)（TABLE 3：床 \(0{,}15\,\mathrm{m}\times1{,}2\,\mathrm{m}\)，自由空间 \(0{,}25\,\mathrm{m}\times2{,}3\,\mathrm{m}\)）。p. 18 的 TABLE 6 给褐煤、无返料、equivalence ratio 0,32 列的 „Heat losses (as diff.)“ = \(21{,}7\,\mathrm{kW}\)，是**整套装置**的能量平衡差额。衬里材料、厚度、热阻、外侧边界条件与分区散热份额均未说明。
+2. **Kurkela 1992 的原始记载**：p. 4 正文给压力壳 \(5{,}6\,\mathrm{m}\) 高、内径 \(0{,}6\,\mathrm{m}\)，耐火衬里后床径 \(0{,}15\,\mathrm{m}\)、自由空间径 \(0{,}25\,\mathrm{m}\)；床高与自由空间高（\(1{,}2\,\mathrm{m}\)、\(2{,}3\,\mathrm{m}\)）来自 **p. 5 TABLE 3**，p. 4 只有 TABLE 2 与指向 TABLE 3 的前向引用。p. 18 的 TABLE 6 给褐煤、无返料、equivalence ratio 0,32 列的 „Heat losses (as diff.)“ = \(21{,}7\,\mathrm{kW}\)，是**整套装置**的能量平衡差额。衬里材料、厚度、热阻、外侧边界条件与分区散热份额均未说明。
 3. **缺失项按 CHARTER §4.5**：壁面传热系数的数值、床区／自由空间是否分区、分区比值、外侧参考温度、衬里热阻、21,7 kW 的侧壁—连接管—旋风分配，全部记为「**原文未说明**」。本卡的 \(r_W\) 只作受控诊断，不写入默认模型设置，不修改 ADR 0029 的 21,7 kW 总量与 298,15 K 外侧温度。
 
 ## 7. 本卡的处理边界
