@@ -1,5 +1,5 @@
 {
- "head": "5b048ac025e784636044b57e934493db399a29d4",
+ "head": "3526afaca808f20c8f79120955aa6ffa161df07b",
  "commands": [
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py static",
   ".venv/bin/python reports/t36-wall-heat-loss-split-diagnostic/run.py from 1.0",
