@@ -20,8 +20,8 @@
    - §3.2 自由空间结构与 §3.2.4 颗粒运动：复用已冻结转录 `refs/hamel/transcription/ch3_2_freeboard.md`（T17，经比对与 ADR 0016 审查）。该转录本身是页面图像转录，ADR 0016 的全部裁定以它为底稿。
    - 第 5 章动力学（含 R8）：复用已冻结转录 `refs/hamel/transcription/ch5_kinetics.md`（T4，经 ADR 0010 逐条裁定）。
 3. **本会话做的独立工作是文本层交叉核对**：`refs/hamel/pages/NNN.txt` 只用于检索定位与判断“某一类词是否出现”。两处结论直接用到了这一点，均在下文写明，并注明它不等于图像判读：
-   - S. 88 全页没有 `Stoffübergang`／`Filmdiffusion`／`Poren` 一类传质词（`Oberfläche` 只出现在 §5.1.3 之外的行），支持“R2 的式面没有传质修正项”这一条。
-   - S. 92、S. 94 的文本层直接印出 `mol CO/(s kg Asche)`，与转录的单位一致。
+   - S. 88 全页没有 `Stoffübergang`／`Filmdiffusion`／`Poren` 一类传质词；唯一的 `Oberfläche` 出现在页首 R1 的 „Oberflächenreaktion mit Sauerstoff“ 一句，不在 R2 的式旁。支持“R2 的式面没有传质修正项”这一条。
+   - S. 92 的文本层直接印出 `mol CO/(s kgAsche)`；S. 94 式 (5.45) 的单位行也出现 `Asche`（OCR 作 `mols’ Asche`），与转录的 `mol CO/(s·kg Asche)` 一致。
 4. **需要重新目视字形的条目本答卷不新判**，沿用已生效裁定（ADR 0010 第 1、2、11 条等），并在表中写作“由 ADR 裁定”。
 5. 未打开归档代码、`docs/hamel_submodels/`、旧交接；未用现行实现反推原文。
 
