@@ -1,0 +1,1009 @@
+{
+ "task": "T40",
+ "case": "CASE_VTT_PRESSURIZED_1",
+ "status": {
+  "A": "CONVERGED",
+  "C": "DOMAIN_STOP"
+ },
+ "identity": {
+  "execution_commit": "386c195fb48f188b3a36ee2199c160c6998150e3",
+  "case_sha256": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+  "snapshots": {
+   "A": {
+    "dir": ".scratch/t31",
+    "files": {
+     "run.json": {
+      "expected": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+      "actual": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+      "status": "OK"
+     },
+     "state.npz": {
+      "expected": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+      "actual": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+      "status": "OK"
+     },
+     "frozen.pkl": {
+      "expected": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+      "actual": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+      "status": "OK"
+     }
+    }
+   },
+   "C": {
+    "dir": ".scratch/t40",
+    "files": {
+     "run.json": {
+      "expected": "0a9fc5cc5391765d9698610992182314538ccdf14cb260d8c8bd02bc60ce4044",
+      "actual": "0a9fc5cc5391765d9698610992182314538ccdf14cb260d8c8bd02bc60ce4044",
+      "status": "OK"
+     },
+     "state.npz": {
+      "expected": "a0b166e7ac1c524f87f812e782ad27cf68d6935b82cedf78e98171f02a3e9669",
+      "actual": "a0b166e7ac1c524f87f812e782ad27cf68d6935b82cedf78e98171f02a3e9669",
+      "status": "OK"
+     },
+     "frozen.pkl": {
+      "expected": "46e65af0cf7478877a2b78b085f1164b7507f0d4a10fe9345324d0ac0d8cedd7",
+      "actual": "46e65af0cf7478877a2b78b085f1164b7507f0d4a10fe9345324d0ac0d8cedd7",
+      "status": "OK"
+     }
+    }
+   }
+  }
+ },
+ "config": {
+  "fields": {
+   "pyrolysis_radial_intervals": 24,
+   "pyrolysis_time_rtol": "1e-06",
+   "pyrolysis_activation_nodes": 16,
+   "pyrolysis_tail_delta_t_k": "0.02",
+   "pyrolysis_initial_shell_fraction": "0.001",
+   "freeboard_ejection_samples": 48,
+   "freeboard_max_segments": 1000,
+   "freeboard_delta_h_m": "0.001",
+   "freeboard_delta_u_m_s": "0.01",
+   "freeboard_residence_floor_m_s": "0.01",
+   "freeboard_boundary_bisections": 6,
+   "final_negative_floor_kg": "1e-15",
+   "particle_tolerance_w": "0.0001",
+   "particle_max_iterations": 25,
+   "coupling_tolerance_k": "0.001",
+   "coupling_max_iterations": 16,
+   "bed_integration_intervals_per_cell": 8,
+   "bed_integration_max_intervals_per_cell": 256,
+   "nu_max": 200,
+   "outer_round_limit": 26,
+   "damping_index_limit": 30,
+   "residual_tolerance": "1e-06",
+   "stock_roundoff_relative": "1e-12",
+   "outer_temperature_tolerance_k": "0.1",
+   "outer_relative_tolerance": "0.0001",
+   "element_balance_tolerance": "0.001",
+   "energy_balance_tolerance": "0.005",
+   "wall_timeout_s": "28800.0",
+   "particle_emissivity_case": "frozen",
+   "interphase_diffusivity": "hamel_5_20",
+   "hover_closure": "C",
+   "serio_pair": "first",
+   "corella_high_temperature": "extrapolate",
+   "freeboard_gas_velocity": "ghost_bubble"
+  },
+  "n_fields": 34,
+  "diff_config_for_vs_default": {
+   "hover_closure": [
+    "A",
+    "C"
+   ]
+  },
+  "run_limits": {
+   "outer_round_limit": 26,
+   "wall_timeout_s": 28800.0,
+   "artifact_dir": ".scratch/t40"
+  },
+  "only_hover_closure": true
+ },
+ "run": {
+  "A": {
+   "status": "CONVERGED",
+   "reason": "",
+   "rounds": 16,
+   "iterations": 180,
+   "elapsed_s": 5580.126403375,
+   "ratios": {
+    "gas": 2.0203230380580937e-07,
+    "solid": 9.730255704422228e-07,
+    "energy": 4.091150206045431e-08
+   },
+   "balance": {
+    "ok": true,
+    "ratios": {
+     "C": 8.092482833475196e-08,
+     "H": 7.0533461427074705e-09,
+     "O": 4.7419780308566526e-09,
+     "energy": 2.153606204094182e-09
+    },
+    "heat_w": 21700.0,
+    "k_w": 10.762501513976199,
+    "heat_target_w": 21700.0,
+    "heat_relative": 0.0
+   },
+   "nonnegative": true
+  },
+  "C": {
+   "status": "DOMAIN_STOP",
+   "reason": "迭代 2 停止：粗灰带出超过目标：T = 4.931190e-04 kg/s，E₀ = 5.486354e-04，E₁ = 2.352367e-01，w_f = 3.059304e-03，E 评价 3 次（切换时）",
+   "rounds": 2,
+   "iterations": 180,
+   "elapsed_s": 3471.8509648749996,
+   "ratios": {},
+   "balance": null,
+   "nonnegative": null
+  }
+ },
+ "failure": {
+  "C": {
+   "status": "DOMAIN_STOP",
+   "reason": "迭代 2 停止：粗灰带出超过目标：T = 4.931190e-04 kg/s，E₀ = 5.486354e-04，E₁ = 2.352367e-01，w_f = 3.059304e-03，E 评价 3 次（切换时）",
+   "rounds": 2,
+   "iterations": 180,
+   "elapsed_s": 3471.8509648749996,
+   "parsed": {
+    "T": 0.000493119,
+    "E0": 0.0005486354,
+    "E1": 0.2352367,
+    "w_f": 0.003059304,
+    "E0_over_T": 1.1125821556257214,
+    "E1_over_T": 477.0384024951381,
+    "coarse_excess": 0.1125821556257213
+   }
+  }
+ },
+ "wall": {
+  "A": {
+   "k_w_w_m2_k": 10.762501513976199,
+   "total_w": 21700.0
+  }
+ },
+ "measurements": {
+  "A_only": {
+   "CO": 0.16550155875233868,
+   "CO2": 0.11152052199505044,
+   "H2": 0.15081039649453565,
+   "CH4": 0.017476599979452976,
+   "H2O": 0.060270632847835806,
+   "T_FRB_K": 1174.5786279498361,
+   "X_C": 86.63883804995233
+  }
+ },
+ "seven": [
+  {
+   "quantity": "T_FRB_K",
+   "sim": 1164.0,
+   "tolerance": 20.0,
+   "est_error": 13.0,
+   "nominal_low": 1144.0,
+   "nominal_high": 1184.0,
+   "strict_low": 1157.0,
+   "strict_high": 1171.0,
+   "A": {
+    "value": 1174.5786279498361,
+    "signed_gap": 10.578627949836118,
+    "distance_to_boundary": 9.421372050163882,
+    "strict_ok": false
+   },
+   "C": null,
+   "delta": null
+  },
+  {
+   "quantity": "X_C",
+   "sim": 78.1,
+   "tolerance": 3.0,
+   "est_error": 1.3,
+   "nominal_low": 75.1,
+   "nominal_high": 81.1,
+   "strict_low": 76.39999999999999,
+   "strict_high": 79.8,
+   "A": {
+    "value": 86.63883804995233,
+    "signed_gap": 8.538838049952332,
+    "distance_to_boundary": -5.538838049952332,
+    "strict_ok": false
+   },
+   "C": null,
+   "delta": null
+  },
+  {
+   "quantity": "CO",
+   "sim": 0.164,
+   "tolerance": 0.016399999999999998,
+   "est_error": 0.009,
+   "nominal_low": 0.1476,
+   "nominal_high": 0.1804,
+   "strict_low": 0.15660000000000002,
+   "strict_high": 0.1714,
+   "A": {
+    "value": 0.16550155875233868,
+    "signed_gap": 0.0015015587523386775,
+    "distance_to_boundary": 0.01489844124766132,
+    "strict_ok": true
+   },
+   "C": null,
+   "delta": null
+  },
+  {
+   "quantity": "CO2",
+   "sim": 0.091,
+   "tolerance": 0.015,
+   "est_error": 0.004,
+   "nominal_low": 0.076,
+   "nominal_high": 0.106,
+   "strict_low": 0.08,
+   "strict_high": 0.102,
+   "A": {
+    "value": 0.11152052199505044,
+    "signed_gap": 0.020520521995050445,
+    "distance_to_boundary": -0.005520521995050445,
+    "strict_ok": false
+   },
+   "C": null,
+   "delta": null
+  },
+  {
+   "quantity": "H2",
+   "sim": 0.109,
+   "tolerance": 0.015,
+   "est_error": 0.004,
+   "nominal_low": 0.094,
+   "nominal_high": 0.124,
+   "strict_low": 0.098,
+   "strict_high": 0.12,
+   "A": {
+    "value": 0.15081039649453565,
+    "signed_gap": 0.04181039649453565,
+    "distance_to_boundary": -0.02681039649453565,
+    "strict_ok": false
+   },
+   "C": null,
+   "delta": null
+  },
+  {
+   "quantity": "CH4",
+   "sim": 0.013,
+   "tolerance": 0.004999999999999999,
+   "est_error": 0.004,
+   "nominal_low": 0.008,
+   "nominal_high": 0.018,
+   "strict_low": 0.012,
+   "strict_high": 0.013999999999999999,
+   "A": {
+    "value": 0.017476599979452976,
+    "signed_gap": 0.0044765999794529766,
+    "distance_to_boundary": 0.0005234000205470227,
+    "strict_ok": false
+   },
+   "C": null,
+   "delta": null
+  },
+  {
+   "quantity": "H2O",
+   "sim": 0.122,
+   "tolerance": 0.015000000000000013,
+   "est_error": 0.013,
+   "nominal_low": 0.107,
+   "nominal_high": 0.137,
+   "strict_low": 0.12,
+   "strict_high": 0.12400000000000001,
+   "A": {
+    "value": 0.060270632847835806,
+    "signed_gap": -0.06172936715216419,
+    "distance_to_boundary": -0.04672936715216419,
+    "strict_ok": false
+   },
+   "C": null,
+   "delta": null
+  }
+ ],
+ "judgement": {
+  "A": {
+   "status": "不通过",
+   "quantities": [
+    {
+     "quantity": "T_FRB_K",
+     "status": "边界待定",
+     "value": 1174.5786279498361,
+     "distance": 9.421372050163882
+    },
+    {
+     "quantity": "X_C",
+     "status": "不通过",
+     "value": 86.63883804995233,
+     "distance": 5.538838049952332
+    },
+    {
+     "quantity": "CO",
+     "status": "通过",
+     "value": 0.16550155875233868,
+     "distance": 0.01489844124766132
+    },
+    {
+     "quantity": "CO2",
+     "status": "不通过",
+     "value": 0.11152052199505044,
+     "distance": 0.005520521995050445
+    },
+    {
+     "quantity": "H2",
+     "status": "不通过",
+     "value": 0.15081039649453565,
+     "distance": 0.02681039649453565
+    },
+    {
+     "quantity": "CH4",
+     "status": "边界待定",
+     "value": 0.017476599979452976,
+     "distance": 0.0005234000205470227
+    },
+    {
+     "quantity": "H2O",
+     "status": "不通过",
+     "value": 0.060270632847835806,
+     "distance": 0.04672936715216419
+    }
+   ]
+  },
+  "C": "未取得：DOMAIN_STOP，无验收量"
+ },
+ "carbon": {
+  "A": {
+   "classes": [
+    {
+     "class": 1,
+     "diameter_m": 5.06e-05,
+     "entrained_char_kg_s": 0.00010533154342490814,
+     "entrained_ash_kg_s": 0.0004940847070983781,
+     "entrained_fuel_kg_s": 5.993364086772557e-10,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.00010533154342490814,
+     "total_ash_kg_s": 0.0004940847070983781,
+     "total_fuel_kg_s": 5.993364086772557e-10,
+     "total_char_mol_c_s": 0.008769589828066618,
+     "bed_surface_ejection_char_kg_s": 0.00011976689311465654,
+     "freeboard_generated_char_kg_s": 1.415043711831681e-08,
+     "freeboard_char_inflow_kg_s": 0.00011978104355177485,
+     "redirect_share_of_freeboard_inflow": 0.0
+    },
+    {
+     "class": 2,
+     "diameter_m": 0.0001527,
+     "entrained_char_kg_s": 0.0002047371013715043,
+     "entrained_ash_kg_s": 1.4600530654507e-09,
+     "entrained_fuel_kg_s": 2.2693311195972623e-10,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.0002047371013715043,
+     "total_ash_kg_s": 1.4600530654507e-09,
+     "total_fuel_kg_s": 2.2693311195972623e-10,
+     "total_char_mol_c_s": 0.0170457997978107,
+     "bed_surface_ejection_char_kg_s": 0.00020989651623947098,
+     "freeboard_generated_char_kg_s": 1.3795989188600164e-08,
+     "freeboard_char_inflow_kg_s": 0.0002099103122286596,
+     "redirect_share_of_freeboard_inflow": 0.0
+    },
+    {
+     "class": 3,
+     "diameter_m": 0.0003466,
+     "entrained_char_kg_s": 0.0006694289288802569,
+     "entrained_ash_kg_s": 5.457777981727205e-09,
+     "entrained_fuel_kg_s": 6.441529259994839e-13,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.0006694289288802569,
+     "total_ash_kg_s": 5.457777981727205e-09,
+     "total_fuel_kg_s": 6.441529259994839e-13,
+     "total_char_mol_c_s": 0.05573465397387869,
+     "bed_surface_ejection_char_kg_s": 0.0008543528648299803,
+     "freeboard_generated_char_kg_s": 7.021220345669621e-08,
+     "freeboard_char_inflow_kg_s": 0.0008544230770334369,
+     "redirect_share_of_freeboard_inflow": 0.0
+    },
+    {
+     "class": 4,
+     "diameter_m": 0.0005928,
+     "entrained_char_kg_s": 0.0,
+     "entrained_ash_kg_s": 0.0,
+     "entrained_fuel_kg_s": 0.0,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.0,
+     "total_ash_kg_s": 0.0,
+     "total_fuel_kg_s": 0.0,
+     "total_char_mol_c_s": 0.0,
+     "bed_surface_ejection_char_kg_s": 0.0029174073858992283,
+     "freeboard_generated_char_kg_s": 8.302386142029123e-08,
+     "freeboard_char_inflow_kg_s": 0.0029174904097606486,
+     "redirect_share_of_freeboard_inflow": 0.0
+    },
+    {
+     "class": 5,
+     "diameter_m": 0.0008385,
+     "entrained_char_kg_s": 0.0,
+     "entrained_ash_kg_s": 0.0,
+     "entrained_fuel_kg_s": 0.0,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.0,
+     "total_ash_kg_s": 0.0,
+     "total_fuel_kg_s": 0.0,
+     "total_char_mol_c_s": 0.0,
+     "bed_surface_ejection_char_kg_s": 0.009042238021908164,
+     "freeboard_generated_char_kg_s": 1.736904404287737e-07,
+     "freeboard_char_inflow_kg_s": 0.009042411712348592,
+     "redirect_share_of_freeboard_inflow": 0.0
+    },
+    {
+     "class": 6,
+     "diameter_m": 0.0013863,
+     "entrained_char_kg_s": 0.0,
+     "entrained_ash_kg_s": 0.0,
+     "entrained_fuel_kg_s": 0.0,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.0,
+     "total_ash_kg_s": 0.0,
+     "total_fuel_kg_s": 0.0,
+     "total_char_mol_c_s": 0.0,
+     "bed_surface_ejection_char_kg_s": 0.023438154847510224,
+     "freeboard_generated_char_kg_s": 1.0299989140596705e-06,
+     "freeboard_char_inflow_kg_s": 0.023439184846424283,
+     "redirect_share_of_freeboard_inflow": 0.0
+    },
+    {
+     "class": 7,
+     "diameter_m": 0.0024885,
+     "entrained_char_kg_s": 0.0,
+     "entrained_ash_kg_s": 0.0,
+     "entrained_fuel_kg_s": 0.0,
+     "redirect_char_kg_s": 0.0,
+     "redirect_ash_kg_s": 0.0,
+     "redirect_fuel_kg_s": 0.0,
+     "total_char_kg_s": 0.0,
+     "total_ash_kg_s": 0.0,
+     "total_fuel_kg_s": 0.0,
+     "total_char_mol_c_s": 0.0,
+     "bed_surface_ejection_char_kg_s": 0.011095523379574635,
+     "freeboard_generated_char_kg_s": 1.2321078735385665e-06,
+     "freeboard_char_inflow_kg_s": 0.011096755487448174,
+     "redirect_share_of_freeboard_inflow": 0.0
+    }
+   ],
+   "total": {
+    "entrained_char_kg_s": 0.0009794975736766693,
+    "entrained_ash_kg_s": 0.0004940916249294253,
+    "entrained_fuel_kg_s": 8.269136735629815e-10,
+    "redirect_char_kg_s": 0.0,
+    "redirect_ash_kg_s": 0.0,
+    "redirect_fuel_kg_s": 0.0,
+    "total_char_kg_s": 0.0009794975736766693,
+    "total_ash_kg_s": 0.0004940916249294253,
+    "total_fuel_kg_s": 8.269136735629815e-10,
+    "total_char_mol_c_s": 0.08155004359975601,
+    "bed_surface_ejection_char_kg_s": 0.047677339909076355,
+    "freeboard_generated_char_kg_s": 2.616979719210915e-06,
+    "freeboard_char_inflow_kg_s": 0.04767995688879557,
+    "gas_carbon_mol_s": 0.5288019621805674,
+    "tar_carbon_mol_s": 0.0008138982914256969,
+    "fuel_carbon_in_mol_s": 0.6103520939139123,
+    "drain_char_kg_s": 0.0,
+    "drain_char_mol_c_s": 0.0,
+    "fuel_leaving_kg_s": 8.269136735629815e-10,
+    "fuel_leaving_carbon_mol_s": 3.8740950356562046e-08,
+    "hover_char_retained_kg_s": 0.08756747420929809,
+    "redirect_enthalpy_w": 0.0,
+    "closure_residual_mol_c_s": 4.9392638542579866e-08
+   }
+  },
+  "C": "未取得：末态为外层第 1 轮 φ = 0,3，不是工况解"
+ },
+ "round1_diagnostic": {
+  "C": {
+   "ratios_replay": {
+    "gas": 7.789766591346505e-07,
+    "solid": 2.8613583379441412e-09,
+    "energy": 1.4673522700031489e-08
+   },
+   "ash": {
+    "top_ash_outflow_kg_s": 0.0008313883513107964,
+    "ash_target_kg_s": 0.00014729936548132382,
+    "ash_relative": 4.644208639963277,
+    "freeboard_ash_free_kg": 0.07711302911060045,
+    "freeboard_ash_hover_kg": 0.0,
+    "freeboard_char_free_kg": 0.014819888872183835,
+    "ash_gen_free_kg_s": 3.776952872873942e-06,
+    "char_gen_free_kg_s": 3.562612865348123e-05,
+    "bed_char_bottom_kg": 0.03391016703019916,
+    "k_auf_bottom_per_s": 0.41058073315205407,
+    "fly_ash_fraction": 0.3,
+    "redirect_ash_kg_s": 4.633159166600634e-07,
+    "hover_closure": "C"
+   },
+   "wall_not_a_result": {
+    "k_w_w_m2_k": 12.022313412433887,
+    "total_w": 26147.78766256264
+   },
+   "bed_peak": {
+    "converged": false,
+    "above_900c_k": 59.24104082775284,
+    "above_900c_cells": 2,
+    "above_950c_k": 9.24104082775284,
+    "peak_k": 1232.391040827753,
+    "peak_c": 959.241040827753,
+    "from_top": 8,
+    "balance_index": 7,
+    "per_round": [
+     {
+      "round": 1,
+      "peak_k": 1232.391040827753,
+      "peak_c": 959.241040827753,
+      "from_top": 8,
+      "balance_index": 7,
+      "above_900c_k": 59.24104082775284,
+      "above_900c_cells": 2,
+      "above_950c_k": 9.24104082775284
+     }
+    ],
+    "check": null,
+    "trial_bottom_peak_k": 1245.7506368076752,
+    "trial_bed_peak_k": 1245.7506368076752,
+    "check_line_c": 950.0000000000001
+   },
+   "initial_loops": {
+    "loops": [
+     {
+      "loop": 1,
+      "iterations": 5,
+      "residual_history": [
+       12.593701129575052,
+       11.104774470881699,
+       0.19603339013615736,
+       0.0016718080335803862,
+       1.906846780516253e-06,
+       2.9676869060627056e-11
+      ],
+      "solid_residual": 1.9909770637626813e-11,
+      "bed_char_kg": 3.3190250184896737,
+      "bed_inert_kg": [
+       0.06506820225001621,
+       0.06797071150075956,
+       0.07063125126848127,
+       0.07324954973556085,
+       0.07595569611517614,
+       0.07885526995620885,
+       0.0820532985887634,
+       0.08566560073508722
+      ],
+      "drain_ash_kg_s": 0.0003444733648926874,
+      "drain_char_kg_s": [
+       8.66810086090646e-06,
+       6.918404457174866e-06,
+       2.2682996150822235e-05,
+       0.0001727457324249153,
+       0.0003688454615427171,
+       0.0007551314781255212,
+       0.0002336557346090859
+      ],
+      "frozen_down_kg_s": [
+       0.47697815338513,
+       0.47503354228714256,
+       0.47301662008678746,
+       0.4709234234547447,
+       0.4687496875939673,
+       0.46649081647714263,
+       0.4641418494424674,
+       0.0
+      ],
+      "down_kg_s": [
+       0.7351967217186569,
+       0.7327465915642141,
+       0.7301775056133342,
+       0.7274227677253232,
+       0.7244154672152429,
+       0.7210700510400639,
+       0.7172284671844369,
+       0.0
+      ],
+      "bottom_closure_kg_s": -0.003842781682546891,
+      "hover_char_kg": 0.0,
+      "a5": null,
+      "elutriated_ash_kg_s": 0.003980834847641985,
+      "return_kg_s": 0.2352416661539593,
+      "up_kg_s": [
+       0.21177886713258307,
+       0.6076324441938581,
+       0.6059819351238678,
+       0.6042927719874105,
+       0.6025635339962024,
+       0.6007927272828075,
+       0.5989787800312312,
+       0.5971200372068294
+      ],
+      "change": {
+       "up": 11.708423502110504,
+       "down": 13.476718215543128,
+       "return": 9.35417766585467
+      }
+     },
+     {
+      "loop": 2,
+      "iterations": 3,
+      "residual_history": [
+       2.272953701423657,
+       0.1900170501778481,
+       9.989666173673295e-05,
+       3.7756614176571965e-09
+      ],
+      "solid_residual": 3.2450459499481226e-09,
+      "bed_char_kg": 3.048687488884797,
+      "bed_inert_kg": [
+       0.11220292956386765,
+       0.11149612690192225,
+       0.1107081946150471,
+       0.10980865305607662,
+       0.10874832776171367,
+       0.10744783748981016,
+       0.10577793666259182,
+       0.10352175765549515
+      ],
+      "drain_ash_kg_s": 0.000342682145820773,
+      "drain_char_kg_s": [
+       9.467486667467165e-06,
+       7.921553342862864e-06,
+       2.317635558434483e-05,
+       6.299942051539837e-05,
+       0.0002905397245288749,
+       0.0006233240679792566,
+       0.0002045627385714234
+      ],
+      "frozen_down_kg_s": [
+       0.6318323840408283,
+       0.6296763559143826,
+       0.6274350290274008,
+       0.6250442497802247,
+       0.6224398784175268,
+       0.6195393861075963,
+       0.6161880264622428,
+       0.0
+      ],
+      "down_kg_s": [
+       0.6047439712603524,
+       0.6028025359182001,
+       0.6007390326954969,
+       0.5984954944898428,
+       0.5959796992448968,
+       0.5930379603172957,
+       0.5893767855659928,
+       0.0
+      ],
+      "bottom_closure_kg_s": -0.00010290492580923094,
+      "hover_char_kg": 0.0,
+      "a5": null,
+      "elutriated_ash_kg_s": 0.00024928823717638315,
+      "return_kg_s": 0.20902422712426405,
+      "up_kg_s": [
+       0.2056535977498122,
+       0.5919879651732075,
+       0.5903794714457709,
+       0.5887347285151288,
+       0.5870524491133846,
+       0.5853312819611297,
+       0.5835698076436215,
+       0.5817665341589057
+      ],
+      "change": {
+       "up": 1.3615142091858998,
+       "down": 3.173127999431697,
+       "return": 1.8612352894980477
+      }
+     },
+     {
+      "loop": 3,
+      "iterations": 2,
+      "residual_history": [
+       0.3144911237809762,
+       0.001424677935705741,
+       1.2390140663451525e-09
+      ],
+      "solid_residual": 8.670295276932016e-10,
+      "bed_char_kg": 3.0394195204556036,
+      "bed_inert_kg": [
+       0.11337430058600177,
+       0.11262212971349625,
+       0.11179495892721984,
+       0.110869894565403,
+       0.1098089825385952,
+       0.10855072025947302,
+       0.10699579251730461,
+       0.1049798985271461
+      ],
+      "drain_ash_kg_s": 0.0003436867298543856,
+      "drain_char_kg_s": [
+       9.515405261097048e-06,
+       8.008014428793757e-06,
+       2.340381803762049e-05,
+       6.172179752923634e-05,
+       0.0002854053900779496,
+       0.000614439789623659,
+       0.00020270499617098213
+      ],
+      "frozen_down_kg_s": [
+       0.5953715567633584,
+       0.5934721367637598,
+       0.5914530537468716,
+       0.5892564741306816,
+       0.5867903184468755,
+       0.5839010524533427,
+       0.5802953470417256,
+       0.0
+      ],
+      "down_kg_s": [
+       0.5891930408466152,
+       0.5872843830413547,
+       0.5852559491679123,
+       0.583049702352728,
+       0.5805743353181546,
+       0.5776788550792246,
+       0.5740760751749432,
+       0.0
+      ],
+      "bottom_closure_kg_s": -1.9059908155818865e-06,
+      "hover_char_kg": 0.0,
+      "a5": null,
+      "elutriated_ash_kg_s": 0.00014858348321985566,
+      "return_kg_s": 0.20284550278120972,
+      "up_kg_s": [
+       0.2055408284605296,
+       0.5916997103163161,
+       0.5900919943629127,
+       0.5884480719521183,
+       0.5867666581373949,
+       0.5850464041152681,
+       0.5832858931139756,
+       0.5814836359552521
+      ],
+      "change": {
+       "up": 0.025086363247155,
+       "down": 0.5565152165396919,
+       "return": 0.24880095613153236
+      }
+     },
+     {
+      "loop": 4,
+      "iterations": 2,
+      "residual_history": [
+       0.005556568449221948,
+       2.281156154635756e-06,
+       8.794946598567576e-14
+      ],
+      "solid_residual": 6.180963176063486e-14,
+      "bed_char_kg": 3.0403305267939063,
+      "bed_inert_kg": [
+       0.11318265877556145,
+       0.1124385083026101,
+       0.11162145234950199,
+       0.1107112142832441,
+       0.10967373117398552,
+       0.10845366878459733,
+       0.10696171882377672,
+       0.10504986235208694
+      ],
+      "drain_ash_kg_s": 0.0003437026611302901,
+      "drain_char_kg_s": [
+       9.49601359904929e-06,
+       7.992863772938764e-06,
+       2.3362619334473667e-05,
+       6.169321037440836e-05,
+       0.00028523845161085884,
+       0.0006141580682415786,
+       0.00020265267628240914
+      ],
+      "frozen_down_kg_s": [
+       0.5890162597978383,
+       0.5871083797666109,
+       0.5850807664130165,
+       0.5828753851848528,
+       0.5804009312804076,
+       0.5775064143576933,
+       0.5739046507794044,
+       0.0
+      ],
+      "down_kg_s": [
+       0.5889014003862834,
+       0.5869900631769225,
+       0.5849588261758926,
+       0.5827496681557164,
+       0.5802718214750392,
+       0.577375799254014,
+       0.5737777741104148,
+       0.0
+      ],
+      "bottom_closure_kg_s": 1.6332982061490267e-07,
+      "hover_char_kg": 0.0,
+      "a5": null,
+      "elutriated_ash_kg_s": 0.000146506613437996,
+      "return_kg_s": 0.20272644722813216,
+      "up_kg_s": [
+       0.20553358259517823,
+       0.5916811885237233,
+       0.5900735225504165,
+       0.5884296528644805,
+       0.5867482946683724,
+       0.5850280993175314,
+       0.5832676502098251,
+       0.5814654583482131
+      ],
+      "change": {
+       "up": 0.001611922248184393,
+       "down": 0.0123445796889079,
+       "return": 0.00881330920660471
+      }
+     },
+     {
+      "loop": 5,
+      "iterations": 1,
+      "residual_history": [
+       0.0006567039578610781,
+       3.4533910206259675e-09
+      ],
+      "solid_residual": 2.4697593440038403e-09,
+      "bed_char_kg": 3.0403528922062755,
+      "bed_inert_kg": [
+       0.11317776825638447,
+       0.11243393201377412,
+       0.11161723129417185,
+       0.11070744210842638,
+       0.10967058305808555,
+       0.10845144968272297,
+       0.1069609296990927,
+       0.10505124723132396
+      ],
+      "drain_ash_kg_s": 0.00034369852657971763,
+      "drain_char_kg_s": [
+       9.495661514662695e-06,
+       7.992626996794718e-06,
+       2.336202095134874e-05,
+       6.169268753140196e-05,
+       0.0002852301377335178,
+       0.0006141436510378017,
+       0.0002026497045992816
+      ],
+      "frozen_down_kg_s": [
+       0.5888898912086051,
+       0.5869786039793408,
+       0.5849474197031693,
+       0.5827383173016083,
+       0.580260529292217,
+       0.577364568964778,
+       0.5737666091182902,
+       0.0
+      ],
+      "down_kg_s": [
+       0.5888825825569507,
+       0.5869712284235042,
+       0.584939973118474,
+       0.5827307957223822,
+       0.5802529392619162,
+       0.577356946809637,
+       0.5737590559574698,
+       0.0
+      ],
+      "bottom_closure_kg_s": -3.2141584856756195e-08,
+      "hover_char_kg": 0.0,
+      "a5": null,
+      "elutriated_ash_kg_s": 0.00014670699287536474,
+      "return_kg_s": 0.20271908298193514,
+      "up_kg_s": [
+       0.2055334166806946,
+       0.591680764414724,
+       0.5900730995858595,
+       0.5884292311072123,
+       0.5867478741846508,
+       0.5850276801772526,
+       0.5832672324867696,
+       0.5814650421203105
+      ],
+      "change": {
+       "up": 3.6909533907485235e-05,
+       "down": 0.0006848261227157218,
+       "return": 0.000380191511255181
+      }
+     }
+    ],
+    "note": "",
+    "phi_init": 0.3,
+    "phi": 1.0
+   }
+  }
+ },
+ "gates": [
+  {
+   "where": "A 残差重放 gas",
+   "left": 2.0203230380580937e-07,
+   "right": 2.0203230380580937e-07,
+   "relative": 0.0
+  },
+  {
+   "where": "A 残差重放 solid",
+   "left": 9.730255704422228e-07,
+   "right": 9.730255704422228e-07,
+   "relative": 0.0
+  },
+  {
+   "where": "A 残差重放 energy",
+   "left": 4.091150206045431e-08,
+   "right": 4.091150206045431e-08,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 T_FRB_K",
+   "left": 1174.5786279498361,
+   "right": 1174.5786279498361,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 X_C",
+   "left": 86.63883804995233,
+   "right": 86.63883804995233,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 CO",
+   "left": 0.16550155875233868,
+   "right": 0.16550155875233868,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 CO2",
+   "left": 0.11152052199505044,
+   "right": 0.11152052199505044,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 H2",
+   "left": 0.15081039649453565,
+   "right": 0.15081039649453565,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 CH4",
+   "left": 0.017476599979452976,
+   "right": 0.017476599979452976,
+   "relative": 0.0
+  },
+  {
+   "where": "A 验收量重算 H2O",
+   "left": 0.060270632847835806,
+   "right": 0.060270632847835806,
+   "relative": 0.0
+  },
+  {
+   "where": "C 灰相对差重算",
+   "left": 4.644208639963277,
+   "right": 4.644208639963277,
+   "relative": 0.0
+  }
+ ],
+ "notes": {
+  "C": {
+   "journal_last_gas": 2.391472152171108e-06,
+   "replay_gas": 7.789766591346505e-07,
+   "note": "牛顿日志最后一行的 blocks 不是末态残差；以内层 CONVERGED 与本次重放值为准"
+  }
+ },
+ "elapsed_s": 0.508751542
+}
