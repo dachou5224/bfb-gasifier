@@ -5,19 +5,22 @@ once per verified snapshot, never calls precalc/solvers, with a 300 s alarm.
 """
 from __future__ import annotations
 
-import hashlib, json, math, pickle, signal, time
+import hashlib, json, math, pickle, signal, sys, time
 from pathlib import Path
 from typing import Any
-import numpy as np
-
-from hamel.cases.assemble import assemble_case
-from hamel.kinetics.homogeneous import r11_corella_rate, r11_serio_rate
-from hamel.properties.data import atomic_weight
-from hamel.solver.driver import _blocks, _references, block_ratios
-from hamel.solver.residual import evaluate_residual, gas_constant_j_mol_k, unpack_state
-from hamel.solver.sensitivity import section_volume_m3
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:  # 以子目录脚本直接运行时，仓库根需先入路径（同 T37）
+    sys.path.insert(0, str(ROOT))
+
+import numpy as np  # noqa: E402
+from hamel.cases.assemble import assemble_case  # noqa: E402
+from hamel.kinetics.homogeneous import r11_corella_rate, r11_serio_rate  # noqa: E402
+from hamel.properties.data import atomic_weight  # noqa: E402
+from hamel.solver.driver import _blocks, _references, block_ratios  # noqa: E402
+from hamel.solver.residual import evaluate_residual, gas_constant_j_mol_k, unpack_state  # noqa: E402
+from hamel.solver.sensitivity import section_volume_m3  # noqa: E402
+
 OUT_PATH = Path(__file__).resolve().parent / "ledger.json"
 R_G, T_CLAMP, Y_TARGET = float(gas_constant_j_mol_k()), 1173.15, 0.122
 TARS, TID = ("C6H6", "C10H8"), {"C6H6": 11, "C10H8": 12}
