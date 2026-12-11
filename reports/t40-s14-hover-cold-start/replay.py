@@ -14,7 +14,6 @@ import json
 import pickle
 import re
 import signal
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -37,6 +36,8 @@ from tools.campaign import config_for  # noqa: E402
 
 CASE_ID = "CASE_VTT_PRESSURIZED_1"
 CASE_FILE = ROOT / "data" / "cases" / "vtt_pressurized.json"
+# 求解实际使用的代码提交（分支起点 origin/main），不从当前 HEAD 取：重跑本脚本会改变 HEAD。
+EXECUTION_COMMIT = "386c195fb48f188b3a36ee2199c160c6998150e3"
 T33_LEDGER = ROOT / "reports" / "t33-bed-to-secondary-audit" / "ledger.json"
 SNAPSHOTS = {"A": ROOT / ".scratch" / "t31", "C": ROOT / ".scratch" / "t40"}
 FILES = ("run.json", "state.npz", "frozen.pkl")
@@ -248,8 +249,7 @@ def main() -> None:
     failed = [label for label in snapshots if snapshots[label]["run"].get("status") != "CONVERGED"]
     ledger = {
         "task": "T40", "case": CASE_ID, "status": {label: snapshots[label]["run"].get("status") for label in snapshots},
-        "identity": {"execution_commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
-                                                        capture_output=True, text=True).stdout.strip(),
+        "identity": {"execution_commit": EXECUTION_COMMIT,
                      "case_sha256": sha256_file(CASE_FILE), "snapshots": hashes},
         "config": settings(),
         "run": {label: {key: snapshots[label]["run"].get(key) for key in
