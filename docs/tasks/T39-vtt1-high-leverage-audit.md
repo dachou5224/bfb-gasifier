@@ -24,7 +24,9 @@
 
 1. 复用 T31、T33、T37 的快照和账本，按格、粒级及自由态／悬停态列出焦炭与灰存量、R2 有效外表面积与耗水、R1–R4 分项及总碳消耗。闭合床面净出入、自由空间回落、炉顶带出和底排。重点查明：`freeboard_char_hover_kg = 0.08757 kg` 为何全部聚集在 `k = 3, 4`（列出各格进入项 `c↑ / c↓ / θ↑ / θ↓`），以及悬停态灰存量为何低至 `5.98×10⁻⁷ kg`（区分粒级密度、燃尽释灰去向与捕获／漂移）；说明缩粒、漂移、回落与带出如何影响净碳损失。
 2. 对照 Hamel §3.2 与 [ADR 0026](../adr/0026-freeboard-hover-closure.md)、[ADR 0048](../adr/0048-within-class-trajectory-sampling.md)、[ADR 0051](../adr/0051-hover-within-class-drift.md)，逐项标明原文要求、已裁定的悬停窗口及数值近似。对照 [ADR 0044](../adr/0044-char-particle-count.md) 和现行调用，核对 R2 已按 $N_C=M_C/(\rho_P\pi d_k^3/6)$ 计反应颗粒数（`ADR 0017` 第 19 项旧的 $M_C+M_A$ 口径已修订，不重审），并集中核对仍属解释性选择的两项：`ρ_C = ρ_P` 假定与代表粒径 $d_k$／外表面积来源。
-3. 复核既有 [S13／S14](../adr/0038-hover-sensitivity-b-c-closure.md) 在当前代码（`hamel/solver/{precalc,residual,driver,frozen,inert_balance}.py`、`hamel/pyrolysis/release.py`）的回落／带出改送、碳灰燃料与焓守恒，以及经历 `T26j / T26k / T26p / T26w` 后的入口、块三对角雅可比和初值兼容性（特别核对 `ADR 0048` 改用 `c↑ / c↓ / θ↑ / θ↓`、`a^t = b^t = F^ej,t = 0` 与 `ADR 0051` 无漂移后改送账是否无重计或漏项）。结合 `reports/t26b-vtt1/driver_report.md`（迭代 1 `DOMAIN_STOP`）与 `T26c` 修正记录，说明早期失败点与当前是否仍存在阻断；**并在 `T31` 冻结态上仅做只读残差／记账核对**，报告 `hover_closure = "B" / "C"` 的 `redirect_char / redirect_ash / redirect_fuel / redirect_enthalpy`（`kg/s`、`mol C/s` 与 `W`），不启动 Newton 或外层求解。若未找到独立支持的闭合修正，基于现有证据比较 `S13` 与 `S14` 哪一个最先能辨别滞留与出口碳的关系。
+3. 复核既有 [S13／S14](../adr/0038-hover-sensitivity-b-c-closure.md) 在当前代码（`hamel/solver/{precalc,residual,driver,frozen,inert_balance}.py`、`hamel/pyrolysis/release.py`）的回落／带出改送、碳灰燃料与焓守恒，以及经历 `T26j / T26k / T26p / T26w` 后的入口、块三对角雅可比和初值兼容性（特别核对 `ADR 0048` 改用 `c↑ / c↓ / θ↑ / θ↓`、`a^t = b^t = F^ej,t = 0` 与 `ADR 0051` 无漂移后改送账是否无重计或漏项）。结合 `reports/t26b-vtt1/driver_report.md`（迭代 1 `DOMAIN_STOP`）与 `T26c` 修正记录，说明早期失败点与当前是否仍存在阻断；**并在 `T31` 冻结态上仅做只读残差／记账核对**，报告 `hover_closure = "B" / "C"` 的 `redirect_char / redirect_ash / redirect_fuel / redirect_enthalpy`（`kg/s`、`mol C/s` 与 `W`），不启动 Newton 或外层求解。
+   - **B／C 的构造约束（不得简化）**：B、C 闭合下悬停状态不作为未知量存在，未知量向量与冻结量的形状都与 A 不同。核对时必须**按无悬停未知量的合同重新构造状态、冻结量与向量映射**（`unknown_slots` 的槽位与索引随之变化），**不得**只把 T31 的 `hover_closure` 字符串换成 `"B"`／`"C"` 后沿用 A 的悬停槽位。改送量是固定状态下的记账差（ADR 0038），**不得**当作耦合后的碳转化差或出口响应。
+   - 若未找到独立支持的闭合修正，基于现有证据比较 `S13` 与 `S14` 哪一个最先能辨别滞留与出口碳的关系。
 
 ## B. R8 与 R5／R6 的氧分配
 
@@ -42,7 +44,7 @@
   | 式 (5.11)–(5.15) 缩粒与外表面、焦炭密度恒定 | PDF 53 左／S. 86 | T37 答卷 §1 Q4 的上下文与 §2；冻结转录 `ch5_kinetics.md` §4 |
   | 式 (5.24)–(5.25) R2：$A_C$ 几何、温度对象、传质修正 | PDF 54 左／S. 88 | **T37 答卷 §1**（三项判定逐条给出）；T33 答卷 §7 |
   | R5 式 (5.36)–(5.37) 与表 5.3（两套参数数值、短横线闭合） | PDF 55 左–右／S. 90–91 | **T33 答卷 §8**（含 1,91·10⁶／8056 K／1·0,3·0,5 与 1,8·T^0,5 两行） |
-  | R8 式 (5.42)–(5.44)、(5.45)–(5.46)，含每 kg 灰单位句（S. 93 末段）与 $Q/K$ 方向 | PDF 56 左／S. 92；PDF 57 左／S. 94 | **T37 答卷 §5**（含 $Q/K_{eq}>1$ 对应逆向产水） |
+  | R8 式 (5.42)–(5.44)、(5.45)–(5.46)，含每 kg 灰单位句与 $Q/K$ 方向 | PDF 56 左／S. 92；**PDF 56 右／S. 93 末段**（式 (5.45) 的 „mol CO/(s kg Asche)“ 引介句）；PDF 57 左／S. 94（(5.49) 旁有显式单位行，不是 (5.45)） | **T37 答卷 §5**（含 $Q/K_{eq}>1$ 对应逆向产水）；页码定位沿用 T37 在 PR #194 两轮审查后的更正 |
 
   因此本卡的答卷 `refs/hamel/answers/T39-vtt1-high-leverage-audit.md` 是一份**覆盖率登记卷**，不是新的读图卷：逐条写「本卡要用的条目 → 上表来源 → 是否够用」，并明确列出本卡**没有**取值的开放项（式 (5.25) 的温度对象、$A_C$ 的几何定义、R8 用 (5.45) 还是 (5.49) 等，全部沿用 T37 §7 的登记，不重开）。这份登记卷仍须经总司令明文批准后才能写脚本（CHARTER §4.4），但它不需要像素。
 
