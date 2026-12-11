@@ -64,6 +64,6 @@
 
 ## 5. 流程登记
 
-- 本卷按 CHARTER §4.4 单独成一个提交，**停下等总司令明文批准**。
-- 批准前不写 `reports/t39-vtt1-high-leverage-audit/replay.py`，不做任何数值复算、不更新 `docs/STATUS.md` 的 T39 执行状态。
+- 本卷按 CHARTER §4.4 单独成一个提交（`b920873`），并**停下等明文批准**。
+- 2026-12-11 本轮在写脚本前收到明文批准（会话内选择「批准，继续执行」）；批准前未写 `reports/t39-vtt1-high-leverage-audit/replay.py`，未做数值复算、未更新执行状态。批准方按任务卡由目标所有者指定。
 - 本卷不改 `hamel/`、`data/`、`docs/adr/`、`tools/`，不改任务卡，不新建其它文档。
