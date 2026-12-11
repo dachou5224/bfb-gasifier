@@ -54,11 +54,9 @@ A.1–A.3 全部通过后才启动求解。
 
 ## 2. 运行
 
-命令（与任务卡第二节同一调用，stdout／stderr 分文件、`run.json` 原子写出）：
+任务卡第二节的调用片段**逐字**写入 `.scratch/t40-precheck/run_s14.py`（内容如下），用 `caffeinate -is` 在独立会话里启动，stdout／stderr 分文件、`run.json` 原子写出：
 
-```bash
-mkdir -p .scratch/t40
-.venv/bin/python - <<'PY' > .scratch/t40/stdout.log 2> .scratch/t40/stderr.log
+```python
 import json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
@@ -70,7 +68,6 @@ out = Path(".scratch/t40/run.json"); tmp = out.with_suffix(".json.tmp")
 tmp.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
 tmp.replace(out)
 print(record.get("status"), record.get("rounds"), record.get("iterations"), f"{record.get('elapsed_s', 0):.1f}s")
-PY
 ```
 
 | 项 | 值 |
