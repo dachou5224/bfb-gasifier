@@ -1,6 +1,6 @@
 """T41 只读离线审计：A/C 自由空间分段焓账、bed 7→free 6 的 C−A 增量、Bild 7.8 缺陷登记与冻结态壁面参照。
 每份快照只调一次 evaluate_residual(..., ledger=True)；不跑 Newton、预计算、参数扫描或耦合求解；硬超时 300 s。"""
-import hashlib, json, pickle, signal, subprocess, sys
+import hashlib, json, pickle, signal, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +19,7 @@ from hamel.solver.sensitivity import redirect_ledger  # noqa: E402
 from hamel.solver.vector import unpack_state  # noqa: E402
 from tools.ledger_account import gas_residual_rows  # noqa: E402
 
+EXEC_COMMIT = "b8cb4bc5cacf06f025ec9eef367128577c921873"  # 2026-12-14 执行提交（账本数值来源）
 OUT = Path(__file__).resolve().parent / "ledger.json"
 SNAPS = {"A": ROOT / ".scratch/t31", "C": ROOT / ".scratch/t40-hotstart"}
 FILES = ("state.npz", "frozen.pkl", "run.json")
@@ -217,7 +218,7 @@ BILD = {
     "h2_grid": {"grid_x_px": 3484, "grid_value": 0.100, "digitized_xi_ranges": [[0.40, 0.52], [0.76, 0.88]], "digitized_H2": 0.1020,
                 "verdict": "low_confidence：0.1020 落在 0.10 网格线右缘（x≈3488，线宽 4–5 px），与曲线不可分", "top_region_separate_trace_H2": 0.1077,
                 "top_region_separate_trace_xi": 0.84, "mask": "low_confidence"},
-    "crossings": {"xi_0_30_0_32": "low_confidence：H2/CO/H2O 在二次风后合并成宽 26–68 px 墨迹团，无法逐线跟踪",
+    "crossings": {"xi_0_30_0_32": "low_confidence：H2/CO/H2O 在二次风前的 ξ=0.30–0.32 段合并成宽 26–68 px 墨迹团，无法逐线跟踪",
                   "xi_0_88_0_90": "low_confidence：H2 与 H2O 靠近（本次读图 0.108/0.120），digitized 0.1109/0.1051 与墨迹不符",
                   "co2_xi_0_86": "low_confidence：digitized 0.0992 落在 0.10 网格线上，可见曲线 0.0906", "mask": "low_confidence"},  # noqa: E501
     "top_tail": {"xi_range": [0.86, 1.00], "T_K": 1143.6, "x_px": 4418, "verdict": "该段温度曲线近似竖直（T≈1143 K）；digitized 只到 ξ=0.92",
@@ -237,7 +238,7 @@ def main() -> None:
         got = {f: hashlib.sha256((SNAPS[key] / f).read_bytes()).hexdigest() if (SNAPS[key] / f).exists() else "MISSING" for f in FILES}
         bad = [f for f in FILES if got[f] != expected[f]]
         checks[key] = {"dir": str(SNAPS[key].relative_to(ROOT)), "files": got, "expected": expected, "status": "MISSING" if bad else "OK", "mismatch": bad}
-    ledger = {"task": "T41", "identity": {"git": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+    ledger = {"task": "T41", "identity": {"git": EXEC_COMMIT,  # 数值出自该提交；不用 rev-parse HEAD，避免仅改文字后重生成就漂移（同 T40）
                                           "case_sha256": hashlib.sha256((ROOT / "data/cases/vtt_pressurized.json").read_bytes()).hexdigest()},
               "references": {"n_ref_mol_s": n_ref, "m_ref_dry_kg_s": m_ref, "q_ref_w": q_ref},
               "snapshots": {k: {"verification": v} for k, v in checks.items()}, "freeboard": {}, "segments": {},

@@ -1447,7 +1447,7 @@
       "mask": "low_confidence"
     },
     "crossings": {
-      "xi_0_30_0_32": "low_confidence：H2/CO/H2O 在二次风后合并成宽 26–68 px 墨迹团，无法逐线跟踪",
+      "xi_0_30_0_32": "low_confidence：H2/CO/H2O 在二次风前的 ξ=0.30–0.32 段合并成宽 26–68 px 墨迹团，无法逐线跟踪",
       "xi_0_88_0_90": "low_confidence：H2 与 H2O 靠近（本次读图 0.108/0.120），digitized 0.1109/0.1051 与墨迹不符",
       "co2_xi_0_86": "low_confidence：digitized 0.0992 落在 0.10 网格线上，可见曲线 0.0906",
       "mask": "low_confidence"
