@@ -38,6 +38,7 @@
 
 - 期望值分别取自 T33 账本 `identity.files` 与 T40 账本 `identity.snapshots.HOT.files`，本卡再逐文件重算；任一缺失或失配即打印 `BLOCKED_MISSING_SNAPSHOT` 并以退出码 `2` 终止（本次未触发）。
 - 工况 `data/cases/vtt_pressurized.json` 的 case 1，SHA-256 `0cf281c9…ce852`。
+- `ledger.json` 的 `identity.git` 记**执行提交** `f7f132c`（新增 `replay.py` 的提交）；重放会把当前 `HEAD` 写进该字段，属预期差异，其余条目逐字节不变（同 T33／T37／T40 的记法）。
 - 归一化基准复用 `hamel/solver/driver.py:_references(physical)`：`Ṅ_ref = 1.196678424288042 mol/s`、干基 `ṁ_ref = 0.0114905 kg/s`、`Q̇_ref = 273 583.3333 W`。
 - 冻结系数：A `k_W = 10.762501513976199`、C `k_W = 10.394246645183022 W/(m²·K)`，均 `wall_kw_bed_ratio = 1.0`；A 悬停闭合 `A`，C 闭合 `C`（ADR 0062，proposed→已批准见 T40）。
 - 格子编号是衡算下标：床 7 是床底、床 0 是床顶；自由空间 7 是锥段、6 是二次风格（`secondary_balance_index = 6`）。
