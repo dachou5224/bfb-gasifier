@@ -329,6 +329,8 @@ T37 的原文答卷在 `3ebd23f` 先于 `replay.py` 提交，但直到 PR #194 �
 
 ## 已知风险
 
+- **本机 Python 突发 SIGSEGV（2026-12-14 诊断，未根除）**：`.venv` 的 numpy 1.23.5 自带 **OpenBLAS 0.3.20**，在 macOS 26.7.1 / Apple M5 Pro 上会间歇性在 `gemm_thread_n` 中写到主线程栈顶之外，崩溃报告特征为**线程栈固定 16 MB、故障地址恒在栈顶 + 0x10…0xb0、x16 = `___chkstk_darwin`**、退出码 139。**表现**：突发成簇——同一命令数分钟内可 100/100 通过，也可 8/8 全崩；与并发数（6 路并发 36/36 通过）、内存压力（92% free）无关；`ulimit -s` 无效（软 8176 KB、硬 65520 KB，设到硬上限仍崩）；`OPENBLAS_CORETYPE` 各档与 `OPENBLAS_NUM_THREADS=1` 均未消除。**关键约束**：线程数改变会改变结果（同一 518×518 求解在线程 1／4／默认下三个不同哈希），故**不得**用改线程数规避，否则破坏逐位复现。**现行防护**：`tools/py` 包装器只重试启动预检（导入 numpy＋scipy）阶段的 139，运行中崩溃不自动重跑；规则写在 `AGENTS.md`「最低要求」，长时求解与批量脚本一律用它启动。**未做**：更换 BLAS 后端或 numpy 版本涉及逐位复现风险，须另立卡并以 T31 快照复现为验收条件。
+
 - Hamel 原文、`docs/hamel_submodels/` 仅本地保留；本地备份位于 `~/bfb-gasifier-local-backup-2026-10-13/`（含清单与 SHA256）。
 - 本地文献（均不入库，CHARTER §11）：`docs/kurkela1992.pdf`（`KURKELA_1992`，Hamel 表 7.2 的数据来源，SHA256 前缀 6f7a4c0d93ab）、`docs/VTTPubl.249_Part2.pdf`（Hamel 未引用，按上条批准范围使用）。`docs/VTT161_part1.pdf`（`KURKELA_1991`，VTT Publications 161，Hamel 引用，扫描件，SHA256 前缀 6cc286c8a9bb；记录的是 1991–1992 年试验，与表 7.2 的 1988–1990 年试验时期不同，装置数据使用前须核对）；另有 Hamel 未引用、目前未批准使用的 `docs/kurkela1992_part2.pdf`（KURKELA_1992 的 Part II，氮化合物，SHA256 前缀 a17bcc95582a）和 `docs/VTT_part3.pdf`（VTT Publications 291，麦秆与煤，SHA256 前缀 db3a7c4d5a91）。
 - 原文页面图像与逐页全文在主目录 `refs/hamel/pages/`（仅本地）。原扫描 113 页；印刷页 152–153（Bild 7.20、7.21）由补页编为 PDF 114，不插入原页序。PDF 84、85 重复扫描 S.148–149。页码一律以 `refs/hamel/index.json` 为准，不按固定偏移换算。补页 PDF 与页面图像都不入库。

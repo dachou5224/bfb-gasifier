@@ -22,6 +22,7 @@
 - 不新建 handoff 文件；交接只更新 `docs/STATUS.md`。
 - 旧代码与旧文档在 tag `archive-2026-10-12`（分支 `archive/2026-10-12-snapshot`）中，只作查阅与迁移来源，不得整块恢复到主线。
 - 执行任务时**不在仓库目录以外创建或写入任何文件**（含 `../`、`/tmp`、家目录），以免频繁手动审批和本地目录杂乱。任务在主仓库目录内切任务分支进行：先确认工作树干净，再 `git fetch origin && git switch -c task/<任务号>-... origin/main`；不新建 worktree。临时文件放在仓库内已忽略的 `.scratch/` 或本任务的 `reports/` 目录。
+- **长时间求解与批量脚本用 `tools/py` 启动**，不要直接 `.venv/bin/python`。本机 numpy 1.23.5 自带 OpenBLAS 0.3.20，在 macOS 26 / Apple M5 上会突发 SIGSEGV（`gemm_thread_n` 写到栈顶之外，退出码 139），`tools/py` 只在启动预检阶段重试，不改任何数值设置。**不要**为了绕开崩溃设置 `OPENBLAS_NUM_THREADS`：实测线程数 1／4／默认给出三个不同的结果哈希，会破坏与历史快照的逐位相等。若 `tools/py` 连续预检失败，停下回报，不要换 BLAS 后端。
 
 ## 技术博客写作
 

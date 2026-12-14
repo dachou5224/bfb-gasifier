@@ -1,0 +1,91 @@
+#!/bin/sh
+# 项目内运行 Python 的包装器：绕开本机 numpy 自带 OpenBLAS 的突发 SIGSEGV。
+#
+# 背景（2026-12-14 诊断）
+#   `.venv` 的 numpy 1.23.5 自带 OpenBLAS 0.3.20（2021 年）。在 macOS 26 / Apple M5 上，
+#   它会间歇性地在 `gemm_thread_n` 里写到主线程栈顶之外，报 SIGSEGV（退出码 139）。
+#   崩溃报告特征：线程栈固定 16 MB，故障地址恒为栈顶 + 0x10…0xb0，x16 = ___chkstk_darwin。
+#   表现为突发：同一命令在数分钟内可能 100/100 通过，也可能 8/8 全崩。
+#   与并发数无关（6 路并发 36/36 通过），与内存压力无关，改 `ulimit -s` 无效
+#   （硬限制 65520 KB 已大于 16 MB 栈，设到上限仍崩）。
+#
+# 为什么**不**强制 OPENBLAS_NUM_THREADS=1
+#   实测同一 518×518 求解在线程数 1／4／默认下给出三个不同的结果哈希。项目的快照比对是
+#   逐位相等（例如 T31 `state.npz` 必须复现 `09b58762…`），改线程数会破坏复现。
+#   因此本包装器**不改任何数值设置**，只在启动窗口做重试。
+#
+# 用法
+#   tools/py [python 选项/脚本/参数…]      等价于 `.venv/bin/python …`，带启动预检与重试
+#   tools/py --preflight                   只做导入预检，成功打印 ok 并退出 0
+#   tools/py --retry 6 script.py           指定预检重试次数（缺省 4）
+#
+# 边界
+#   只重试「启动预检」阶段的崩溃。若命令自身的运行过程以 139 退出，包装器**不**重跑
+#   （长时求解可能已写出部分产物，重跑会混淆来源），而是打印提示后原样返回该退出码。
+
+set -u
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+PY="$ROOT/.venv/bin/python"
+RETRY=4
+PREFLIGHT_ONLY=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --preflight) PREFLIGHT_ONLY=1; shift ;;
+    --retry) RETRY=${2:-4}; shift 2 ;;
+    --retry=*) RETRY=${1#--retry=}; shift ;;
+    *) break ;;
+  esac
+done
+
+if [ ! -x "$PY" ]; then
+  echo "tools/py: 找不到 $PY" >&2
+  exit 127
+fi
+
+# 启动预检：导入 numpy 与 scipy。这是观察到的崩溃窗口。
+attempt=1
+while [ "$attempt" -le "$RETRY" ]; do
+  "$PY" -c "import numpy, scipy" >/dev/null 2>&1
+  code=$?
+  if [ "$code" -eq 0 ]; then
+    break
+  fi
+  if [ "$code" -ne 139 ]; then
+    echo "tools/py: 预检以退出码 $code 失败（不是 139 的栈崩溃），不再重试" >&2
+    exit "$code"
+  fi
+  echo "tools/py: 预检第 $attempt/$RETRY 次以 SIGSEGV(139) 退出——OpenBLAS 0.3.20 的已知突发问题，重试" >&2
+  attempt=$((attempt + 1))
+done
+
+if [ "$attempt" -gt "$RETRY" ]; then
+  cat >&2 <<'MSG'
+tools/py: 预检连续 SIGSEGV，已停止。
+可能的处置（按顺序）：
+  1. 等待一两分钟再试——该问题呈突发性，往往自行消失。
+  2. 关闭同时运行的其他 Python／Node 重任务后重试。
+  3. 若需要诊断而非复现数值，可临时 OPENBLAS_NUM_THREADS=1（会改变 GEMM 求和顺序，
+     结果与历史快照不再逐位相等，因此**不得**用于求解或快照比对）。
+  4. 若长期不可用，须另行决定是否更换 numpy 的 BLAS 后端（涉及逐位复现风险，另立卡）。
+MSG
+  exit 139
+fi
+
+if [ "$PREFLIGHT_ONLY" -eq 1 ]; then
+  echo "ok"
+  exit 0
+fi
+
+if [ $# -eq 0 ]; then
+  echo "tools/py: 没有给出要运行的 Python 参数" >&2
+  exit 2
+fi
+
+"$PY" "$@"
+code=$?
+if [ "$code" -eq 139 ]; then
+  echo "tools/py: 命令运行中以 SIGSEGV(139) 退出。未自动重跑（可能已写出部分产物）。" >&2
+  echo "           请检查产物目录后决定是否重跑；参见本脚本头部说明。" >&2
+fi
+exit "$code"
