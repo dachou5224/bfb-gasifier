@@ -161,3 +161,18 @@ def test_baseline_mismatch_exits_with_code_two(monkeypatch, tmp_path):
     code, path = t42b._run_path(_CONFIG, 1.0)
     assert code == 2 and path["exit"] == "blocked_missing_snapshot" and path["attempts"] == 1
     assert [item["stage"] for item in calls] == ["direct_0p1x"]
+
+
+def test_run_stage_refuses_a_tampered_baseline_before_loading(monkeypatch, tmp_path):
+    """哈希硬门在加载与预检之前：失配即退出码 2，不读快照、不调预计算。"""
+    monkeypatch.setattr(t42b, "OUT", tmp_path)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("哈希硬门失败时不得加载快照或调用预计算")
+
+    monkeypatch.setattr(t42b, "precalc", SimpleNamespace(precalculate=forbidden))
+    tampered = {**t42b.EXPECT, "state.npz": "0" * 64}
+    code, summary = t42b._run_stage("direct_0p1x", t42b.BASE, 0.1, _CONFIG, 1.0, tampered)
+    assert code == 2 and summary["status"] == "BLOCKED_MISSING_SNAPSHOT" and "state.npz" in summary["reason"]
+    saved = json.loads((tmp_path / "direct_0p1x" / "summary.json").read_text(encoding="utf-8"))
+    assert saved["status"] == "BLOCKED_MISSING_SNAPSHOT"

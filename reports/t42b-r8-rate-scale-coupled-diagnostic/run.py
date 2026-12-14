@@ -135,14 +135,16 @@ def _continue_via_02_allowed(summary) -> bool:
 def _record(path: dict) -> None:
     _write(OUT / "paths.json", path)
 
+def _rel(path: Path) -> str:
+    return path.relative_to(ROOT).as_posix() if str(path).startswith(str(ROOT)) else str(path)
+
 def _run_stage(stage: str, source: Path, target: float, config, m_ref: float, expect=None):
     """一段全炉求解：哈希硬门 → O₂ 下界 → 只读预检 → solve_case → 数值门。"""
     folder = OUT / stage
     folder.mkdir(parents=True, exist_ok=True)
     check = _verify(source, expect)
-    summary = {"stage": stage, "target_scale": target, "source": source.relative_to(ROOT).as_posix(),
-               "artifact_dir": folder.relative_to(ROOT).as_posix(), "input_hashes": check["files"],
-               "expected_hashes": check["expected"]}
+    summary = {"stage": stage, "target_scale": target, "source": _rel(source), "artifact_dir": _rel(folder),
+               "input_hashes": check["files"], "expected_hashes": check["expected"]}
     if not check["ok"]:
         summary.update(status="BLOCKED_MISSING_SNAPSHOT", reason="缺或失配：" + ",".join(check["bad"]))
         _write(folder / "summary.json", summary)
