@@ -827,9 +827,14 @@
     "fuel_carbon_in_mol_s": 0.6103520939139123,
     "drain_char_kg_s": 0.0,
     "drain_char_mol_c_s": 0.0,
+    "fuel_leaving_normal_kg_s": 8.269136735629815e-10,
+    "fuel_leaving_redirect_kg_s": 0.0,
     "fuel_leaving_kg_s": 8.269136735629815e-10,
+    "fuel_leaving_normal_carbon_mol_s": 3.8740950356562046e-08,
+    "fuel_leaving_redirect_carbon_mol_s": 0.0,
     "fuel_leaving_carbon_mol_s": 3.8740950356562046e-08,
-    "hover_char_retained_kg_s": 0.08756747420929809,
+    "hover_char_inventory_kg": 0.08756747420929809,
+    "hover_char_inventory_mol_c": 7.290606461518449,
     "redirect_enthalpy_w": 0.0,
     "closure_residual_mol_c_s": 4.9392638542579866e-08
    }
@@ -990,11 +995,16 @@
     "fuel_carbon_in_mol_s": 0.6103520939139123,
     "drain_char_kg_s": 0.0,
     "drain_char_mol_c_s": 0.0,
-    "fuel_leaving_kg_s": 6.862977710734223e-11,
-    "fuel_leaving_carbon_mol_s": 3.2153087715207052e-09,
-    "hover_char_retained_kg_s": 0.0,
+    "fuel_leaving_normal_kg_s": 6.862977710734223e-11,
+    "fuel_leaving_redirect_kg_s": 5.166805783821475e-09,
+    "fuel_leaving_kg_s": 5.235435560928817e-09,
+    "fuel_leaving_normal_carbon_mol_s": 3.2153087715207052e-09,
+    "fuel_leaving_redirect_carbon_mol_s": 2.4206513058437143e-07,
+    "fuel_leaving_carbon_mol_s": 2.4528043935589216e-07,
+    "hover_char_inventory_kg": 0.0,
+    "hover_char_inventory_mol_c": 0.0,
     "redirect_enthalpy_w": 1075.3659919755235,
-    "closure_residual_mol_c_s": 3.011653464645599e-07
+    "closure_residual_mol_c_s": 5.910021588018844e-08
    }
   }
  },
@@ -1192,6 +1202,12 @@
    "relative": 0.0
   },
   {
+   "where": "A 碳账闭合（残余 / 入炉碳）",
+   "left": 4.9392638542579866e-08,
+   "right": 0.6103520939139123,
+   "relative": 8.092482852945941e-08
+  },
+  {
    "where": "HOT 残差重放 gas",
    "left": 5.782676925989995e-08,
    "right": 5.782676925989995e-08,
@@ -1280,8 +1296,14 @@
    "left": 81.83684192555178,
    "right": 81.83684192555178,
    "relative": 0.0
+  },
+  {
+   "where": "HOT 碳账闭合（残余 / 入炉碳）",
+   "left": 5.910021588018844e-08,
+   "right": 0.6103520939139123,
+   "relative": 9.682970939151769e-08
   }
  ],
  "notes": {},
- "elapsed_s": 0.593914375
+ "elapsed_s": 0.588194333
 }

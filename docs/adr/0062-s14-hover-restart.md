@@ -17,7 +17,7 @@ status: proposed
 
 ### (a) 同工况 A → C 收敛态热启动
 
-- **来源**：`.scratch/t35/1x/{state.npz,frozen.pkl,release.pkl}`（与 T31 同一收敛终态，`state.npz` 与 `frozen.pkl` 的 SHA-256 与 T31 一致；`release.pkl` 记录完整哈希）。三份文件须同一次运行同一状态写出；任一缺失、哈希不符或与 T31 不一致即停止。
+- **来源**：`.scratch/t35/1x/{state.npz,frozen.pkl,release.pkl}`（与 T31 同一收敛终态，`state.npz` 与 `frozen.pkl` 的 SHA-256 与 T31 一致；`release.pkl` 登记为 `86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c`）。三份文件须同一次运行同一状态写出；任一缺失或哈希与登记值不符即在加载与预计算之前停止（`BLOCKED_MISSING_SNAPSHOT`，退出码 2）。
 - **映射**：把 A 态映射为闭合 C 的无悬停态，只做 ADR 0038 已登记的差异：
   - `hover_closure = "C"`；`hover`、`char_gen_hover_kg_s`、`ash_gen_hover_kg_s`、`drift_hover_per_s`、`drift_free_per_s`、`ejection_to_hover` 全置零；
   - `ejection_to_free` 全置 1；原 `char_gen_hover_kg_s`、`ash_gen_hover_kg_s` 分别并入同格自由态生成量；

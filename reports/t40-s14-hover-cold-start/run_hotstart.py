@@ -16,9 +16,9 @@ from tools import campaign, driver_report  # noqa: E402
 CASE, SRC, OUT = (ROOT / "data" / "cases" / "vtt_pressurized.json",
                   ROOT / ".scratch" / "t35" / "1x", ROOT / ".scratch" / "t40-hotstart")
 EXPECT = {"state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
-          "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6"}
+          "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+          "release.pkl": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c"}
 LIMIT, ROUNDS, FLOOR = 28800.0, 26, 1e-24
-
 class _Timeout(BaseException):
     """进程级硬墙钟。继承 BaseException，``except Exception`` 吞不掉（同 tools.campaign）。"""
 

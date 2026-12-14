@@ -186,14 +186,23 @@ def carbon(snapshot: dict, physical) -> dict:
     dry_carbon = float(physical.carbon_mass_fraction_wf) * (1.0 - float(physical.moisture_mass_fraction))
     fuel_carbon = float(_fuel_moles(physical, float(frozen.fuel_feed_kg_s.sum()))[0])
     drain_char = float(frozen.drain_char_kg_s.sum())
-    fuel_leave = float(frozen.fuel_exit_bed_kg_s.sum() + frozen.fuel_up_free_kg_s[0].sum())
+    fuel_normal_kg_s = float(frozen.fuel_exit_bed_kg_s.sum() + frozen.fuel_up_free_kg_s[0].sum())
+    fuel_redirect_kg_s = float(result.redirect_fuel_kg_s)
+    fuel_leave = fuel_normal_kg_s + fuel_redirect_kg_s
     total.update({
         "gas_carbon_mol_s": sum(gas_carbon.values()),
         "tar_carbon_mol_s": gas_carbon.get("C6H6", 0.0) + gas_carbon.get("C10H8", 0.0),
         "fuel_carbon_in_mol_s": fuel_carbon, "drain_char_kg_s": drain_char,
-        "drain_char_mol_c_s": drain_char / MOLAR_C, "fuel_leaving_kg_s": fuel_leave,
+        "drain_char_mol_c_s": drain_char / MOLAR_C,
+        # 未转化燃料：普通带出（床底出口 + 顶格自由态）与 C 的改送分别列，合计只计一次。
+        "fuel_leaving_normal_kg_s": fuel_normal_kg_s, "fuel_leaving_redirect_kg_s": fuel_redirect_kg_s,
+        "fuel_leaving_kg_s": fuel_leave,
+        "fuel_leaving_normal_carbon_mol_s": fuel_normal_kg_s * dry_carbon / MOLAR_C,
+        "fuel_leaving_redirect_carbon_mol_s": fuel_redirect_kg_s * dry_carbon / MOLAR_C,
         "fuel_leaving_carbon_mol_s": fuel_leave * dry_carbon / MOLAR_C,
-        "hover_char_retained_kg_s": float(state.freeboard_char_hover_kg.sum()),
+        # 悬停库存是 kg（滞留量），不是流率；与上面的 mol C/s 流率字段不可混读。
+        "hover_char_inventory_kg": float(state.freeboard_char_hover_kg.sum()),
+        "hover_char_inventory_mol_c": float(state.freeboard_char_hover_kg.sum()) / MOLAR_C,
         "redirect_enthalpy_w": float(result.redirect_enthalpy_w),
         "closure_residual_mol_c_s": fuel_carbon - sum(gas_carbon.values()) - total["total_char_mol_c_s"]
         - drain_char / MOLAR_C - fuel_leave * dry_carbon / MOLAR_C,
@@ -312,6 +321,9 @@ def main() -> None:
              float(result.redirect_enthalpy_w))
         gate(gates, f"{label} X_C 与碳账一致",
              100.0 * totals["gas_carbon_mol_s"] / totals["fuel_carbon_in_mol_s"], models[label]["X_C"])
+        gates.append({"where": f"{label} 碳账闭合（残余 / 入炉碳）", "left": totals["closure_residual_mol_c_s"],
+                      "right": totals["fuel_carbon_in_mol_s"],
+                      "relative": abs(totals["closure_residual_mol_c_s"]) / totals["fuel_carbon_in_mol_s"]})
     verdicts = {}
     for label in ("A", "HOT"):
         row = premises_rows[label]
