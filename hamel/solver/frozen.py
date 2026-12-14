@@ -128,6 +128,8 @@ class FrozenQuantities:
     ash_target_kg_s: float = 0.0
     # 诊断比值 k_W,bed / k_W,free；1.0 走既有均一 k_W 路径。诊断限定：ADR 0061。
     wall_kw_bed_ratio: float = 1.0
+    # 全炉统一的 R8 反应进度诊断乘子；1.0 时残差路径逐位不变。诊断限定：ADR 0063。
+    r8_rate_scale: float = 1.0
     def __post_init__(self) -> None:
         n_bed = len(np.asarray(self.bed_pressure_pa))
         n_free = len(np.asarray(self.freeboard_pressure_pa))

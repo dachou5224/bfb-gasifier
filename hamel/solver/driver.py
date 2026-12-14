@@ -134,13 +134,14 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
     return SolveResult("NOT_CONVERGED", "外层超过 outer_round_limit", int(config.outer_round_limit), iterations, diagnostics=diagnostics, x=x)
 
 
-def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None, bed_exchange_factor: float = 1.0, wall_kw_bed_ratio: float = 1.0, restart=None) -> SolveResult:
+def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None, bed_exchange_factor: float = 1.0, wall_kw_bed_ratio: float = 1.0, r8_rate_scale: float = 1.0, restart=None) -> SolveResult:
     """第 1 关入口。绝热对照传 adiabatic=True：k_W = 0，初值不扣散热。
 
     config 是 SolverConfig 副本。缺省时用工况装配的默认配置。
     restart 为 (state, frozen, release) 时从该收敛态进入外层，跳过初值构造和 φ_init。
     求解手段：CHARTER §5 的初值与延拓。缺省 restart 时路径与原先相同。
     wall_kw_bed_ratio 是诊断比值 k_W,bed/k_W,free，缺省 1.0 走均一 k_W 路径（ADR 0061）。
+    r8_rate_scale 是 R8 反应进度的诊断乘子，缺省 1.0 走冻结速率（ADR 0063）。
     """
     assembled = assemble_case(path, case_id)
     config = assembled.solver if config is None else config
@@ -200,6 +201,7 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
             fly_ash_fraction=phi_init if holder["state"] is None and not consistency else case_phi,
             bed_exchange_factor=bed_exchange_factor,
             wall_kw_bed_ratio=wall_kw_bed_ratio,
+            r8_rate_scale=r8_rate_scale,
         )
         audit = result.reported.get("bed_exchange")
         if audit is not None:
