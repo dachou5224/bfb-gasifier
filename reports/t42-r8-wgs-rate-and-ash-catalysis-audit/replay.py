@@ -16,7 +16,7 @@ from hamel.solver.driver import _blocks, _references, block_ratios  # noqa: E402
 from hamel.solver.residual import evaluate_residual  # noqa: E402
 from hamel.solver.vector import unpack_state  # noqa: E402
 
-EXEC_COMMIT = "087950b"  # 本脚本数值对应的执行提交（答卷修订后）
+EXEC_COMMIT = "dec5ce9"  # 本脚本与账本首次提交；后续只改标签／STATUS，数值不变
 OUT = Path(__file__).resolve().parent / "ledger.json"
 SNAPS = {"A": ROOT / ".scratch/t31", "C": ROOT / ".scratch/t40-hotstart"}
 FILES = ("state.npz", "frozen.pkl", "run.json")

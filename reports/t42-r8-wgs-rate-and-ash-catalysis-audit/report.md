@@ -40,7 +40,7 @@
 | C `.scratch/t40-hotstart` | `run.json` | `c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b` |
 
 - 期望值取自 T33 账本 `identity.files` 与 T40 账本 `identity.snapshots.HOT.files`；本卡逐份 `exists()` + 重算。缺失或失配打印 `BLOCKED_MISSING_SNAPSHOT`、退出码 `2`（本次未触发）。
-- `ledger.json` 的 `identity.git` 记执行提交 `087950b`（答卷修订提交）；重放会把当前 `HEAD` 写进该字段之前先固定为常量，避免仅改文字后重生成漂移（同 T40／T41 的记法）。
+- `ledger.json` 的 `identity.git` 记执行提交 `dec5ce9`（脚本与账本首次提交）；后续只改标签／STATUS 的提交不改变数值，重放会核对这一点。
 - 归一化基准复用 `hamel/solver/driver.py:_references(physical)`：`Ṅ_ref = 1.196678424288042 mol/s`、干基 `ṁ_ref = 0.0114905 kg/s`、`Q̇_ref = 273 583.3333 W`。
 
 ## 2. 门槛（重建差与求解残差**分列**）
