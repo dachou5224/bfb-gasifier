@@ -98,6 +98,7 @@
    | C（`.scratch/t40-hotstart`） | `run.json` | `c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b` |
 
    （`.scratch/t40-hotstart/release.pkl` 的 SHA-256 为 `731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792`，本卡不运行预计算，仅可选登记。）
+   **启动方式**：一律用 `tools/py`（而不是直接 `.venv/bin/python`）。本机 numpy 1.23.5 自带的 OpenBLAS 0.3.20 在 macOS 26 / Apple M5 上会突发 SIGSEGV（`gemm_thread_n`，退出码 139），`tools/py` 只在启动预检阶段重试、不改任何数值设置。**不得**改 `OPENBLAS_NUM_THREADS` 规避——实测线程数会改变结果哈希，破坏与 T31／T40 快照的逐位相等。若 `tools/py` 连续预检失败，按停止条件停下回报。
 2. **只读与运行约束**：`replay.py` 在导入 `hamel` 前把仓库根插入 `sys.path`（任意 `cwd` 可跑，不依赖 editable 安装）；仅调用 `evaluate_residual(..., ledger=True)` **共 2 次**（A、C 各 1 次），设进程内硬超时 `300 s`；行数 `≤ 300`。
 3. **数值闭合门（重建差与求解残差分列）**：
    - 逐格能量与水收支的重建差（脚本由各格自身导出项重建减同次 `evaluate_residual` 槽位，按该行各项绝对值之和、下限 `1` 归一）**`≤ 1×10⁻¹⁰`**。
@@ -106,8 +107,8 @@
 4. **交付命令**（并在 PR 说明中贴出退出码与 `replay.py` 实际行数）：
 
    ```bash
-   .venv/bin/python reports/t41-freeboard-enthalpy-and-profile-audit/replay.py
-   .venv/bin/python -m pytest -q
+   tools/py reports/t41-freeboard-enthalpy-and-profile-audit/replay.py
+   tools/py -m pytest -q
    .venv/bin/python tools/check_citations.py
    .venv/bin/python tools/drift_check.py
    ```
