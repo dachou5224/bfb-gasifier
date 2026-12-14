@@ -300,7 +300,7 @@ A 侧只做锚点核对（§2.3，8/8 相对差 `0.0`，与 T33 报告一致）�
 
 1. **`pytest`**：575 passed、1 failed；失败项为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 缺可选依赖 `pdfplumber`，与本卡改动无关（`hamel/`、`data/`、`tools/` 均未改）。
 2. **`check_citations.py`**：退出码 `0`，无输出。
-3. **`drift_check.py`**：退出码 `0`，触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）**在本会话开始前即已存在**，属本机 skill 安装与研究底稿，不在本卡范围；(b)「工况指标最近变化 2026-11-24，已 20 天」是项目级常驻项，本卡是纯只读离线审计、不改变任何工况指标，不由本卡造成。两项如实上报，请总司令按 CHARTER §9 审查。
+3. **`drift_check.py`**：退出码 `1`，触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）**在本会话开始前即已存在**，属本机 skill 安装与研究底稿，不在本卡范围；(b)「工况指标最近变化 2026-11-24，已 20 天」是项目级常驻项，本卡是纯只读离线审计、不改变任何工况指标，不由本卡造成。两项如实上报，请总司令按 CHARTER §9 审查。
 4. **`replay.py` 行数**：**300 行**，正好等于硬上限。为容纳 7 张账表与全部校验门，函数之间只保留 1 个空行；**没有**删除任何校验门，**没有**增加 `evaluate_residual` 调用次数（仍为 2 次），**没有**合并或跳过任何门槛。
 5. **重建差恰为 `0.0`**：本脚本按与残差函数相同的加和顺序重建，故逐位相同。它证明「导出项 → 槽位」的记账一致，**不**证明收敛；收敛看 §2.2 的三块残差。二者分列，未把重建门当验收门。
 6. **C 项是本次机器读图**：判定基于墨迹的二值化与几何分析，不是人工目视；每条都给了像素坐标与换算。若审查方要求人工目视复核，本节的结论须以人工读图重新确认，不得把本节的「本次读图所得」升级为「已核」。
@@ -341,7 +341,7 @@ A 侧只做锚点核对（§2.3，8/8 相对差 `0.0`，与 T33 报告一致）�
 .venv/bin/python reports/t41-freeboard-enthalpy-and-profile-audit/replay.py   # rc=0，约 0.6 s
 .venv/bin/python -m pytest -q                                                 # 575 passed, 1 failed（缺 pdfplumber）
 .venv/bin/python tools/check_citations.py                                     # rc=0
-.venv/bin/python tools/drift_check.py                                         # rc=0，两项触发见 §6.3
+.venv/bin/python tools/drift_check.py                                         # rc=1，两项触发见 §6.3
 ```
 
 ## 附：数据文件
