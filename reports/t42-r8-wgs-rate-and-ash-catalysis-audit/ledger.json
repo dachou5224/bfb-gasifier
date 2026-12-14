@@ -109,8 +109,8 @@
           "heat_T_W": 0.0,
           "heat_298_W": 0.0,
           "k_R8_mol_s_kg": 0.8559361097726377,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": -0.0
         },
@@ -208,8 +208,8 @@
           "heat_T_W": 0.0,
           "heat_298_W": 0.0,
           "k_R8_mol_s_kg": 0.8223498620254468,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": -0.0
         },
@@ -307,8 +307,8 @@
           "heat_T_W": 0.0,
           "heat_298_W": 0.0,
           "k_R8_mol_s_kg": 0.8106825312345587,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": -0.0
         },
@@ -406,8 +406,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 0.8209317866362704,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -505,8 +505,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 0.8561065978760146,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -604,8 +604,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 0.9247941251650673,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -703,8 +703,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 1.049463494047579,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -802,8 +802,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 1.3006719353370522,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -1272,8 +1272,8 @@
           "heat_T_W": 0.0,
           "heat_298_W": 0.0,
           "k_R8_mol_s_kg": 0.9360935909740976,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": -0.0
         },
@@ -1371,8 +1371,8 @@
           "heat_T_W": 0.0,
           "heat_298_W": 0.0,
           "k_R8_mol_s_kg": 0.8919231711993093,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": -0.0
         },
@@ -1470,8 +1470,8 @@
           "heat_T_W": 0.0,
           "heat_298_W": 0.0,
           "k_R8_mol_s_kg": 0.8723692476393383,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": -0.0
         },
@@ -1569,8 +1569,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 0.8768352641069501,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -1668,8 +1668,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 0.9078492590535177,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -1767,8 +1767,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 0.9734969914567458,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -1866,8 +1866,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 1.0955170411297546,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -1965,8 +1965,8 @@
           "heat_T_W": -0.0,
           "heat_298_W": -0.0,
           "k_R8_mol_s_kg": 1.3435238267844853,
-          "Da_R8": null,
-          "one_over_1pDa": null,
+          "Da_R8": 0.0,
+          "one_over_1pDa": 1.0,
           "k_m_over_F": 0.0,
           "extent_49_mol_s": 0.0
         },
@@ -2842,14 +2842,20 @@
       "Q_WGS": 0.9921323529411764
     },
     "cho_projection": {
-      "method": "固定出口 CO/CO2/H2 与微量组分；H2O 由进料 H、O 平衡分别反算",
+      "method": "固定出口全部非水组分流量；H2O 由进料 H、O 平衡分别反算",
       "H_in_mol_s": 0.9047362672310111,
       "O_in_mol_s": 0.8046371082971282,
       "H2O_from_H_mol_s": 0.10805542339478275,
       "H2O_from_O_mol_s": 0.10804365752825307,
+      "fixed_nonwater_mol_s": 1.6847813290819753,
+      "F_total_from_H_mol_s": 1.792836752476758,
+      "F_total_from_O_mol_s": 1.7928249866102284,
+      "y_H2O_from_H": 0.06027064273727485,
+      "y_H2O_from_O": 0.060264475526156,
+      "y_H2O_outlet_mol_per_mol": 0.060270632847835806,
       "Q_from_H": 1.6860799320264894,
       "Q_from_O": 1.6862635447613081,
-      "note": "指定边界条件下的守恒投影，不是 Hamel 真实水位"
+      "note": "指定边界条件下的守恒投影，不是 Hamel 真实水位；本边界恢复的是现行出口水分数（约 0.0603 mol/mol），任务卡所引 0.1085–0.1091 的固定集合未能唯一确定，登记为「旧边界下的投影未复现」。"
     }
   },
   "oxygen": {
@@ -2963,22 +2969,22 @@
       "item": "式 (5.25) 温度实参",
       "file": "hamel/solver/residual.py",
       "line": 431,
-      "fact": "r2_steam_gasification_rate(..., temperature)：传入格子气温，不是 _particle_k",
-      "source": "T37 答卷 §1；原文未说明温度对象"
+      "source": "T37 答卷 §1；原文未说明温度对象",
+      "fact": "r2_steam_gasification_rate(..., temperature)：传入格子气温，不是 _particle_k"
     },
     {
       "item": "A_C 几何口径",
       "file": "hamel/kinetics/heterogeneous.py",
       "line": 212,
-      "fact": "_sphere_area_m2(diameter) * _particle_count(mass, rho_P, diameter)：外表面（ADR 0044）",
-      "source": "ADR 0044；T41 §7"
+      "source": "ADR 0044；T41 §7",
+      "fact": "_sphere_area_m2(diameter) * _particle_count(mass, rho_P, diameter)：外表面"
     },
     {
       "item": "bed 7 耗氧位置与 S. 134",
       "file": "hamel/solver/residual.py",
       "line": 268,
-      "fact": "一次风进 feed_s[-1]/feed_b[-1]（bed 7 = 床底，ADR 0014 B）；S. 134 只说氧在第二格耗尽，不硬映射 ξ↔z",
-      "source": "ADR 0014 B；Hamel S. 134"
+      "source": "ADR 0014 B；Hamel S. 134",
+      "fact": "一次风进 feed_s[-1]/feed_b[-1]（bed 7 = 床底）；S. 134 只说氧在第二格耗尽，不硬映射 ξ↔z"
     }
   ],
   "reconstruction": {

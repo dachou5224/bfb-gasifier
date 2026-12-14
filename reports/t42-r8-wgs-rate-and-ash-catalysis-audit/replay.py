@@ -81,8 +81,9 @@ def row(zone, cell, phase, flow, ash, T, P, extent, q_ledger, mus, R, ash_free=N
     rebuilt = r8_water_gas_shift_rate(y["CO"], y["H2O"], y["H2"], y["CO2"], *mus, T, P, R, ash).extent_mol_s
     k = r8_k(T, P)
     e = y["H2"] * y["CO2"] / (K * y["H2O"]) if y["H2O"] > 0.0 else None
+    # 合法零灰相（气泡相）按连续极限记 0.0，只有非法分母才记 None。
     da = (k * ash / total * (1.0 + e * (1.0 / y["H2O"] + 1.0 / y["H2"] + 1.0 / y["CO2"]))
-          if ash > 0.0 and total > 0.0 and min(y["H2O"], y["H2"], y["CO2"]) > 0.0 else None)
+          if total > 0.0 and min(y["H2O"], y["H2"], y["CO2"]) > 0.0 else None)
     dm = {n: y[n] * P for n in JG}
     extent_49 = 8.82e-7 * math.exp(-90_853.0 / (R * T)) * (
         dm["CO"] * dm["H2O"] - dm["H2"] * dm["CO2"] / K) * ash
@@ -138,8 +139,7 @@ def r8_book(frozen, state, result, key) -> dict:
     for name, cells, zone in (("bed7", [7], "bed"), ("bed_net", range(8), "bed"), ("free7", [7], "freeboard"),
                               ("free6", [6], "freeboard"), ("free5_0", range(6), "freeboard"), ("free_net", range(8), "freeboard")):
         pick = [r for r in rows if r["zone"] == zone and r["cell"] in cells and r["phase"] != "mix"]
-        heat[name] = {"heat_T_W": sum(r["heat_T_W"] for r in pick), "heat_298_W": sum(r["heat_298_W"] for r in pick),
-                      "extent_mol_s": sum(r["extent_mol_s"] for r in pick)}
+        heat[name] = {"heat_T_W": sum(r["heat_T_W"] for r in pick), "heat_298_W": sum(r["heat_298_W"] for r in pick), "extent_mol_s": sum(r["extent_mol_s"] for r in pick)}
     bed = [r for r in rows if r["zone"] == "bed" and r["phase"] == "suspension"]
     da = {f"{s:g}x": {"bed7_Da": s * next(r["Da_R8"] for r in bed if r["cell"] == 7),
                       "bed_max_Da": max(s * r["Da_R8"] for r in bed), "bed_cells_ge_1": sum(s * r["Da_R8"] >= 1.0 for r in bed)}
@@ -194,7 +194,8 @@ def free_flip(frozen, state, xi_bed) -> dict:
 
 
 def cho_projection(frozen, state) -> dict:
-    """指定边界条件下的守恒投影：固定出口 CO/CO2/H2 与微量组分，H2O 由进料 H、O 平衡分别反算。"""
+    """指定边界条件下的守恒投影：固定出口**全部非水组分流量**，H2O 由进料 H、O 平衡分别反算。
+    同时报流量、固定非水总流量与摩尔分数；不与任务卡所引 0.1085–0.1091 作跨单位相减。"""
     case_all = json.loads((ROOT / "data/cases/vtt_pressurized.json").read_text(encoding="utf-8"))
     case, fuel = case_all["cases"]["1"], case_all["fuels"][case_all["cases"]["1"]["fuel_id"]]
     wet = float(case["fuel_mass_flow"]["value"]) * float(case["moisture_mass_fraction"]["value"])
@@ -209,11 +210,16 @@ def cho_projection(frozen, state) -> dict:
             h_other += atoms(n).get("H", 0) * float(flow[I[n]])
             o_other += atoms(n).get("O", 0) * float(flow[I[n]])
     water_h, water_o = (h_in - h_other) / 2.0, o_in - o_other
+    fixed = float(flow.sum()) - float(flow[I["H2O"]])  # 固定的非水组分总流量
     co, co2, h2 = (float(flow[I[n]]) for n in ("CO", "CO2", "H2"))
-    return {"method": "固定出口 CO/CO2/H2 与微量组分；H2O 由进料 H、O 平衡分别反算", "H_in_mol_s": h_in,
-            "O_in_mol_s": o_in, "H2O_from_H_mol_s": water_h, "H2O_from_O_mol_s": water_o,
+    return {"method": "固定出口全部非水组分流量；H2O 由进料 H、O 平衡分别反算",
+            "H_in_mol_s": h_in, "O_in_mol_s": o_in, "H2O_from_H_mol_s": water_h, "H2O_from_O_mol_s": water_o,
+            "fixed_nonwater_mol_s": fixed, "F_total_from_H_mol_s": fixed + water_h, "F_total_from_O_mol_s": fixed + water_o,
+            "y_H2O_from_H": water_h / (fixed + water_h), "y_H2O_from_O": water_o / (fixed + water_o),
+            "y_H2O_outlet_mol_per_mol": float(flow[I["H2O"]]) / float(flow.sum()),
             "Q_from_H": co2 * h2 / (co * water_h), "Q_from_O": co2 * h2 / (co * water_o),
-            "note": "指定边界条件下的守恒投影，不是 Hamel 真实水位"}
+            "note": "指定边界条件下的守恒投影，不是 Hamel 真实水位；本边界恢复的是现行出口水分数（约 0.0603 mol/mol），"
+                    "任务卡所引 0.1085–0.1091 的固定集合未能唯一确定，登记为「旧边界下的投影未复现」。"}
 
 
 def oxygen(frozen, state, result) -> dict:
@@ -246,19 +252,15 @@ def oxygen(frozen, state, result) -> dict:
 def cross_baseline(frozen, state, book) -> dict:
     src = json.loads((ROOT / "data/digitized/fig_7_10.json").read_text(encoding="utf-8"))
     ask = lambda rows, z, c, p: next(r["Q_WGS"] for r in rows if r["zone"] == z and r["cell"] == c and r["phase"] == p)
-    out = {key: {"bed7_suspension": ask(book[key]["cells"], "bed", 7, "suspension"),
-                 "bed7_mix": ask(book[key]["cells"], "bed", 7, "mix"),
-                 "bed0_suspension": ask(book[key]["cells"], "bed", 0, "suspension"),
-                 "bed0_mix": ask(book[key]["cells"], "bed", 0, "mix"),
-                 "free0": ask(book[key]["cells"], "freeboard", 0, "free")} for key in ("A", "C")}
-    keep, dropped = [], []
-    for p in json.loads((ROOT / "data/digitized/fig_7_8.json").read_text(encoding="utf-8"))["points"]:
-        xi, vals = p["xi"], [p["CO"], p["CO2"], p["H2"], p["H2O"]]
-        if None in vals or 0.30 <= xi <= 0.32 or 0.40 <= xi <= 0.52 or 0.76 <= xi <= 0.90:
-            dropped.append(xi)
-        else:
-            keep.append({"xi": xi, "Q_WGS": p["CO2"] * p["H2"] / (p["CO"] * p["H2O"])})
-    out["bild_7_8"] = {"points": keep, "excluded_xi": dropped,
+    out = {key: {f: ask(book[key]["cells"], *site) for f, site in
+                 (("bed7_suspension", ("bed", 7, "suspension")), ("bed7_mix", ("bed", 7, "mix")),
+                  ("bed0_suspension", ("bed", 0, "suspension")), ("bed0_mix", ("bed", 0, "mix")),
+                  ("free0", ("freeboard", 0, "free")))} for key in ("A", "C")}
+    pts = json.loads((ROOT / "data/digitized/fig_7_8.json").read_text(encoding="utf-8"))["points"]
+    drop = lambda p: None in [p["CO"], p["CO2"], p["H2"], p["H2O"]] or any(lo <= p["xi"] <= hi for lo, hi in
+                                                                          ((0.30, 0.32), (0.40, 0.52), (0.76, 0.90)))
+    keep = [{"xi": p["xi"], "Q_WGS": p["CO2"] * p["H2"] / (p["CO"] * p["H2O"])} for p in pts if not drop(p)]
+    out["bild_7_8"] = {"points": keep, "excluded_xi": [p["xi"] for p in pts if drop(p)],
                        "note": "T41 标为 low_confidence 的贴网／交叠段（0.30–0.32、0.40–0.52、0.76–0.90）已排除，未作可靠锚点"}
     c1 = next(c for c in src["cases"] if c["case_label_in_figure"] == "1")
     out["bild_7_10"] = {"sim": {n: c1[n][1] for n in JG}, "exp": {n: c1[n][0] for n in JG}}
@@ -298,13 +300,12 @@ def gates(book, checks, data, anchors, oxy) -> dict:
 def contract() -> list:
     """T41 §7 候选一的三行静态合同核对（只登记，不硬映射 ξ↔z）。"""
     return [
-        {"item": "式 (5.25) 温度实参", "file": "hamel/solver/residual.py", "line": 431,
-         "fact": "r2_steam_gasification_rate(..., temperature)：传入格子气温，不是 _particle_k", "source": "T37 答卷 §1；原文未说明温度对象"},
-        {"item": "A_C 几何口径", "file": "hamel/kinetics/heterogeneous.py", "line": 212,
-         "fact": "_sphere_area_m2(diameter) * _particle_count(mass, rho_P, diameter)：外表面（ADR 0044）", "source": "ADR 0044；T41 §7"},
-        {"item": "bed 7 耗氧位置与 S. 134", "file": "hamel/solver/residual.py", "line": 268,
-         "fact": "一次风进 feed_s[-1]/feed_b[-1]（bed 7 = 床底，ADR 0014 B）；S. 134 只说氧在第二格耗尽，不硬映射 ξ↔z", "source": "ADR 0014 B；Hamel S. 134"},
-    ]
+        {"item": "式 (5.25) 温度实参", "file": "hamel/solver/residual.py", "line": 431, "source": "T37 答卷 §1；原文未说明温度对象",
+         "fact": "r2_steam_gasification_rate(..., temperature)：传入格子气温，不是 _particle_k"},
+        {"item": "A_C 几何口径", "file": "hamel/kinetics/heterogeneous.py", "line": 212, "source": "ADR 0044；T41 §7",
+         "fact": "_sphere_area_m2(diameter) * _particle_count(mass, rho_P, diameter)：外表面"},
+        {"item": "bed 7 耗氧位置与 S. 134", "file": "hamel/solver/residual.py", "line": 268, "source": "ADR 0014 B；Hamel S. 134",
+         "fact": "一次风进 feed_s[-1]/feed_b[-1]（bed 7 = 床底）；S. 134 只说氧在第二格耗尽，不硬映射 ξ↔z"}]
 
 
 def main() -> None:
@@ -335,8 +336,7 @@ def main() -> None:
                        if r["zone"] == zone and r["cell"] in cells and r["phase"] != "mix")
             anchors[f"{key}:{seg}"] = {"value": val, "t41": ref, "rel": abs(val - ref) / max(abs(ref), 1e-12)}
         blocks = _blocks(frozen, n_ref, m_ref, q_ref)
-        book[key]["blocks"] = {"recomputed": block_ratios(result.values, blocks), "run_json": run["ratios"],
-                               "energy_raw_w": float(np.max(np.abs(result.values[blocks.energy])))}
+        book[key]["blocks"] = {"recomputed": block_ratios(result.values, blocks), "run_json": run["ratios"], "energy_raw_w": float(np.max(np.abs(result.values[blocks.energy])))}
         data[key] = (frozen, state, run, result, run["ratios"], book[key]["blocks"]["recomputed"])
     xi = {k: (book[k]["segments"]["bed_net"], book[k]["segments"]["whole_net"]) for k in ("A", "C")}
     ledger.update({"r8": book, "metering_shift": {k: metering(data[k][1], *xi[k]) for k in ("A", "C")},
