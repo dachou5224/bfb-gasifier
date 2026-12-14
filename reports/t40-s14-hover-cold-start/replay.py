@@ -1,67 +1,81 @@
-"""T40 离线只读后处理：T31（闭合 A）与 .scratch/t40（闭合 C）的验收差额、出口焦炭碳账与反应／散热汇总。
+"""T40 离线只读后处理：T31（闭合 A）、T40 冷启动失败（历史）、T40 热启动（闭合 C）三份快照。
 
-保留（可复现）：只读 ``evaluate_residual``（A 侧另开一次 ``ledger=True``），不调 Newton、预计算或任何
-耦合求解；单次硬超时 300 s。快照缺失或 SHA-256 与登记值不符时输出 ``BLOCKED_MISSING_SNAPSHOT`` 并以
-状态 2 退出，不触发求解器。导入 ``hamel`` 前把仓库根插入 ``sys.path``，任意 cwd 可跑。
-
-C 侧未收敛（``DOMAIN_STOP``）时本脚本**不产出**七项差额与 C 侧碳账：只登记失败记录，并对驱动留下的
-末态快照做只读残差重放与灰存量诊断。该末态属于外层第 1 轮、φ = 0,3，不是工况解。
+保留（可复现）：只读 ``evaluate_residual``（A 侧另开一次 ``ledger=True`` 供改送账），不调 Newton、
+预计算或任何耦合求解；单次硬超时 300 s。快照缺失或 SHA-256 与登记值不符时输出
+``BLOCKED_MISSING_SNAPSHOT`` 并以状态 2 退出，不触发求解器。导入 ``hamel`` 前把仓库根插入
+``sys.path``，任意 cwd 可跑。冷启动快照只作失败记录与只读诊断，不产出七项与碳账。
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import pickle
-import re
 import signal
-import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+import sys  # noqa: E402
+
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 
+import hamel.solver.residual as residual_mod  # noqa: E402
 from hamel.cases.assemble import assemble_case  # noqa: E402
 from hamel.cases.config import SolverConfig  # noqa: E402
 from hamel.cases.judge import Measurement, Premises, distance_to_interval, judge  # noqa: E402
 from hamel.cases.targets import acceptance_targets  # noqa: E402
 from hamel.properties.data import GAS_SPECIES, atomic_weight, atoms  # noqa: E402
 from hamel.solver.driver import _blocks, _fuel_moles, _measurements, _references, _wall_heat, block_ratios  # noqa: E402
-from hamel.solver.residual import evaluate_residual  # noqa: E402
-from hamel.solver.vector import unpack_state  # noqa: E402
+from hamel.solver.residual import evaluate_residual, wall_area_m2  # noqa: E402
+from hamel.solver.sensitivity import redirect_ledger  # noqa: E402
+from hamel.solver.vector import unknown_slots, unpack_state  # noqa: E402
 from tools.campaign import config_for  # noqa: E402
 
 CASE_ID = "CASE_VTT_PRESSURIZED_1"
 CASE_FILE = ROOT / "data" / "cases" / "vtt_pressurized.json"
+T33_LEDGER = ROOT / "reports" / "t33-bed-to-secondary-audit" / "ledger.json"
+SNAPSHOTS = {"A": ROOT / ".scratch" / "t31", "COLD": ROOT / ".scratch" / "t40",
+             "HOT": ROOT / ".scratch" / "t40-hotstart"}
+FILES = ("run.json", "state.npz", "frozen.pkl")
 # 求解实际使用的代码提交（分支起点 origin/main），不从当前 HEAD 取：重跑本脚本会改变 HEAD。
 EXECUTION_COMMIT = "386c195fb48f188b3a36ee2199c160c6998150e3"
-T33_LEDGER = ROOT / "reports" / "t33-bed-to-secondary-audit" / "ledger.json"
-SNAPSHOTS = {"A": ROOT / ".scratch" / "t31", "C": ROOT / ".scratch" / "t40"}
-FILES = ("run.json", "state.npz", "frozen.pkl")
-# T40 快照的登记哈希：本卡运行结束后写入，逐字见 report.md 的 identity 一节。
-EXPECTED_T40 = {
-    "run.json": "0a9fc5cc5391765d9698610992182314538ccdf14cb260d8c8bd02bc60ce4044",
-    "state.npz": "a0b166e7ac1c524f87f812e782ad27cf68d6935b82cedf78e98171f02a3e9669",
-    "frozen.pkl": "46e65af0cf7478877a2b78b085f1164b7507f0d4a10fe9345324d0ac0d8cedd7",
-}
+# 两次 T40 运行的快照哈希（运行结束后登记，逐字见 report.md 的 identity 一节）。
+EXPECT_COLD = {"run.json": "0a9fc5cc5391765d9698610992182314538ccdf14cb260d8c8bd02bc60ce4044",
+               "state.npz": "a0b166e7ac1c524f87f812e782ad27cf68d6935b82cedf78e98171f02a3e9669",
+               "frozen.pkl": "46e65af0cf7478877a2b78b085f1164b7507f0d4a10fe9345324d0ac0d8cedd7"}
+EXPECT_HOT = {"run.json": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+              "state.npz": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+              "frozen.pkl": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3"}
 AMBIENT_K = 298.15
 MOLAR_C = float(atomic_weight("C")) * 1.0e-3
 QUANTITIES = ("T_FRB_K", "X_C", "CO", "CO2", "H2", "CH4", "H2O")
-REASON = re.compile(r"T = ([0-9.eE+-]+) kg/s，E₀ = ([0-9.eE+-]+)，E₁ = ([0-9.eE+-]+)，w_f = ([0-9.eE+-]+)")
+CAPTURE = ("migration_free", "migration_hover", "ash_migration_free", "ash_migration_hover",
+           "ash_release_free", "ash_release_hover")
+_CAP: dict = {}
+_ORIGINAL = residual_mod._Context.ashes
+
+
+def _capture(self):
+    _CAP.update({name: np.array(getattr(self, name), copy=True) for name in CAPTURE})
+    return _ORIGINAL(self)
+
+
+residual_mod._Context.ashes = _capture
+
+
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def expected_hashes() -> dict:
     t31 = json.loads(T33_LEDGER.read_text(encoding="utf-8"))["identity"]["files"]
-    return {"A": {name: t31[name] for name in FILES}, "C": dict(EXPECTED_T40)}
+    return {"A": {name: t31[name] for name in FILES}, "COLD": dict(EXPECT_COLD), "HOT": dict(EXPECT_HOT)}
+
+
 def verify() -> dict:
-    """A 的期望值取自 T33 账本，C 的取自本文件登记的 EXPECTED_T40。缺失或失配即 BLOCKED。"""
     out, blocked = {}, []
     for label, expected in expected_hashes().items():
         folder, files = SNAPSHOTS[label], {}
@@ -77,47 +91,70 @@ def verify() -> dict:
         print("BLOCKED_MISSING_SNAPSHOT:", "; ".join(blocked))
         raise SystemExit(2)
     return out
-def load(label: str) -> dict:
+
+
+def load(label: str, ledger: bool = False) -> dict:
     folder = SNAPSHOTS[label]
     frozen = pickle.loads((folder / "frozen.pkl").read_bytes())
     vector = np.load(folder / "state.npz")["x"]
-    return {"label": label, "frozen": frozen, "vector": vector, "result": evaluate_residual(vector, frozen),
+    _CAP.clear()
+    result = evaluate_residual(vector, frozen, ledger=ledger)
+    return {"label": label, "frozen": frozen, "vector": vector, "result": result, "captured": dict(_CAP),
             "state": unpack_state(vector, frozen),
             "run": json.loads((folder / "run.json").read_text(encoding="utf-8"))}
+
+
 def ratios(snapshot: dict, physical) -> dict:
-    """只读重放三块归一残差。"""
     frozen = snapshot["frozen"]
-    got = block_ratios(evaluate_residual(snapshot["vector"], frozen).values,
-                       _blocks(frozen, *_references(physical)))
+    got = block_ratios(evaluate_residual(snapshot["vector"], frozen).values, _blocks(frozen, *_references(physical)))
     return {key: float(got[key]) for key in ("gas", "solid", "energy")}
+
+
 def measure(snapshot: dict, physical) -> dict:
     frozen, state = snapshot["frozen"], snapshot["state"]
-    return _measurements(state, physical, np.full(state.freeboard_temperature_k.shape,
-                                                 float(frozen.freeboard_height_m)))
-def ash_state(snapshot: dict) -> dict:
-    """末态的灰存量与顶部带出灰。E = Σ a_free[0,k]·m_ash,free[0,k]，闭合 C 另加改送灰（ADR 0026、0055）。"""
-    frozen, state, result = snapshot["frozen"], snapshot["state"], snapshot["result"]
-    top = float((frozen.a_free_per_s[0] * state.freeboard_ash_free_kg[0]).sum())
-    if frozen.hover_closure == "C":
-        top += float(result.redirect_ash_kg_s)
-    target = float(frozen.ash_target_kg_s)
-    return {"top_ash_outflow_kg_s": top, "ash_target_kg_s": target,
-            "ash_relative": None if target <= 0.0 else abs(top - target) / target,
-            "freeboard_ash_free_kg": float(state.freeboard_ash_free_kg.sum()),
-            "freeboard_ash_hover_kg": float(state.freeboard_ash_hover_kg.sum()),
-            "freeboard_char_free_kg": float(state.freeboard_char_free_kg.sum()),
-            "ash_gen_free_kg_s": float(np.asarray(frozen.ash_gen_free_kg_s).sum()),
-            "char_gen_free_kg_s": float(np.asarray(frozen.char_gen_free_kg_s).sum()),
-            "bed_char_bottom_kg": float(state.bed_char_kg[0].sum()),
-            "k_auf_bottom_per_s": float(frozen.k_auf_per_s[0]),
-            "fly_ash_fraction": float(frozen.fly_ash_fraction),
-            "redirect_ash_kg_s": float(result.redirect_ash_kg_s),
-            "hover_closure": frozen.hover_closure}
+    heights = np.full(state.freeboard_temperature_k.shape, float(frozen.freeboard_height_m))
+    return _measurements(state, physical, heights)
+
+
+def premises(snapshot: dict, replay: dict) -> dict:
+    """ADR 0012 数值前提的逐项判定。只用快照自带的记录与本次只读重放，不重解。"""
+    run, diagnostics = snapshot["run"], snapshot["run"]["diagnostics"]
+    balance = run.get("balance") or {}
+    tolerance = float(SolverConfig().residual_tolerance)
+    rounds = diagnostics.get("rounds") or []
+    final = diagnostics.get("final_check") or {}
+    peak = diagnostics.get("bed_temperature_peak") or {}
+    return {
+        "residuals": replay, "residuals_met": all(value <= tolerance for value in replay.values()),
+        "recheck_2b": diagnostics.get("consistent") is not None, "recheck_ratios": run.get("ratios"),
+        "outer_aligned": bool(rounds and rounds[-1].get("outer") is not None),
+        "outer_last": rounds[-1].get("outer") if rounds else None,
+        "balance_ok": bool(balance.get("ok")), "balance_ratios": balance.get("ratios"),
+        "heat_w": balance.get("heat_w"), "heat_target_w": balance.get("heat_target_w"),
+        "heat_relative": balance.get("heat_relative"), "k_w": balance.get("k_w"),
+        "nonnegative": run.get("nonnegative"), "bottom_relative": diagnostics.get("bottom_relative"),
+        "bottom_ok": (diagnostics.get("bottom_relative") or 1.0) <= tolerance,
+        "inert_negative_cells": final.get("inert_negative_cells"),
+        "final_check_ok": bool(final.get("ok")),
+        "ash_relative": diagnostics.get("consistent_ash_relative"),
+        "bed_peak": {k: v for k, v in peak.items() if k != "per_round"},
+        "negative_floor": {k: (diagnostics.get("negative_floor") or {}).get(k) for k in ("applied", "count")},
+    }
+
+
 def carbon(snapshot: dict, physical) -> dict:
-    """自由空间出口边界的碳与随行固体账，逐粒级。ADR 0040 第 5 项、ADR 0038。只对收敛解有意义。"""
-    frozen, state, result = snapshot["frozen"], snapshot["state"], snapshot["result"]
-    classes = []
+    """自由空间出口边界的碳与随行固体账，逐粒级。ADR 0040 第 5 项、ADR 0038。"""
+    frozen, state, result, held = (snapshot["frozen"], snapshot["state"], snapshot["result"], snapshot["captured"])
     by_class = {name: getattr(result, f"redirect_{name}_by_class_kg_s") for name in ("char", "ash", "fuel")}
+    items = ()
+    if frozen.hover_closure != "A" and held:
+        items = redirect_ledger(frozen, state, held["migration_free"], held["migration_hover"],
+                                held["ash_migration_free"], held["ash_migration_hover"],
+                                held["ash_release_free"], held["ash_release_hover"])
+    enthalpy = np.zeros(frozen.n_class)
+    for item in items:
+        enthalpy[int(item["klass"])] += float(item["enthalpy"])
+    classes = []
     for klass in range(frozen.n_class):
         lift = float(frozen.a_free_per_s[0, klass] + frozen.a_hover_per_s[0, klass])
         char = lift * float(state.freeboard_char_free_kg[0, klass])
@@ -132,18 +169,18 @@ def carbon(snapshot: dict, physical) -> dict:
             "redirect_char_kg_s": redirect["char"], "redirect_ash_kg_s": redirect["ash"],
             "redirect_fuel_kg_s": redirect["fuel"],
             "total_char_kg_s": char + redirect["char"], "total_ash_kg_s": ash + redirect["ash"],
-            "total_fuel_kg_s": fuel + redirect["fuel"],
-            "total_char_mol_c_s": (char + redirect["char"]) / MOLAR_C,
+            "total_fuel_kg_s": fuel + redirect["fuel"], "total_char_mol_c_s": (char + redirect["char"]) / MOLAR_C,
+            "redirect_source_enthalpy_w": float(enthalpy[klass]),
             "bed_surface_ejection_char_kg_s": thrown, "freeboard_generated_char_kg_s": generated,
             "freeboard_char_inflow_kg_s": thrown + generated,
             "redirect_share_of_freeboard_inflow": None if thrown + generated == 0.0
             else redirect["char"] / (thrown + generated),
         })
-    total = {key: float(sum(row[key] for row in classes)) for key in
-             ("entrained_char_kg_s", "entrained_ash_kg_s", "entrained_fuel_kg_s", "redirect_char_kg_s",
-              "redirect_ash_kg_s", "redirect_fuel_kg_s", "total_char_kg_s", "total_ash_kg_s", "total_fuel_kg_s",
-              "total_char_mol_c_s", "bed_surface_ejection_char_kg_s", "freeboard_generated_char_kg_s",
-              "freeboard_char_inflow_kg_s")}
+    keys = ("entrained_char_kg_s", "entrained_ash_kg_s", "entrained_fuel_kg_s", "redirect_char_kg_s",
+            "redirect_ash_kg_s", "redirect_fuel_kg_s", "total_char_kg_s", "total_ash_kg_s", "total_fuel_kg_s",
+            "total_char_mol_c_s", "redirect_source_enthalpy_w", "bed_surface_ejection_char_kg_s",
+            "freeboard_generated_char_kg_s", "freeboard_char_inflow_kg_s")
+    total = {key: float(sum(row[key] for row in classes)) for key in keys}
     exit_gas = state.freeboard_gas_mol_s[0]
     gas_carbon = {name: float(exit_gas[index]) * atoms(name).get("C", 0) for index, name in enumerate(GAS_SPECIES)}
     dry_carbon = float(physical.carbon_mass_fraction_wf) * (1.0 - float(physical.moisture_mass_fraction))
@@ -162,8 +199,47 @@ def carbon(snapshot: dict, physical) -> dict:
         - drain_char / MOLAR_C - fuel_leave * dry_carbon / MOLAR_C,
     })
     return {"classes": classes, "total": total}
+
+
+def reactions(snapshot: dict) -> dict:
+    """converged 解自带的 reaction_ledger 的只读汇总。R8 取 q["H2O"]：正值为产水。"""
+    records = (snapshot["run"].get("diagnostics") or {}).get("reaction_ledger", {}).get("records") or []
+
+    def total(reaction, species, zone=None, phase=None):
+        return float(sum(float(item["q"].get(species, 0.0)) for item in records
+                         if item["reaction"] == reaction and (zone is None or item["zone"] == zone)
+                         and (phase is None or item["phase"] == phase)))
+
+    def row(zone, phase):
+        return {"R2_water_mol_s": -total("R2", "H2O", zone, phase),
+                "R8_water_signed_mol_s": total("R8", "H2O", zone, phase),
+                "R5_o2_mol_s": -total("R5", "O2", zone, phase), "R6_o2_mol_s": -total("R6", "O2", zone, phase),
+                "R10_o2_mol_s": -total("R10", "O2", zone, phase),
+                "R11_water_mol_s": -total("R11", "H2O", zone, phase)}
+    zones = {f"{zone}/{phase}": row(zone, phase) for zone in ("bed", "freeboard")
+             for phase in sorted({item["phase"] for item in records if item["zone"] == zone})}
+    furnace = row(None, None)
+    furnace["R2_water_free_and_bed_mol_s"] = -(total("R2", "H2O", "bed") + total("R2", "H2O", "freeboard", "free"))
+    furnace["R2_water_hover_mol_s"] = -total("R2", "H2O", "freeboard", "hover")
+    return {"zones": zones, "furnace": furnace, "records": len(records)}
+
+
+def wall(snapshot: dict) -> dict:
+    """均一 k_W 的两区散热，与驱动 _wall_heat 同一面积口径。ADR 0029、ADR 0061。"""
+    frozen, state = snapshot["frozen"], snapshot["state"]
+    out = {"k_w_w_m2_k": float(frozen.k_w_w_m2_k), "total_w": float(_wall_heat(state, frozen))}
+    for zone, temperatures, height in (("bed", state.bed_temperature_k, frozen.bed_height_m),
+                                       ("freeboard", state.freeboard_temperature_k, frozen.freeboard_height_m)):
+        coefficient = frozen.k_w_w_m2_k * (float(getattr(frozen, "wall_kw_bed_ratio", 1.0)) if zone == "bed" else 1.0)
+        out[f"q_w_{zone}_w"] = float(sum(
+            coefficient * wall_area_m2(zone, index, len(temperatures), height, frozen.bed_diameter_m,
+                                       frozen.freeboard_diameter_m) * (float(value) - AMBIENT_K)
+            for index, value in enumerate(temperatures)))
+    return out
+
+
 def seven(models: dict, targets) -> list:
-    """七项：A、C、C−A、有符号差、容差、读数误差、strict 内窗、距最近边界。逐项判定见 judge。"""
+    """七项：A、C、C−A、有符号差、容差、读数误差、strict 内窗、距最近边界。判定由 judge 给出。"""
     rows = []
     for target in targets:
         if not target.present:
@@ -174,51 +250,32 @@ def seven(models: dict, targets) -> list:
                "strict_low": target.lower + target.est_error, "strict_high": target.upper - target.est_error}
         for label in ("A", "C"):
             if label not in models:
-                row[label] = row["delta"] = None
+                row[label] = None
                 continue
             value = float(models[label][target.quantity])
             distance = distance_to_interval(value, target.lower, target.upper)
             row[label] = {"value": value, "signed_gap": value - target.sim,
                           "distance_to_boundary": distance if target.lower <= value <= target.upper else -distance,
                           "strict_ok": target.lower + target.est_error <= value <= target.upper - target.est_error}
-        if "A" in models and "C" in models:
-            row["delta"] = row["C"]["value"] - row["A"]["value"]
+        row["delta"] = None if "A" not in models or "C" not in models else row["C"]["value"] - row["A"]["value"]
         rows.append(row)
     return rows
-def judge_one(model: dict, targets, premises) -> dict:
+
+
+def judge_one(model: dict, targets, premise) -> dict:
     measured = {target.quantity: Measurement(float(model[target.quantity]), target.unit, target.basis)
                 for target in targets if target.present}
-    verdict = judge(CASE_ID, measured, targets, premises)
+    verdict = judge(CASE_ID, measured, targets, premise)
     return {"status": verdict.status,
-            "quantities": [{"quantity": item.quantity, "status": item.status,
-                            "value": item.value, "distance": item.distance_to_boundary}
-                           for item in verdict.quantities]}
+            "quantities": [{"quantity": item.quantity, "status": item.status, "value": item.value,
+                            "distance": item.distance_to_boundary} for item in verdict.quantities]}
+
+
 def gate(gates: list, where: str, left: float, right: float) -> None:
     gates.append({"where": where, "left": float(left), "right": float(right),
                   "relative": 0.0 if left == right else abs(left - right) / max(abs(right), 1e-300)})
-def settings() -> dict:
-    """A.3：S14 相对工况默认配置的逐字段差；另记本次真正传入的运行上限。只有 hover_closure 由 A 变 C。"""
-    from dataclasses import replace
-    base = SolverConfig()
-    s14 = config_for("S14")
-    effective = replace(s14, outer_round_limit=26, wall_timeout_s=28800.0)
-    fields = {name: getattr(effective, name) for name in effective.__dataclass_fields__}
-    diff = {name: [getattr(base, name), getattr(s14, name)] for name in fields
-            if getattr(s14, name) != getattr(base, name)}
-    return {"fields": {name: repr(value) if isinstance(value, float) else value for name, value in fields.items()},
-            "n_fields": len(fields), "diff_config_for_vs_default": diff,
-            "run_limits": {"outer_round_limit": 26, "wall_timeout_s": 28800.0, "artifact_dir": ".scratch/t40"},
-            "only_hover_closure": list(diff) == ["hover_closure"]}
-def failure(run: dict) -> dict:
-    """把 DOMAIN_STOP 的原因串拆成 T、E₀、E₁、w_f 与两个比值。不解读物理。"""
-    match = REASON.search(str(run.get("reason") or ""))
-    parsed = None if match is None else dict(zip(("T", "E0", "E1", "w_f"), map(float, match.groups())))
-    if parsed and parsed["T"] > 0.0:
-        parsed["E0_over_T"] = parsed["E0"] / parsed["T"]
-        parsed["E1_over_T"] = parsed["E1"] / parsed["T"]
-        parsed["coarse_excess"] = (parsed["E0"] - parsed["T"]) / parsed["T"]
-    return {"status": run.get("status"), "reason": run.get("reason"), "rounds": run.get("rounds"),
-            "iterations": run.get("iterations"), "elapsed_s": run.get("elapsed_s"), "parsed": parsed}
+
+
 def main() -> None:
     started = time.monotonic()
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError("超过 300 s 硬超时")))
@@ -226,67 +283,74 @@ def main() -> None:
     hashes = verify()
     physical = assemble_case(CASE_FILE, "1").physical
     targets = acceptance_targets(CASE_ID, ROOT / "data" / "digitized")
-    snapshots = {label: load(label) for label in ("A", "C")}
-    gates, models, walls, notes = [], {}, {}, {}
+    snapshots = {label: load(label, ledger=label == "A") for label in ("A", "COLD", "HOT")}
+    gates, models, walls, chemistry, carbon_rows, premises_rows, replays = [], {}, {}, {}, {}, {}, {}
     for label, snapshot in snapshots.items():
-        run, replay = snapshot["run"], ratios(snapshot, physical)
-        wall = {"k_w_w_m2_k": float(snapshot["frozen"].k_w_w_m2_k),
-                "total_w": float(_wall_heat(snapshot["state"], snapshot["frozen"]))}
-        if run.get("status") == "CONVERGED":
-            walls[label] = wall
-            models[label] = measure(snapshot, physical)
-            for key, got in replay.items():
-                gate(gates, f"{label} 残差重放 {key}", got, float(run["ratios"][key]))
-            for name in QUANTITIES:
-                gate(gates, f"{label} 验收量重算 {name}", models[label][name], float(run["measurements"][name]))
-        else:
-            state = ash_state(snapshot)
-            gate(gates, f"{label} 灰相对差重算", state["ash_relative"],
-                 float(run["diagnostics"]["rounds"][0]["ash_relative"]))
-            notes[label] = {"journal_last_gas": float(run["diagnostics"]["rounds"][0]["newton"][-1]["blocks"]["gas"]),
-                            "replay_gas": replay["gas"],
-                            "note": "牛顿日志最后一行的 blocks 不是末态残差；以内层 CONVERGED 与本次重放值为准"}
-    failed = [label for label in snapshots if snapshots[label]["run"].get("status") != "CONVERGED"]
+        run = snapshot["run"]
+        replays[label] = ratios(snapshot, physical)
+        if run.get("status") != "CONVERGED":
+            premises_rows[label] = {"status": run.get("status"), "reason": run.get("reason"),
+                                    "rounds": run.get("rounds"), "iterations": run.get("iterations"),
+                                    "elapsed_s": run.get("elapsed_s"),
+                                    "round1_ratios": replays[label],
+                                    "round1_outer": (run["diagnostics"].get("rounds") or [{}])[-1].get("outer")}
+            continue
+        models[label] = measure(snapshot, physical)
+        for key, got in replays[label].items():
+            gate(gates, f"{label} 残差重放 {key}", got, float(run["ratios"][key]))
+        for name in QUANTITIES:
+            gate(gates, f"{label} 验收量重算 {name}", models[label][name], float(run["measurements"][name]))
+        premises_rows[label] = premises(snapshot, replays[label])
+        walls[label] = wall(snapshot)
+        chemistry[label] = reactions(snapshot)
+        carbon_rows[label] = carbon(snapshot, physical)
+        totals, result = carbon_rows[label]["total"], snapshot["result"]
+        for name in ("char", "ash", "fuel"):
+            gate(gates, f"{label} 改送{name}逐粒级和", totals[f"redirect_{name}_kg_s"],
+                 float(getattr(result, f"redirect_{name}_kg_s")))
+        gate(gates, f"{label} 改送源温焓逐项和", totals["redirect_source_enthalpy_w"],
+             float(result.redirect_enthalpy_w))
+        gate(gates, f"{label} X_C 与碳账一致",
+             100.0 * totals["gas_carbon_mol_s"] / totals["fuel_carbon_in_mol_s"], models[label]["X_C"])
+    verdicts = {}
+    for label in ("A", "HOT"):
+        row = premises_rows[label]
+        verdicts[label] = judge_one(models[label], targets, Premises(
+            residuals_met=bool(row["residuals_met"]), balance_closed=bool(row["balance_ok"]),
+            state_finite_nonnegative=bool(row["nonnegative"])))
     ledger = {
-        "task": "T40", "case": CASE_ID, "status": {label: snapshots[label]["run"].get("status") for label in snapshots},
-        "identity": {"execution_commit": EXECUTION_COMMIT,
-                     "case_sha256": sha256_file(CASE_FILE), "snapshots": hashes},
-        "config": settings(),
+        "task": "T40", "case": CASE_ID,
+        "status": {label: snapshots[label]["run"].get("status") for label in snapshots},
+        "identity": {"execution_commit": EXECUTION_COMMIT, "case_sha256": sha256_file(CASE_FILE),
+                     "snapshots": hashes},
+        "config": {"s14_diff_vs_default": {"hover_closure": [SolverConfig().hover_closure,
+                                                             config_for("S14").hover_closure]},
+                   "run_limits": {"outer_round_limit": 26, "wall_timeout_s": 28800.0},
+                   "hotstart": {"source": ".scratch/t35/1x", "o2_floor_mol_s": 1e-24,
+                                "o2_slots_nudged": len(snapshots["HOT"]["run"]["restart"]["o2_slot_names"]),
+                                "o2_slot_names": snapshots["HOT"]["run"]["restart"]["o2_slot_names"],
+                                "dropped": snapshots["HOT"]["run"]["restart"]["dropped"]}},
         "run": {label: {key: snapshots[label]["run"].get(key) for key in
                         ("status", "reason", "rounds", "iterations", "elapsed_s", "ratios", "balance", "nonnegative")}
                 for label in snapshots},
-        "failure": {label: failure(snapshots[label]["run"]) for label in failed},
-        "wall": walls,
-        "measurements": {"A_only": models.get("A")},
-        "seven": seven(models, targets),
-        "judgement": {"A": judge_one(models["A"], targets, Premises(
-            residuals_met=True, balance_closed=bool(snapshots["A"]["run"]["balance"]["ok"]),
-            state_finite_nonnegative=bool(snapshots["A"]["run"]["nonnegative"]))) if "A" in models else None,
-            "C": "未取得：DOMAIN_STOP，无验收量"},
-        "carbon": {"A": carbon(snapshots["A"], physical) if "A" in models else None,
-                   "C": "未取得：末态为外层第 1 轮 φ = 0,3，不是工况解"},
-        "round1_diagnostic": {label: {"ratios_replay": ratios(snapshots[label], physical),
-                                      "ash": ash_state(snapshots[label]),
-                                      "wall_not_a_result": {"k_w_w_m2_k": float(snapshots[label]["frozen"].k_w_w_m2_k),
-                                                            "total_w": float(_wall_heat(snapshots[label]["state"],
-                                                                                        snapshots[label]["frozen"]))},
-                                      "bed_peak": snapshots[label]["run"]["diagnostics"].get("bed_temperature_peak"),
-                                      "initial_loops": snapshots[label]["run"]["diagnostics"].get("initial")}
-                              for label in failed},
-        "gates": gates, "notes": notes, "elapsed_s": time.monotonic() - started,
+        "precheck": json.loads((SNAPSHOTS["HOT"] / "precheck.json").read_text(encoding="utf-8")),
+        "premises": premises_rows, "measurements": {"recomputed": models, "ratios_replay": replays},
+        "seven": seven({"A": models["A"], "C": models["HOT"]}, targets), "judgement": verdicts,
+        "carbon": carbon_rows, "reactions": chemistry, "wall": walls, "gates": gates, "notes": {},
+        "elapsed_s": time.monotonic() - started,
     }
     signal.setitimer(signal.ITIMER_REAL, 0.0)
     out = Path(__file__).resolve().parent / "ledger.json"
     out.write_text(json.dumps(ledger, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("hashes OK; gates", len(gates), "worst relative",
           f"{max((row['relative'] for row in gates), default=0.0):.3e}")
-    print("status", ledger["status"], "config: only hover_closure =", ledger["config"]["only_hover_closure"],
-          [f"{k} {v[0]}→{v[1]}" for k, v in ledger["config"]["diff_config_for_vs_default"].items()])
-    for label in failed:
-        print(label, "failure", json.dumps(ledger["failure"][label]["parsed"], ensure_ascii=False))
-        print(label, "round-1 diagnostic", ledger["round1_diagnostic"][label]["ratios_replay"],
-              "ash_relative", ledger["round1_diagnostic"][label]["ash"]["ash_relative"])
-    print("seven 未取得 C 列；X_C A =", (models.get("A") or {}).get("X_C"))
+    print("status", ledger["status"])
+    for label in ("A", "HOT"):
+        print(label, ledger["judgement"][label]["status"], "X_C", models[label]["X_C"],
+              "T_FRB", models[label]["T_FRB_K"])
+    print("X_C A − C =", models["A"]["X_C"] - models["HOT"]["X_C"])
     print("ledger written", out, f"{ledger['elapsed_s']:.2f}s")
+
+
 if __name__ == "__main__":
     main()
