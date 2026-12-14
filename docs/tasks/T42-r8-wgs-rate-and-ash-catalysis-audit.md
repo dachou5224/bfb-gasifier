@@ -44,14 +44,13 @@
 2. **双口径 R8 反应热（`W`，明确标清吸放热符号：负为放热、正为吸热）**：逐格与分区同时报告——(a) **当地温度反应焓** $\dot\xi_{R8}\cdot\Delta H_R(T)$（按 `hamel.properties.enthalpy_j_mol` 在本格温度计算）；(b) **`298.15 K` 基准反应焓** $\dot\xi_{R8}\cdot\Delta H_R(298.15\text{ K})$（与 T33／T41 口径对齐）。注明两列均属解释性热效应，**不重复加进式 (2.7) 闭合**。
 3. **无量纲松弛数 `Da_R8`（用于评估床区级联缓冲与后续倍率尺度）**：对每个 `m_ash > 0`、`F_phase > 0` 且 `y_H2O, y_H2, y_CO2 > 0` 的参与相，在恒温恒压与等摩尔计量（$\mathrm{CO:-1,\,H_2O:-1,\,H_2:+1,\,CO_2:+1}$）下计算线性化一阶松弛数（气泡相记 `0.0`，非法分母记 `null`）：
 
-   $$\mathrm{Da}_{R8} = \frac{1}{r_{\mathrm{ref}}}\left(-\frac{\partial \dot\xi_{R8}}{\partial \eta}\right) = \frac{k_{R8}(T, p)\,m_{\mathrm{ash}}}{F_{\mathrm{phase}}}\left[1 + y_{eq,\mathrm{CO}}\left(\frac{1}{y_{\mathrm{H_2O}}} + \frac{1}{y_{\mathrm{H_2}}} + \frac{1}{y_{\mathrm{CO_2}}}\right)\right]$$
+   $$\mathrm{Da}_{R8} = -\frac{\partial \dot\xi_{R8}}{\partial \eta} = \frac{k_{R8}(T, p)\left[1 + e\left(\frac{1}{y_{\mathrm{H_2O}}} + \frac{1}{y_{\mathrm{H_2}}} + \frac{1}{y_{\mathrm{CO_2}}}\right)\right]m_{\mathrm{ash}}}{F_{\mathrm{phase}}}, \qquad e = \frac{y_{\mathrm{H_2}}y_{\mathrm{CO_2}}}{K_{eq}(T)\,y_{\mathrm{H_2O}}}$$
 
-   **四条必须先说清的读法（2026-12-14 审查确认）**：
+   **三条必须先说清的读法（2026-12-14 审查确认）**：
 
-   - $r_{\mathrm{ref}} = k_{R8}(T,p)\,m_{\mathrm{ash}}$ 是该相在**单位浓度标度**下的参考速率（`mol/s`），只作归一化用；上面等号右端就是把 $-\partial\dot\xi/\partial\eta$ 逐项展开后的结果。
-   - **求导变量是流量型进度 $\eta$（`mol/s`）**，不是物质的量 $\xi$（`mol`）。定义为 $F_i(\eta) = F_i + \nu_i\eta$、$\nu=(-1,-1,+1,+1)$（CO、H₂O 减，H₂、CO₂ 加），总流量 $F$ 不变，故 $\mathrm{Da}_{R8}$ 无量纲。若改用 $\xi$（mol），导数带 `1/s` 单位，两种写法不得混称。
-   - **式 (5.45) 里随组成变化的幂只有 $p^{0.5-p/250}$**，恒温恒压下不随组成变化；所以上式**是式 (5.45) 的局部精确一阶导数**，不是把某一幂次近似成一级。审查方已用 A／C 两份快照的 32 个活跃点对实际速率函数沿该方向做中心差分核对，最大相对差 `1.1796×10⁻¹⁰`。
-   - $k_{R8}(T,p)$ 直接由式 (5.45) 的 $T$／$p$ 前因子计算；$r/\left[m_{\mathrm{ash}}\left(y_{\mathrm{CO}}-y_{eq,\mathrm{CO}}\right)\right]$ 只是**非零驱动力处的等价写法**，恰达平衡时为 $0/0$，须按连续极限处理，**不得**把近平衡敏感性记成缺失（`null`）。
+   - **求导变量是流量型进度 $\eta$（`mol/s`）**，不是物质的量 $\xi$（`mol`）。定义为 $F_i(\eta) = F_i + \nu_i\eta$、$\nu=(-1,-1,+1,+1)$（CO、H₂O 减，H₂、CO₂ 加），总流量 $F$ 不变。由于 $\dot\xi_{R8}$ 与 $\eta$ 同为 `mol/s`，**$-\partial\dot\xi_{R8}/\partial\eta$ 自身已无量纲**，就是 $\mathrm{Da}_{R8}$，不要再乘除任何速率尺度。若改用 $\xi$（mol），导数带 `1/s`，两种写法不得混称。
+   - **式 (5.45) 的压力幂因子 $p^{0.5-p/250}$ 只依赖 $p$**：恒温恒压下前因子固定，**组成依赖来自驱动力 $y_{\mathrm{CO}} - y_{eq,\mathrm{CO}}$**（其中 $e$ 含 $1/y_{\mathrm{H_2O}}$、$1/y_{\mathrm{H_2}}$、$1/y_{\mathrm{CO_2}}$）。因此上式是式 (5.45) 的**局部精确一阶导数**，不是把某一幂次近似成一级。审查方用 A／C 两份快照的 32 个活跃点、对**不含任何额外归一化**的实际速率函数沿该方向做中心差分核对，最大相对差 `1.1796×10⁻¹⁰`。
+   - $k_{R8}(T,p)$ 直接由式 (5.45) 的 $T$／$p$ 前因子计算；$\dot\xi_{R8}/\left[m_{\mathrm{ash}}\left(y_{\mathrm{CO}}-y_{eq,\mathrm{CO}}\right)\right]$ 只是**非零驱动力处的等价写法**，恰达平衡时为 $0/0$，须按连续极限处理，**不得**把近平衡敏感性记成缺失（`null`）。
 
    其中 $k_{R8}(T, p)$ 为式 (5.45) 的比速率系数 $\dot\xi_{R8} / [m_{\mathrm{ash}}(y_{\mathrm{CO}} - y_{eq,\mathrm{CO}})]$（`mol/(s·kg_Asche)`）。报告逐格 `Da_R8`、`1 / (1 + Da_R8)` 及 `k_R8·m_ash / F_phase`，并简要给出在冻结 `Da_R8` 尺度下将单格／床区 `a_R8 × m_ash` 缩放到 `0.5×`、`0.2×`、`0.1×`、`0.05×`、`0.02×`、`0.01×` 时对应 `Da_R8` 跨过 `~1` 的量级区间（**明确标注为局部线性化尺度，不是耦合结果**）。
 4. **单行式 (5.49) 冻结参照**：在同一 A、C 冻结状态上，按 Chen et al. (1987) 式 (5.49)（SI `Pa`、`R_g` 取 `gas_constant_j_mol_k()`、`K_eq` 取式 5.43、去前导负号使正向为正）计算 `bed 7`、床区净合计与自由空间净合计（`mol/s`）及相对式 (5.45) 的比值，留档于 `ledger.json` 与紧凑小表（**不重开 ADR 0013 选式冻结**）。
