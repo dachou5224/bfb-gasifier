@@ -320,7 +320,7 @@
 6. **`free 7–5` 的 `Q/K` 只作实测登记**：不得读作"仅缩床区一定被抵消"或反向推断；本次是全炉统一缩放。
 7. **`replay.py` 的检查边界**：三块残差由 `replay.py` 重算并与 `run.json` 比对；外部平衡、壁面散热、床底、灰平衡、Corella 检查线取 `run.json` 记录值并在 `replay.py` 内按阈值重新判定，未重复做预计算。`run.json` 的 `nonnegative` 为 JSON 布尔，`replay.py` 用 `bool()` 判定。
 8. **`run.py` 的预检失败分支（退出码 3）**未做端到端触发（要触发它需要构造预检失败的真实状态，或等两分钟预计算）：本次预检一次通过，该分支只经代码阅读确认；门控、阻塞与编排分支均有单测覆盖。
-9. **环境项（与改动无关）**：全量 `pytest -q` 为 `610 passed, 1 failed, 5 deselected`；失败项仍为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`（本机 `.venv` 缺可选依赖 `pdfplumber`）。`tools/check_citations.py` 退出码 `0`、无输出。`tools/drift_check.py` 退出码 `1`，触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）在本会话开始前即已存在；(b)「工况指标最近变化 2026-11-24，已 20 天」是项目级常驻项——本卡是单因素诊断、不改变第 1 关的默认指标。两项如实上报，请总司令按 CHARTER §9 审查。
+9. **环境项（与改动无关）**：全量 `pytest -q` 为 `611 passed, 1 failed, 5 deselected`；失败项仍为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`（本机 `.venv` 缺可选依赖 `pdfplumber`）。`tools/check_citations.py` 退出码 `0`、无输出。`tools/drift_check.py` 退出码 `1`，触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）在本会话开始前即已存在；(b)「工况指标最近变化 2026-11-24，已 20 天」是项目级常驻项——本卡是单因素诊断、不改变第 1 关的默认指标。两项如实上报，请总司令按 CHARTER §9 审查。
 10. **未做的事**：`T43`、`C11`、`fixed_wall_kw`、`S15`、Serio `> 900 °C` 治理；未改 `data/`、`docs/adr/`、历史答卷／报告；未改 `.scratch/t31/`、`.scratch/t35/1x/`、`.scratch/t40-hotstart/` 中任何已有文件。
 11. **运行中的沙箱限制**：本机 Cursor 沙箱内 `.venv/bin/python` 数值计算会以 139 崩溃（`libopenblas` `gemm_thread_n`，与代码无关）；本卡所有数值命令（单测、干跑、`run.py`、`replay.py`）均在沙箱外执行，未改 `OPENBLAS_NUM_THREADS`、未写包装脚本、未提交任何 workaround。
 
@@ -331,7 +331,7 @@
 | `run.py` | **0**（`direct_0p1x_converged`，`attempts = 1`） | 0：正式运行；2（哈希失配）：单测 `test_run_stage_refuses_a_tampered_baseline_before_loading`（篡改 `state.npz` 期望值 → 码 2、不加载、不调预计算）+ `test_baseline_mismatch_exits_with_code_two`（路径编排遇码 2 停跑）+ 正式运行前 `_verify` 在缺失 `paths.json` 时对三件套逐份核对 |
 | `replay.py` | **0**（`r8_recon_max = 0.0`、`r9_recon_max = 0.0`，48／48 行，门全 OK） | 0：正式运行；1：临时副本把 `LIMITS["residual_gas"]` 改为 `−1.0` → 打印 `GATES_FAILED=A,direct_0p1x`、账本仍写出、码 1（副本及其账本已删除）；2：临时副本把基线 `state.npz` 期望哈希改成 64 个 `f` → 打印 `BLOCKED_MISSING_SNAPSHOT`、码 2（副本与账本已删除），另在 `paths.json` 缺失时实测同一码 |
 | `pytest -q -rs tests/test_t42b_*.py` | **0**（36 passed、0 skipped） | `-rs` 无 skipped 行 |
-| `pytest -q`（全量） | **1**（610 passed、1 failed、5 deselected；失败为既有 `pdfplumber` 环境项） | — |
+| `pytest -q`（全量） | **1**（611 passed、1 failed、5 deselected；失败为既有 `pdfplumber` 环境项） | — |
 | `tools/check_citations.py` | **0**（无输出） | — |
 | `tools/drift_check.py` | **1**（2 项既有触发，见 §9.9） | — |
 
