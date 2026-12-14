@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +86,26 @@ def _setup(monkeypatch, tmp_path, rows):
 
 
 _CONFIG = SimpleNamespace(outer_round_limit=26)
+
+
+def _passing(nonnegative):
+    """除 nonnegative 之外全部达标的 solve_case 结果替身。"""
+    return SimpleNamespace(
+        status="CONVERGED", nonnegative=nonnegative,
+        ratios={"gas": 1.9e-8, "solid": 3.0e-7, "energy": 7.4e-8},
+        balance={"ratios": {"C": 9.1e-8, "H": 4.1e-8, "O": 2.7e-8, "energy": 5.3e-10}, "heat_relative": 1.7e-16},
+        diagnostics={"bottom_relative": 2.7e-7, "consistent_ash_relative": 4.0e-7,
+                     "bed_temperature_peak": {"check": "passed"}})
+
+
+def test_gates_accept_numpy_boolean_nonnegative():
+    """回归：solve_case 的 nonnegative 可能是 numpy 布尔（与 np.all 相与），门判定不能用 ``is True``。"""
+    assert t42b._gates(_passing(np.bool_(True)))["all_passed"] is True
+    assert t42b._gates(_passing(np.bool_(False)))["all_passed"] is False
+    assert t42b._gates(_passing(None))["all_passed"] is False
+    rejected = _passing(np.bool_(True))
+    rejected.diagnostics["bed_temperature_peak"]["check"] = "rejected"
+    assert t42b._gates(rejected)["all_passed"] is False
 
 
 def test_02_converges_then_continuation_fails_stops_and_keeps_the_record(monkeypatch, tmp_path):

@@ -120,7 +120,8 @@ def _gates(result) -> dict:
               "bottom_relative": diag.get("bottom_relative"), "ash_relative": diag.get("consistent_ash_relative")}
     rows = {name: {"value": value, "limit": LIMITS[name], "ok": value is not None and float(value) <= LIMITS[name]}
             for name, value in values.items()}
-    rows["nonnegative"] = {"value": result.nonnegative, "ok": result.nonnegative is True}
+    rows["nonnegative"] = {"value": None if result.nonnegative is None else bool(result.nonnegative),
+                           "ok": result.nonnegative is not None and bool(result.nonnegative)}
     rows["corella_check"] = {"value": peak.get("check"), "ok": peak.get("check") == "passed"}
     rows["all_passed"] = all(row["ok"] for row in rows.values())
     return rows
