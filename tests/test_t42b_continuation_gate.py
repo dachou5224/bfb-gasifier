@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,12 @@ _SPEC = importlib.util.spec_from_file_location(
     "t42b_run", ROOT / "reports" / "t42b-r8-rate-scale-coupled-diagnostic" / "run.py")
 t42b = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(t42b)
+_RSPEC = importlib.util.spec_from_file_location(
+    "t42b_replay", ROOT / "reports" / "t42b-r8-rate-scale-coupled-diagnostic" / "replay.py")
+replay = importlib.util.module_from_spec(_RSPEC)
+_RSPEC.loader.exec_module(replay)
+_HAS_BASE = (t42b.BASE / "state.npz").is_file() and (t42b.BASE / "frozen.pkl").is_file() and (t42b.BASE / "release.pkl").is_file()
+_NEEDS_BASE = pytest.mark.skipif(not _HAS_BASE, reason="需要 .scratch/t35/1x/ 的闭合 A 收敛快照")
 
 _REFUSED = [
     ("DOMAIN_STOP", "粗灰带出超过目标"),
@@ -176,3 +183,154 @@ def test_run_stage_refuses_a_tampered_baseline_before_loading(monkeypatch, tmp_p
     assert code == 2 and summary["status"] == "BLOCKED_MISSING_SNAPSHOT" and "state.npz" in summary["reason"]
     saved = json.loads((tmp_path / "direct_0p1x" / "summary.json").read_text(encoding="utf-8"))
     assert saved["status"] == "BLOCKED_MISSING_SNAPSHOT"
+
+
+def _real_config():
+    return SimpleNamespace(outer_round_limit=26, hover_closure="A")
+
+
+@_NEEDS_BASE
+def test_precheck_exception_persists_status_reason_and_path(monkeypatch, tmp_path):
+    """预检抛异常：落盘阶段状态、具体理由、预检记录与 paths.json，不启动求解器。"""
+    monkeypatch.setattr(t42b, "OUT", tmp_path)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("precheck boom")
+
+    monkeypatch.setattr(t42b, "_precheck", boom)
+    code, path = t42b._run_path(_real_config(), 1.0)
+    assert code == 1 and path["exit"] == "stopped_after_direct_0p1x" and path["attempts"] == 1
+    stage = path["stages"][0]
+    assert stage["status"] == "PRECHECK_FAILED" and "precheck boom" in stage["reason"]
+    saved = json.loads((tmp_path / "paths.json").read_text(encoding="utf-8"))
+    assert saved["stages"][0]["status"] == "PRECHECK_FAILED"
+    assert (tmp_path / "direct_0p1x" / "summary.json").is_file()
+    assert (tmp_path / "direct_0p1x" / "run.json").is_file()
+    pre = json.loads((tmp_path / "precheck_direct_0p1x.json").read_text(encoding="utf-8"))
+    assert pre["passed"] is False and "precheck boom" in pre["error"]
+
+
+@_NEEDS_BASE
+def test_solver_exception_persists_and_records_missing_peak_reason(monkeypatch, tmp_path):
+    """solve_case 抛未捕获异常：summary／run.json／paths.json 齐落盘，并写明峰值不可得的原因。"""
+    monkeypatch.setattr(t42b, "OUT", tmp_path)
+    monkeypatch.setattr(t42b, "_precheck", lambda *args, **kwargs: {"passed": True})
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("solver boom")
+
+    monkeypatch.setattr(t42b.driver, "solve_case", boom)
+    code, path = t42b._run_path(_real_config(), 1.0)
+    assert code == 1 and path["exit"] == "stopped_after_direct_0p1x"
+    stage = path["stages"][0]
+    assert stage["status"] == "EXCEPTION" and "solver boom" in stage["reason"]
+    assert "未捕获异常" in stage["peak_missing_reason"]
+    run = json.loads((tmp_path / "direct_0p1x" / "run.json").read_text(encoding="utf-8"))
+    assert run["status"] == "EXCEPTION" and "solver boom" in run["reason"]
+    assert "未捕获异常" in run["diagnostics"]["peak_missing_reason"]
+    assert (tmp_path / "direct_0p1x" / "summary.json").is_file()
+    assert json.loads((tmp_path / "paths.json").read_text(encoding="utf-8"))["stages"][0]["status"] == "EXCEPTION"
+
+
+@_NEEDS_BASE
+def test_timeout_persists_and_records_missing_peak_reason(monkeypatch, tmp_path):
+    """TIMEOUT：落盘 TIMEOUT 状态与理由；峰值确实不可得时登记具体原因，不冒充完整记录。"""
+    monkeypatch.setattr(t42b, "OUT", tmp_path)
+    monkeypatch.setattr(t42b, "_precheck", lambda *args, **kwargs: {"passed": True})
+
+    def boom(*args, **kwargs):
+        raise t42b.newton.SolveTimeout("t")
+
+    monkeypatch.setattr(t42b.driver, "solve_case", boom)
+    code, path = t42b._run_path(_real_config(), 1.0)
+    assert code == 1 and path["exit"] == "stopped_after_direct_0p1x"
+    stage = path["stages"][0]
+    assert stage["status"] == "TIMEOUT" and "28800" in stage["reason"]
+    assert "SolveTimeout" in stage["peak_missing_reason"]
+    run = json.loads((tmp_path / "direct_0p1x" / "run.json").read_text(encoding="utf-8"))
+    assert run["status"] == "TIMEOUT" and "SolveTimeout" in run["diagnostics"]["peak_missing_reason"]
+    assert (tmp_path / "direct_0p1x" / "summary.json").is_file()
+    assert json.loads((tmp_path / "paths.json").read_text(encoding="utf-8"))["stages"][0]["status"] == "TIMEOUT"
+
+
+def test_control_flow_exception_records_stage_and_path(monkeypatch, tmp_path):
+    """_run_stage 本身抛异常：控制流仍把阶段与路径落盘并停跑。"""
+    monkeypatch.setattr(t42b, "OUT", tmp_path)
+
+    def boom(*args, **kwargs):
+        raise ValueError("flow boom")
+
+    monkeypatch.setattr(t42b, "_run_stage", boom)
+    code, path = t42b._run_path(_CONFIG, 1.0)
+    assert code == 1 and path["attempts"] == 1
+    assert path["stages"][0]["status"] == "EXCEPTION" and "flow boom" in path["stages"][0]["reason"]
+    saved = json.loads((tmp_path / "paths.json").read_text(encoding="utf-8"))
+    assert saved["stages"][0]["status"] == "EXCEPTION" and saved["exit_code"] == 1
+    assert (tmp_path / "direct_0p1x" / "summary.json").is_file()
+
+
+_STAGE_DIR = ROOT / ".scratch" / "t42b"
+_HAS_STAGE = _HAS_BASE and (_STAGE_DIR / "direct_0p1x" / "summary.json").is_file() and (_STAGE_DIR / "paths.json").is_file()
+_NEEDS_STAGE = pytest.mark.skipif(not _HAS_STAGE, reason="需要 .scratch/t42b/ 的阶段工件")
+
+
+def _copy_stage_tree(tmp_path):
+    base_dst, stage_dst = tmp_path / ".scratch" / "t35" / "1x", tmp_path / ".scratch" / "t42b" / "direct_0p1x"
+    base_dst.mkdir(parents=True)
+    stage_dst.mkdir(parents=True)
+    for name in ("state.npz", "frozen.pkl", "release.pkl", "run.json"):
+        shutil.copy2(replay.BASE / name, base_dst / name)
+    for name in ("state.npz", "frozen.pkl", "release.pkl", "run.json", "summary.json"):
+        shutil.copy2(replay.STAGES / "direct_0p1x" / name, stage_dst / name)
+    shutil.copy2(replay.STAGES / "precheck_direct_0p1x.json", tmp_path / ".scratch" / "t42b" / "precheck_direct_0p1x.json")
+    shutil.copy2(replay.STAGES / "paths.json", tmp_path / ".scratch" / "t42b" / "paths.json")
+    return base_dst, stage_dst
+
+
+def _point_replay_at(monkeypatch, tmp_path, base_dst):
+    monkeypatch.setattr(replay, "ROOT", tmp_path)
+    monkeypatch.setattr(replay, "BASE", base_dst)
+    monkeypatch.setattr(replay, "STAGES", tmp_path / ".scratch" / "t42b")
+    monkeypatch.setattr(replay, "T31", ROOT / ".scratch" / "t31" / "run.json")
+    monkeypatch.setattr(replay, "CASE", ROOT / "data" / "cases" / "vtt_pressurized.json")
+    monkeypatch.setattr(replay, "OUT", tmp_path / "ledger.json")
+
+
+@_NEEDS_STAGE
+def test_replay_verify_requires_run_json_and_exits_two_when_missing(monkeypatch, tmp_path):
+    """阶段 run.json 缺失：verify 判失配，main 写诊断 ledger、打印 BLOCKED_MISSING_SNAPSHOT、退出码 2。"""
+    import signal
+
+    base_dst, stage_dst = _copy_stage_tree(tmp_path)
+    _point_replay_at(monkeypatch, tmp_path, base_dst)
+    assert replay.verify()["ok"] is True
+    (stage_dst / "run.json").unlink()
+    checks = replay.verify()
+    assert checks["ok"] is False and checks["stages"]["direct_0p1x"]["ok"] is False
+    try:
+        with pytest.raises(SystemExit) as exc:
+            replay.main()
+        assert exc.value.code == 2
+    finally:
+        signal.alarm(0)
+    ledger = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert ledger["gates"]["hashes"]["status"] == "BLOCKED_MISSING_SNAPSHOT"
+
+
+@_NEEDS_STAGE
+def test_replay_verify_detects_tampered_run_json_and_precheck(monkeypatch, tmp_path):
+    """阶段 run.json 或预检记录被改写：哈希失配，verify 判失败。"""
+    base_dst, stage_dst = _copy_stage_tree(tmp_path)
+    _point_replay_at(monkeypatch, tmp_path, base_dst)
+    run_path = stage_dst / "run.json"
+    original = run_path.read_bytes()
+    run_path.write_bytes(original + b" ")
+    assert replay.verify()["ok"] is False
+    run_path.write_bytes(original)
+    assert replay.verify()["ok"] is True
+    pre = tmp_path / ".scratch" / "t42b" / "precheck_direct_0p1x.json"
+    pre_original = pre.read_bytes()
+    pre.write_bytes(pre_original + b" ")
+    assert replay.verify()["ok"] is False
+    pre.write_bytes(pre_original)
+    assert replay.verify()["ok"] is True

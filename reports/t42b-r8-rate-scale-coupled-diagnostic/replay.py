@@ -51,28 +51,27 @@ LIMITS = {"residual_gas": 1e-6, "residual_solid": 1e-6, "residual_energy": 1e-6,
 LANDMARKS = (("bed 7", "bed", 7, 1221.3), ("bed 2", "bed", 2, 1205.5), ("bed 0", "bed", 0, 1214.6),
              ("free 6", "freeboard", 6, 1226.1), ("free 4", "freeboard", 4, 1170.9), ("free 0", "freeboard", 0, 1143.1))
 
-
 def _norm(diff, *terms) -> float:
     return abs(float(diff)) / max(sum(abs(float(t)) for t in terms), 1.0)
-
 
 def _mu(temperature):
     return [chemical_potential_j_mol(name, temperature) for name in JG]
 
-
 def _sha(path):
     path = Path(path)
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
-
 
 def delta_h(temperature) -> float:
     """式 (5.42) 计量 CO + H2O → H2 + CO2 的反应焓，J/mol CO，负为放热。只作解释，不重复加进式 (2.7)。"""
     h = {name: enthalpy_j_mol(name, temperature) for name in JG}
     return -h["CO"] - h["H2O"] + h["H2"] + h["CO2"]
 
-
 def verify() -> dict:
-    """基线、T31 与每个阶段的输入／输出哈希。任何缺失或失配都判 BLOCKED_MISSING_SNAPSHOT。"""
+    """基线、T31、paths.json 与每个阶段的输入／工件哈希；任何缺失或失配都判 BLOCKED_MISSING_SNAPSHOT。
+
+    阶段哈希以 paths.json 各段登记为准（输入三件套、输出三件套与 run.json、summary 摘要、预检摘要），加载前逐份核对。
+    已收敛阶段必须有三件套、run.json、summary.json 与预检记录；失败阶段只核对已登记为非空哈希的工件（终态快照合法缺失）。
+    """
     base = {name: {"actual": _sha(BASE / name), "expected": value, "ok": _sha(BASE / name) == value}
             for name, value in EXPECT.items()}
     checks = {"ok": all(item["ok"] for item in base.values()), "base": base,
@@ -83,25 +82,31 @@ def verify() -> dict:
         return {**checks, "ok": False, "paths": "缺失"}
     paths = json.loads((STAGES / "paths.json").read_text(encoding="utf-8"))
     for row in paths.get("stages", []):
-        folder = ROOT / row["artifact_dir"]
-        source = ROOT / row["source"]
-        summary = json.loads((folder / "summary.json").read_text(encoding="utf-8")) if (folder / "summary.json").is_file() else {}
+        stage, folder = row.get("stage"), ROOT / row.get("artifact_dir", "")
+        source, pre = ROOT / row.get("source", ""), STAGES / f"precheck_{stage}.json"
+        summary_file = folder / "summary.json"
+        summary = json.loads(summary_file.read_text(encoding="utf-8")) if summary_file.is_file() else {}
         inputs = {name: _sha(source / name) for name in FILES}
-        outputs = {name: _sha(folder / name) for name in FILES}
-        recorded_in = summary.get("input_hashes") or {}
-        expected_in = summary.get("expected_hashes") or {}
-        recorded_out = summary.get("output_hashes") or {name: None for name in FILES}
-        checks["stages"][row["stage"]] = {
-            "source": row["source"], "artifact_dir": row["artifact_dir"],
-            "input_hashes": inputs, "output_hashes": outputs, "summary": bool(summary),
-            "inputs_match_record": inputs == recorded_in and all(value is not None for value in inputs.values()),
-            "inputs_match_expected": not expected_in or inputs == expected_in,
-            "outputs_match_record": outputs == recorded_out}
-        checks["stages"][row["stage"]]["ok"] = bool(summary) and all(
-            checks["stages"][row["stage"]][key] for key in ("inputs_match_record", "inputs_match_expected", "outputs_match_record"))
-        checks["ok"] = checks["ok"] and checks["stages"][row["stage"]]["ok"]
+        recorded_in, expected_in = row.get("input_hashes") or {}, row.get("expected_hashes") or {}
+        recorded_out = row.get("output_hashes") or {name: None for name in FILES + ("run.json",)}
+        actual_out = {name: _sha(folder / name) for name in FILES + ("run.json",)}
+        pre_sha, summary_sha = _sha(pre), _sha(summary_file)
+        converged = row.get("status") == "CONVERGED"
+        required = FILES + ("run.json",) if converged else ()
+        ok = bool(summary) and inputs == recorded_in and all(value is not None for value in inputs.values())
+        ok = ok and (not expected_in or inputs == expected_in) and actual_out == recorded_out
+        ok = ok and summary_sha is not None and summary_sha == row.get("summary_sha256")
+        ok = ok and summary == {key: value for key, value in row.items() if key != "summary_sha256"}
+        ok = ok and pre_sha == row.get("precheck_sha256")
+        ok = ok and (not converged or (pre_sha is not None and all(actual_out[name] is not None for name in required)))
+        checks["stages"][stage] = {
+            "source": row.get("source"), "artifact_dir": row.get("artifact_dir"), "status": row.get("status"),
+            "converged": converged, "inputs": inputs, "outputs": actual_out, "precheck_sha256": pre_sha,
+            "summary_sha256": summary_sha, "recorded": {"input_hashes": recorded_in, "expected_hashes": expected_in,
+            "output_hashes": recorded_out, "precheck_sha256": row.get("precheck_sha256"),
+            "summary_sha256": row.get("summary_sha256")}, "required_when_converged": list(required), "ok": bool(ok)}
+        checks["ok"] = checks["ok"] and bool(ok)
     return checks
-
 
 def load(folder: Path):
     frozen = pickle.loads((folder / "frozen.pkl").read_bytes())
@@ -110,7 +115,6 @@ def load(folder: Path):
     path = folder / "summary.json"  # 基线目录没有 summary.json；阶段目录一定有
     summary = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     return frozen, values, run, summary
-
 
 def r8_row(zone, cell, phase, flow, ash, temperature, pressure, ledger_q, scale):
     """一格一相的 R8 账：Q_WGS、Q/K、Da、双口径反应热，以及缩放重建差（归一化）。
@@ -123,15 +127,7 @@ def r8_row(zone, cell, phase, flow, ash, temperature, pressure, ledger_q, scale)
     rebuilt = scale * r8_water_gas_shift_rate(y["CO"], y["H2O"], y["H2"], y["CO2"], *mus, temperature, pressure,
                                               gas_constant_j_mol_k(), ash).extent_mol_s
     q = y["CO2"] * y["H2"] / (y["CO"] * y["H2O"]) if min(y["CO"], y["H2O"]) > 0.0 else None
-    return {"zone": zone, "cell": cell, "phase": phase, "T_K": temperature, "F_mol_s": total, "m_ash_kg": ash,
-            **{f"y_{name}": y[name] for name in JG}, "K_eq": equilibrium,
-            "Q_WGS": q, "Q_over_K": None if q is None else q / equilibrium,
-            "direction": None if q is None else ("正" if q / equilibrium < 1.0 else "逆"),
-            "extent_mol_s": rebuilt, "q_ledger_CO2": ledger_q, "scale": scale,
-            "recon_norm": None if ledger_q is None else _norm(rebuilt - ledger_q, rebuilt, ledger_q),
-            "dH_T_J_mol": delta_h(temperature), "dH_298_J_mol": delta_h(AMBIENT),
-            "heat_T_W": rebuilt * delta_h(temperature), "heat_298_W": rebuilt * delta_h(AMBIENT)}
-
+    return {"zone": zone, "cell": cell, "phase": phase, "T_K": temperature, "F_mol_s": total, "m_ash_kg": ash, **{f"y_{name}": y[name] for name in JG}, "K_eq": equilibrium, "Q_WGS": q, "Q_over_K": None if q is None else q / equilibrium, "direction": None if q is None else ("正" if q / equilibrium < 1.0 else "逆"), "extent_mol_s": rebuilt, "q_ledger_CO2": ledger_q, "scale": scale, "recon_norm": None if ledger_q is None else _norm(rebuilt - ledger_q, rebuilt, ledger_q), "dH_T_J_mol": delta_h(temperature), "dH_298_J_mol": delta_h(AMBIENT), "heat_T_W": rebuilt * delta_h(temperature), "heat_298_W": rebuilt * delta_h(AMBIENT)}
 
 def r8_book(frozen, state, result) -> dict:
     """全 16 格逐相 R8 账、区段汇总与 R9 未缩放重建差。"""
@@ -190,15 +186,15 @@ def r8_book(frozen, state, result) -> dict:
             "r8_recon_count": sum(row["recon_norm"] is not None for row in rows),
             "r9_recon_max": max(r9_gap), "r9_recon_count": len(r9_gap), "scale": scale}
 
-
 def species_book(result) -> dict:
-    """全反应的水源与氧源（mol/s，带符号 q），并单列 bed 7 逐相氧分配与碳消耗分段。"""
+    """全反应的水源与氧源（mol/s，带符号 q），按区与相分列（R11 Corella 悬浮相与 Serio 气泡／自由空间分开），并单列 bed 7 逐相氧与碳消耗分段。"""
     water, oxygen, bed7, char = {}, {}, {}, {}
     for rec in result.ledger:
         reaction, zone, phase = rec["reaction"], rec["zone"], rec["phase"]
         for tag, species, store in (("water", "H2O", water), ("oxygen", "O2", oxygen)):
             value = float(rec["q"].get(species, 0.0))
-            store[f"{reaction}@{zone}"] = store.get(f"{reaction}@{zone}", 0.0) + value
+            key = f"{reaction}@{zone}/{phase}"
+            store[key] = store.get(key, 0.0) + value
             if tag == "oxygen" and zone == "bed" and rec["cell"] == 7:
                 bed7[f"{reaction}@{phase}"] = bed7.get(f"{reaction}@{phase}", 0.0) + value
     for key, value in (("bed", result.char_consumption_bed_kg_s), ("free", result.char_consumption_free_kg_s),
@@ -206,6 +202,18 @@ def species_book(result) -> dict:
         char[key] = float(np.sum(value)) if value is not None else 0.0
     return {"water_mol_s": water, "oxygen_mol_s": oxygen, "bed7_oxygen_mol_s": bed7, "char_kg_s": char}
 
+def closure_book(frozen, state, result) -> dict:
+    """出口流量闭合：出口流量 = 热解源 + 外部进料 + 全部反应净源（余差为残差量级），并给总出口流量与摩尔分数。"""
+    out = state.freeboard_gas_mol_s[0]
+    total = float(out.sum())
+    rows = {}
+    for sp in ("CO", "H2O", "H2", "CO2", "CH4"):
+        rx = sum(float(rec["q"].get(sp, 0.0)) for rec in result.ledger)
+        py_bed, py_free = float(frozen.pyro_bed_mol_s[:, I[sp]].sum()), float(frozen.pyro_freeboard_mol_s[:, I[sp]].sum())
+        feed = float(frozen.primary_feed_mol_s[I[sp]] + frozen.secondary_feed_mol_s[I[sp]])
+        flow = float(out[I[sp]])
+        rows[sp] = {"reaction_net_mol_s": rx, "pyrolysis_bed_mol_s": py_bed, "pyrolysis_free_mol_s": py_free, "pyrolysis_mol_s": py_bed + py_free, "external_feed_mol_s": feed, "outlet_flow_mol_s": flow, "outlet_y": flow / total, "closure_residual_mol_s": flow - (rx + py_bed + py_free + feed)}
+    return {"species": rows, "outlet_total_mol_s": total}
 
 def temperatures(frozen, state, run) -> dict:
     """全 16 格温度、ADR 0059 路径峰值与 T41 §5.6 的地标并列。"""
@@ -219,7 +227,6 @@ def temperatures(frozen, state, run) -> dict:
         value = bed[index] if zone == "bed" else free[index]
         marks[name] = {"hamel_k": hamel, "value_k": value, "gap_k": value - hamel}
     return {"cells_k": cells, "peak": peak, "landmarks": marks}
-
 
 def acceptance(measures) -> dict:
     """CHARTER §2.2 的七项对照：容差内为通过，距合格区间端点小于 est_error 为边界待定。"""
@@ -240,7 +247,6 @@ def acceptance(measures) -> dict:
     status = "不通过" if "不通过" in verdicts else "边界待定" if "边界待定" in verdicts else "通过"
     return {"rows": rows, "status": status}
 
-
 def numeric(book) -> dict:
     """数值门：三块无量纲残差、外部平衡、壁面散热、床底与灰平衡，以及块比的重算一致性。"""
     rows = {}
@@ -254,8 +260,7 @@ def numeric(book) -> dict:
                   "element_H": elements.get("H"), "element_O": elements.get("O"),
                   "energy_balance": elements.get("energy"), "wall_heat_relative": balance.get("heat_relative"),
                   "bottom_relative": diag.get("bottom_relative"), "ash_relative": diag.get("consistent_ash_relative")}
-        rows[name] = {key: {"value": value, "limit": LIMITS[key], "ok": value is not None and float(value) <= LIMITS[key]}
-                      for key, value in values.items()}
+        rows[name] = {key: {"value": value, "limit": LIMITS[key], "ok": value is not None and float(value) <= LIMITS[key]} for key, value in values.items()}
         rows[name]["energy_raw_w"] = float(np.max(np.abs(item["result"].values[item["blocks"].energy])))
         rows[name]["recomputed_ratios"] = item["ratios"]
         rows[name]["run_json_ratios"] = ratios
@@ -270,7 +275,6 @@ def numeric(book) -> dict:
         rows[name]["ok"] = rows[name]["converged"] and all(
             row["ok"] for key, row in rows[name].items() if isinstance(row, dict) and "ok" in row) and rows[name]["block_match"]
     return rows
-
 
 def main() -> None:
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(SystemExit("TIMEOUT 300 s")))
@@ -287,6 +291,7 @@ def main() -> None:
         sys.exit(2)
     paths = json.loads((STAGES / "paths.json").read_text(encoding="utf-8"))
     frozen, values, run, summary = load(BASE)
+    base_state = unpack_state(values, frozen)
     baseline = {"frozen": frozen, "values": values, "run": run, "summary": summary,
                 "result": evaluate_residual(values, frozen, ledger=True)}
     baseline["ratios"] = block_ratios(baseline["result"].values, _blocks(frozen, n_ref, m_ref, q_ref))
@@ -294,9 +299,10 @@ def main() -> None:
                       "stages": [{key: row.get(key) for key in ("stage", "target_scale", "status", "reason", "read_passed",
                                                                 "wall_elapsed_s", "solver_elapsed_s", "o2_slots_nudged")}
                                  for row in paths.get("stages", [])]}
-    book = {"A": {**baseline, "r8": r8_book(frozen, unpack_state(values, frozen), baseline["result"]),
+    book = {"A": {**baseline, "r8": r8_book(frozen, base_state, baseline["result"]),
                   "species": species_book(baseline["result"]),
-                  "temperatures": temperatures(frozen, unpack_state(values, frozen), run),
+                  "closure": closure_book(frozen, base_state, baseline["result"]),
+                  "temperatures": temperatures(frozen, base_state, run),
                   "acceptance": acceptance(run["measurements"])}}
     for row in paths.get("stages", []):
         if row.get("status") != "CONVERGED":
@@ -309,20 +315,29 @@ def main() -> None:
                               "result": result, "state": state,
                               "ratios": block_ratios(result.values, _blocks(stage_frozen, n_ref, m_ref, q_ref)),
                               "r8": r8_book(stage_frozen, state, result), "species": species_book(result),
+                              "closure": closure_book(stage_frozen, state, result),
                               "temperatures": temperatures(stage_frozen, state, stage_run),
                               "acceptance": acceptance(stage_run["measurements"])}
     for name in book:
         book[name]["blocks"] = _blocks(book[name]["frozen"], n_ref, m_ref, q_ref)
     for name, item in book.items():
         if name != "A":
+            d_total = item["closure"]["outlet_total_mol_s"] - book["A"]["closure"]["outlet_total_mol_s"]
             item["delta"] = {"species": {tag: {key: value - book["A"]["species"][tag].get(key, 0.0)
                                                for key, value in item["species"][tag].items()}
                                          for tag in ("water_mol_s", "oxygen_mol_s", "bed7_oxygen_mol_s", "char_kg_s")},
                              "cells_k": {key: value - book["A"]["temperatures"]["cells_k"][key]
                                          for key, value in item["temperatures"]["cells_k"].items()},
                              "measures": {key: value - book["A"]["run"]["measurements"][key]
-                                          for key, value in item["run"]["measurements"].items()}}
-    ledger["book"] = {name: {key: item[key] for key in ("ratios", "r8", "species", "temperatures", "acceptance", "delta")
+                                          for key, value in item["run"]["measurements"].items()},
+                             "outlet_total_mol_s": d_total,
+                             "closure": {sp: {**{key: value - book["A"]["closure"]["species"][sp][key]
+                                                 for key, value in rows.items()},
+                                              "y_from_flow_change": (rows["outlet_flow_mol_s"] - book["A"]["closure"]["species"][sp]["outlet_flow_mol_s"]
+                                                                     - book["A"]["closure"]["species"][sp]["outlet_y"] * d_total)
+                                                                    / book["A"]["closure"]["outlet_total_mol_s"]}
+                                         for sp, rows in item["closure"]["species"].items()}}
+    ledger["book"] = {name: {key: item[key] for key in ("ratios", "r8", "species", "closure", "temperatures", "acceptance", "delta")
                              if key in item} for name, item in book.items()}
     ledger["gates"] = numeric(book)
     recon = max(item["r8"]["r8_recon_max"] for item in book.values())
@@ -340,7 +355,6 @@ def main() -> None:
     if failed:
         print("GATES_FAILED=" + ",".join(failed))
         sys.exit(1)
-
 
 if __name__ == "__main__":
     main()
