@@ -6,16 +6,16 @@
 | 求解手段 ADR | [ADR 0063](../../docs/adr/0063-t42b-r8-rate-scale.md)（`status: accepted`，2026-12-14 批准，PR #206，审查 `32edd78`） |
 | 执行者 | T42b 独立执行会话（cursor） |
 | 分支与起点 | `task/T42b-r8-rate-scale-coupled-diagnostic`，自 `origin/main` `61e7a17` 切出（含 ADR 0063 `accepted` 与任务卡） |
-| 日期 | 2026-12-14（2026-12-15 按 PR #207 第一轮审查修订，见 §12） |
+| 日期 | 2026-12-14（2026-12-15 按 PR #207 两轮审查修订，见 §12） |
 | 模型改动 | `hamel/` 最小诊断透传，**净增 11 行**（目标 ≤ 40、停止线 80）；`homogeneous.py`、`_A_R8 = 0.02`、`R9`、`R10`／`R11`、`data/`、全部默认配置与既有 ADR 零改动 |
-| 运行入口 | [`run.py`](run.py)，**227 行**（上限 240） |
-| 只读对账 | [`replay.py`](replay.py)，**360 行**（上限 360），硬超时 300 s，不启动求解器 |
+| 运行入口 | [`run.py`](run.py)，**302 行**（上限 240，超出 62 行，见 §9.12） |
+| 只读对账 | [`replay.py`](replay.py)，**404 行**（上限 360，超出 44 行，见 §9.12），硬超时 300 s，不启动求解器 |
 | 全精度账 | [`ledger.json`](ledger.json) |
 | 全炉求解 | **2 次**（均为 `0.1×` 直跑；第 2 次是门判定布尔缺陷修复后的同路径重跑，见 §9.1），累计墙钟约 2.2 h；单次 3 977.91 s ≤ 28 800 s |
 
 ## 0. 结论
 
-1. **单测与预检全过，求解一次收敛**：`tests/test_t42b_r8_scale.py` 与 `tests/test_t42b_continuation_gate.py` 共 **42 passed、0 skipped**（`-rs` 无跳过项）；`direct_0p1x` 的只读预检 6/6 通过（518 未知量、`frozen.r8_rate_scale = 0.1`、`w_f` 求得、灰平衡括号与 ADR 0009 有效域全满足）；`1.0× → 0.1×` 直跑 **CONVERGED**（16 轮 / 122 次内层迭代 / `3 977.91 s` 墙钟），**全部数值门通过**，Corella `950 °C` 检查线 `check == "passed"`。直跑成功即结束，**未**触发 `0.2×` 延拓（`.scratch/t42b/` 只有 `direct_0p1x` 一段）。
+1. **单测与预检全过，求解一次收敛**：`tests/test_t42b_r8_scale.py` 与 `tests/test_t42b_continuation_gate.py` 共 **44 passed、0 skipped**（`-rs` 无跳过项）；`direct_0p1x` 的只读预检 6/6 通过（518 未知量、`frozen.r8_rate_scale = 0.1`、`w_f` 求得、灰平衡括号与 ADR 0009 有效域全满足）；`1.0× → 0.1×` 直跑 **CONVERGED**（16 轮 / 122 次内层迭代 / `3 977.91 s` 墙钟），**全部数值门通过**，Corella `950 °C` 检查线 `check == "passed"`。直跑成功即结束，**未**触发 `0.2×` 延拓（`.scratch/t42b/` 只有 `direct_0p1x` 一段）。
 2. **响应极弱，七项验收判定与基准 A 完全相同**：七项中 `CO` 通过、`T̄_FRB` 与 `CH₄` 边界待定、`X_C`／`CO₂`／`H₂`／`H₂O` 不通过；整案状态 A 与 `0.1×` 均为不通过。各量增量（`0.1× − A`）为 `CO −0.000397`、`CO₂ +0.000483`、`H₂ +0.001477`、`CH₄ −0.000394`、`H₂O −0.000855` mol/mol，`T̄_FRB −1.657 K`，`X_C −0.0293` 个百分点。
 3. **方向不是单向改善**：`CO` 差额收窄、`T̄_FRB` 略向目标靠拢，但 `CO₂`、`H₂` 略偏离目标、`H₂O` 反而由 `0.060271` 降到 `0.059416`（远离 `0.122`），`X_C` 几乎不动。**不是**"降低 R8 即改善出口"。出口闭合账（§7.4）显示：H₂O 出口流量差 `−0.00146486` = 反应净源 `−0.00199538` + 热解源 `+0.00053028`；CO 出口流量差 `−0.00052244` = 反应净源 `+0.00095677` + **热解源 `−0.00147921`**——CO 方向由热解源决定，不能只归因于反应账抵消。
 4. **全 16 格整体降温**：床区 8 格 −5.48 ~ −8.12 K，自由空间 8 格 −0.98 ~ −4.43 K；反应热床区少放热 `923.2 W`、自由空间少吸热 `403.0 W`；`k_W` 因总散热锁定 `21 700 W` 由 `10.7625` 升到 `10.7987 W/(m²·K)`；T41 §5.6 地标剪刀差略扩大（`bed 2`／`bed 0` 差由 −97.0／−98.1 K 变为 −103.7／−103.6 K，`free 6` 由 +89.6 K 变为 +88.6 K）。
@@ -48,13 +48,13 @@
 
 ```bash
 .venv/bin/python -m pytest -q -rs tests/test_t42b_r8_scale.py tests/test_t42b_continuation_gate.py
-# 42 passed in 1.04s（-rs 无 skipped 行：依赖 .scratch/t35/1x/ 的用例在本机全部执行）
+# 44 passed in 1.04s（-rs 无 skipped 行：依赖 .scratch/t35/1x/ 的用例在本机全部执行）
 ```
 
 | 文件 | 覆盖 |
 |---|---|
 | `tests/test_t42b_r8_scale.py`（8 项） | ① 显式 `1.0` 与原始冻结态：残差向量 `np.array_equal`、708 条反应账逐位相同；② 删除字段（含类默认值）的历史冻结量回退 `1.0`，残差与账逐位相同；③ `0.1×` 固定态：24 条 `R8` 账**逐位**等于 `0.1 × 1×`，其余 368 条反应账逐位不变，固相／能量槽逐位不变，64 个移动槽恰为 `CO/H₂O/H₂/CO₂` 气相槽且与 `R8` 源项差值一致（残差求和舍入 ≤ 1e-15）、计量对称成立；④ `0.0 / -0.1 / nan / inf` 抛 `PrecalcError`；⑤ `solve_case(..., r8_rate_scale=0.1)` 全链（外层轮、`consistent` 2(b)、`_floor_and_recheck` 置零复检、最终 `ledger=True`）逐调用收到 `0.1`（预计算与残差用轻量桩替换，见用例文档串） |
-| `tests/test_t42b_continuation_gate.py`（34 项） | 三条白名单精确放行；`DOMAIN_STOP`、`TIMEOUT`、`JACOBIAN_MISMATCH`、`FINAL_CHECK_FAILED`、Corella `rejected`、数值门未过（`check == "passed"`）、三条复核失败理由、初值／雅可比失败、基线失配与预检失败全部拒绝；`check` 非 `None` 时白名单同样拒绝；理由串必须逐字相同；`_gates` 对 numpy 布尔非负的回归；控制流：直跑成功即结束、命中白名单→`0.2×` 收敛→续接失败留档且不试第三次、`0.2×` 失败立即停止、非白名单立即停止、基线失配退出码 2 且不加载快照／不调预计算；**失败路径落盘**（预检异常、`solve_case` 未捕获异常、TIMEOUT、`_run_stage` 控制流异常均写 `summary.json`／`run.json`／`paths.json`，峰值不可得时写明原因）；**`replay.py` 工件门**（阶段 `run.json` 缺失 → `verify()` 失配且 `main()` 写诊断账本、退出码 2；篡改 `run.json` 或预检记录 → 失配） |
+| `tests/test_t42b_continuation_gate.py`（36 项） | 三条白名单精确放行；`DOMAIN_STOP`、`TIMEOUT`、`JACOBIAN_MISMATCH`、`FINAL_CHECK_FAILED`、Corella `rejected`、数值门未过（`check == "passed"`）、三条复核失败理由、初值／雅可比失败、基线失配与预检失败全部拒绝；`check` 非 `None` 时白名单同样拒绝；理由串必须逐字相同；`_gates` 对 numpy 布尔非负的回归；控制流：直跑成功即结束、命中白名单→`0.2×` 收敛→续接失败留档且不试第三次、`0.2×` 失败立即停止、非白名单立即停止、基线失配退出码 2 且不加载快照／不调预计算；**失败路径落盘**（预检异常、`solve_case` 未捕获异常、TIMEOUT、`_run_stage` 控制流异常均写 `summary.json`／`run.json`／`paths.json`，峰值不可得时写明原因）；**`replay.py` 工件门**（阶段 `run.json` 缺失 → `verify()` 失配且 `main()` 写诊断账本、退出码 2；篡改 `run.json` 或预检记录 → 失配；截断 `summary.json` 或损坏 `paths.json` → 不解析、不评价残差、退出码 2） |
 
 ### 2.2 只读预检（`direct_0p1x`）
 
@@ -346,20 +346,21 @@ O₂ 反应净源合计不变（床区 Δ `+1.12×10⁻⁷`、自由空间 Δ `9
 4. **结果地位不升级**（ADR 0063 第 5 项）：不证明唯一性、不构成物理正当性、不构成修改默认 `a_R8 = 0.02` 的依据；有效 `a_R8 = 0.002` 是诊断探针。审查方明确的读法（理想串联传递因子不是实际床区出口传递函数、不保证 `0.1×` 响应可观测）在本次实测中得到印证：七项验收判定一个都没变。
 5. **不以本次结果反推 `a_R8`**：未做任何拟合、未追加 `0.5×／0.3×／0.05×／0×`、未切闭合 B／C、未放宽任何门或 Corella 检查线、未启用 B 类重试。
 6. **`free 7–5` 的 `Q/K` 只作实测登记**：不得读作"仅缩床区一定被抵消"或反向推断；本次是全炉统一缩放。
-7. **`replay.py` 的检查边界**：加载前逐段核对 `paths.json` 登记的三件套、`run.json`、`summary.json` 与 `precheck_<stage>.json` 的 SHA-256（已收敛阶段必备工件缺失或任一哈希失配即 `BLOCKED_MISSING_SNAPSHOT`、退出码 2；失败阶段只要求已登记为非空哈希的工件存在且匹配，终态快照合法缺失）。三块残差由 `replay.py` 重算并与 `run.json` 比对；外部平衡、壁面散热、床底、灰平衡、Corella 检查线取 `run.json` 记录值并在 `replay.py` 内按阈值重新判定，未重复做预计算。`run.json` 的 `nonnegative` 为 JSON 布尔，`replay.py` 用 `bool()` 判定。
+7. **`replay.py` 的检查边界**：加载前逐段先核对 `paths.json` 登记的三件套、`run.json`、`summary.json` 与 `precheck_<stage>.json` 的 SHA-256，**哈希相符之后才解析 JSON**（已收敛阶段必备工件缺失或任一哈希失配即 `BLOCKED_MISSING_SNAPSHOT`、退出码 2；`summary.json` 截断或 `paths.json` 本身不可解析同样记为完整性失败，写诊断账本，不加载快照、不评价残差；失败阶段只要求已登记为非空哈希的工件存在且匹配，终态快照合法缺失）。三块残差由 `replay.py` 重算并与 `run.json` 比对；外部平衡、壁面散热、床底、灰平衡、Corella 检查线取 `run.json` 记录值并在 `replay.py` 内按阈值重新判定，未重复做预计算。`run.json` 的 `nonnegative` 为 JSON 布尔，`replay.py` 用 `bool()` 判定。
 8. **`run.py` 的预检失败分支（退出码 3）**未做端到端真实物理触发（本次预检一次通过）；该分支以及 `solve_case` 未捕获异常、TIMEOUT、`_run_stage` 控制流异常，均由轻量桩单测验证：阶段 `summary.json`／`run.json`／`precheck_*.json` 与 `paths.json` 落盘、状态与理由保留；TIMEOUT 与异常时若峰值不可得，`diagnostics.peak_missing_reason` 明确登记原因（`solve_case` 超时由 deadline 抛 `SolveTimeout`，不返回内部 journal 与逐轮峰值，本卡不改 `hamel/`）。
-9. **环境项（与改动无关）**：全量 `pytest -q` 为 `617 passed, 1 failed, 5 deselected`；失败项仍为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`（本机 `.venv` 缺可选依赖 `pdfplumber`）。`tools/check_citations.py` 退出码 `0`、无输出。`tools/drift_check.py` 退出码 `1`，触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）在本会话开始前即已存在；(b)「工况指标最近变化 2026-11-24，已 21 天」是项目级常驻项——本卡是单因素诊断、不改变第 1 关的默认指标。两项如实上报，请总司令按 CHARTER §9 审查。
+9. **环境项（与改动无关）**：全量 `pytest -q` 为 `619 passed, 1 failed, 5 deselected`；失败项仍为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`（本机 `.venv` 缺可选依赖 `pdfplumber`）。`tools/check_citations.py` 退出码 `0`、无输出。`tools/drift_check.py` 退出码 `1`，触发 2 项——(a) 工作树不干净：本卡文件已全部提交，剩余未跟踪项（`.agents/`、`.claude/skills/*`、`.cursor/skills/*`、`.licenses/`、`docs/research/*.md`、`recent_prs.json`、`uv.lock`）在本会话开始前即已存在；(b)「工况指标最近变化 2026-11-24，已 21 天」是项目级常驻项——本卡是单因素诊断、不改变第 1 关的默认指标。两项如实上报，请总司令按 CHARTER §9 审查。
 10. **未做的事**：`T43`、`C11`、`fixed_wall_kw`、`S15`、Serio `> 900 °C` 治理；未改 `data/`、`docs/adr/`、历史答卷／报告；未改 `.scratch/t31/`、`.scratch/t35/1x/`、`.scratch/t40-hotstart/` 中任何已有文件。
 11. **运行中的沙箱限制**：本机 Cursor 沙箱内 `.venv/bin/python` 数值计算会以 139 崩溃（`libopenblas` `gemm_thread_n`，与代码无关）；本卡所有数值命令（单测、干跑、`run.py`、`replay.py`）均在沙箱外执行，未改 `OPENBLAS_NUM_THREADS`、未写包装脚本、未提交任何 workaround。
+12. **`run.py`／`replay.py` 超限，申请授权（未压缩代码）**：复审指出不得为维持行数上限把结构压成超长单行。本轮恢复正常分行。完整、可读的实现为 `run.py` **302 行**（上限 240，超出 62）与 `replay.py` **404 行**（上限 360，超出 44）。按任务卡停止条件登记超限并申请授权，不删校验门、不再把字典压成单行。`hamel/` 仍为净增 11 行。
 
 ## 10. 退出码与三分支验证
 
 | 命令 | 本次结果 | 三分支验证方式 |
 |---|---|---|
 | `run.py` | **0**（`direct_0p1x_converged`，`attempts = 1`） | 0：正式运行；2（哈希失配）：单测 `test_run_stage_refuses_a_tampered_baseline_before_loading`（篡改 `state.npz` 期望值 → 码 2、不加载、不调预计算）+ `test_baseline_mismatch_exits_with_code_two`（路径编排遇码 2 停跑）；失败路径：单测分别以桩触发预检异常、`solve_case` 未捕获异常、TIMEOUT 与控制流异常（均落盘状态、理由与 `paths.json`） |
-| `replay.py` | **0**（`r8_recon_max = 0.0`、`r9_recon_max = 0.0`，48／48 行，门全 OK） | 0：正式运行；1：临时副本把 `LIMITS["residual_gas"]` 改为 `−1.0` → 打印 `GATES_FAILED=A,direct_0p1x`、账本仍写出、码 1（副本及其账本已删除）；2：临时副本把基线 `state.npz` 期望哈希改成 64 个 `f` → 打印 `BLOCKED_MISSING_SNAPSHOT`、码 2（副本与账本已删除），另在 `paths.json` 缺失时实测同一码；离线单测：删去阶段 `run.json` → `verify()` 失配且 `main()` 写诊断账本并退出 2，改写 `run.json` 或预检记录 → 哈希失配 |
-| `pytest -q -rs tests/test_t42b_*.py` | **0**（42 passed、0 skipped） | `-rs` 无 skipped 行 |
-| `pytest -q`（全量） | **1**（617 passed、1 failed、5 deselected；失败为既有 `pdfplumber` 环境项） | — |
+| `replay.py` | **0**（`r8_recon_max = 0.0`、`r9_recon_max = 0.0`，48／48 行，门全 OK） | 0：正式运行；1：临时副本把 `LIMITS["residual_gas"]` 改为 `−1.0` → 打印 `GATES_FAILED=A,direct_0p1x`、账本仍写出、码 1（副本及其账本已删除）；2：临时副本把基线 `state.npz` 期望哈希改成 64 个 `f` → 打印 `BLOCKED_MISSING_SNAPSHOT`、码 2（副本与账本已删除），另在 `paths.json` 缺失时实测同一码；离线单测：删去阶段 `run.json` → `verify()` 失配且 `main()` 写诊断账本并退出 2，改写 `run.json` 或预检记录 → 哈希失配；把 `summary.json` 截成 `{` 或把 `paths.json` 写成 `{` → 不解析、不调用 `evaluate_residual`、写诊断账本、退出码 2 |
+| `pytest -q -rs tests/test_t42b_*.py` | **0**（44 passed、0 skipped） | `-rs` 无 skipped 行 |
+| `pytest -q`（全量） | **1**（619 passed、1 failed、5 deselected；失败为既有 `pdfplumber` 环境项） | — |
 | `tools/check_citations.py` | **0**（无输出） | — |
 | `tools/drift_check.py` | **1**（2 项既有触发，见 §9.9） | — |
 
@@ -395,7 +396,8 @@ O₂ 反应净源合计不变（床区 Δ `+1.12×10⁻⁷`、自由空间 Δ `9
 | 1 | 床区 `R11` 把 Serio 并入 Corella，且缺任务卡 D.6 要求的分相账 | `replay.py` 的 `species_book` 改为按 `反应@区/相` 分列（全部反应一致）；`ledger.json` 重生成。§7.1 分列 R11：Corella 床悬浮 `−0.009619 → −0.009035`（+0.00058）、Serio 床气泡 `−0.024740 → −0.022644`（+0.00210）、Serio 自由空间 `−0.062184 → −0.062264`；§7.2 氧源同法分相；H3 改写，不再把 `+0.00268` 归给 Corella | 与独立重算逐值一致；`replay.py` 48／48 重建差仍 0.0 |
 | 2 | H3 缺热解源与总流量闭合，CO 方向不能由反应差账解释 | `replay.py` 新增 `closure_book`（出口流量 = 热解源 + 外部进料 + 全部反应净源，并给总流量、摩尔分数与 `y_from_flow_change`）；§7.4 新增闭合差额表；H3 改写：CO 出口 Δ `−0.00052244` = 反应净源 `+0.00095677` + **热解源 `−0.00147921`**（余差 `−3.46×10⁻⁹`）；H₂O Δ `−0.00146486` = `−0.00199538` + `+0.00053028`（余差 `+2.33×10⁻⁷`）；总出口流量 Δ `+0.00114670 mol/s` 解释摩尔分数变化 | 账本 `book.*.closure` 与 `delta.closure` 逐项闭合；CO/H₂O 余差为残差量级 |
 | 3 | `replay.py` 阶段完整性门漏掉 `run.json` 与预检／路径记录，缺失时不走退出码 2 | `paths.json` 各段登记三件套与 `run.json` 哈希、`precheck_sha256`、`summary_sha256`（`run.py` 同步写入）；`replay.py` 加载前逐份核对，已收敛阶段必备工件缺失即 `ok=False`；现有 `direct_0p1x` 的清单哈希用离线脚本补齐（`run.json` `469134d2…`、预检 `eb640dbb…`、`summary.json` `45a6ce33…`，**未改数值工件、未重跑求解**）。补离线单测：删 `run.json` → `main()` 写诊断账本、打印 `BLOCKED_MISSING_SNAPSHOT`、退出码 2；改写 `run.json` 或预检 → 失配 | 单测覆盖；正式运行 `rc=0` |
-| 4 | 预检／求解异常丢失败路径；TIMEOUT 丢峰值诊断 | `run.py` 的 `_run_stage` 捕获预检异常（`PRECHECK_FAILED`）、`solve_case` 未捕获异常（`EXCEPTION`）与 TIMEOUT，统一落盘 `precheck_*.json`、`run.json`、`summary.json`、`paths.json`；每个阶段后即写 `paths.json`，`_run_path` 以 `finally` 保证记录；峰值不可得时写 `peak_missing_reason`（TIMEOUT／异常时 `solve_case` 不返回内部 journal 与逐轮峰值，不改 `hamel/`）。补 4 条轻量桩单测 | 单测 42 passed、0 skipped；`run.py` 227 行、`replay.py` 360 行 |
+| 4 | 预检／求解异常丢失败路径；TIMEOUT 丢峰值诊断 | `run.py` 的 `_run_stage` 捕获预检异常（`PRECHECK_FAILED`）、`solve_case` 未捕获异常（`EXCEPTION`）与 TIMEOUT，统一落盘 `precheck_*.json`、`run.json`、`summary.json`、`paths.json`；每个阶段后即写 `paths.json`，`_run_path` 以 `finally` 保证记录；峰值不可得时写 `peak_missing_reason`（TIMEOUT／异常时 `solve_case` 不返回内部 journal 与逐轮峰值，不改 `hamel/`）。补 4 条轻量桩单测 | 第一轮后单测 42 passed；见下行 |
+| 5 | 复审：`summary.json` 在哈希比对前被解析；为卡进行数把结构压成超长单行 | `replay.py` 先核对 `summary.json`／预检记录的字节哈希，相符后才解析；`paths.json` 缺失、不可解析或结构不合法记为完整性失败并写诊断账本，退出码 2，不加载快照、不评价残差。补 2 条离线单测（截断摘要、损坏路径清单）。`run.py`／`replay.py` 恢复正常分行。完整可读实现超出任务卡行数上限，按停止条件登记并申请授权（§9.12），不删校验门 | 单测 44 passed、0 skipped；`run.py` 302 行（上限 240）、`replay.py` 404 行（上限 360）；账本数值与上一轮逐项相同；本轮无新的全炉求解 |
 | 文案 | H4 称"括号更宽"；H2 称"方向性改变只发生在 `bed 0`" | H4 改为分列 `T−E(0)`、`E(1)−T` 与跨度（跨度 `0.184798 → 0.183044 kg/s` 略减）；H2 补全床区逐格方向（A 悬浮 `bed 0–3` 逆向、气泡 `bed 0–2` 逆向；`0.1×` 悬浮 8 格全正、气泡无逆向格） | 与账本逐值对照 |
 
 本轮**未改**：`hamel/`（仍净增 11 行）、`data/`、`docs/adr/`、既有单测 `tests/test_t42b_r8_scale.py`、求解数值工件与七项验收判定；全炉求解仍是已登记的 2 次（均为 `0.1×` 直跑，不新增求解）。

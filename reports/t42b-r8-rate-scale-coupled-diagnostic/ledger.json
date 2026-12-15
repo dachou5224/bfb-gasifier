@@ -1,7 +1,6 @@
 {
   "task": "T42b",
   "identity": {
-    "ok": true,
     "base": {
       "state.npz": {
         "actual": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
@@ -39,7 +38,6 @@
         "source": ".scratch/t35/1x",
         "artifact_dir": ".scratch/t42b/direct_0p1x",
         "status": "CONVERGED",
-        "converged": true,
         "inputs": {
           "state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
           "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
@@ -53,35 +51,17 @@
         },
         "precheck_sha256": "eb640dbb09869326eb831cd2c4ac606f07bf5112a9bcd28e85fd1cbba236fab9",
         "summary_sha256": "45a6ce33982bead61b926a578122f8522ad96520b5632afc7fe0fd511a5ca61f",
-        "recorded": {
-          "input_hashes": {
-            "state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
-            "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
-            "release.pkl": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c"
-          },
-          "expected_hashes": {
-            "state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
-            "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
-            "release.pkl": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c"
-          },
-          "output_hashes": {
-            "state.npz": "01ff2d67d93bf716f98f514277515d9a1ed3b75df325d1beacea2f787b37bb09",
-            "frozen.pkl": "3d2d56a091b59cc63b9c2a348bb0d44183fa7b6b57563212c2286a5bf2e275c9",
-            "release.pkl": "ee30ec0a3bef0514f3ac08730259f7ef56bd4d6104b289bc38244bbd02036a98",
-            "run.json": "469134d2ade002080d46fee97957c3c767735993dbe70ece1d0dac2a4a344ca4"
-          },
-          "precheck_sha256": "eb640dbb09869326eb831cd2c4ac606f07bf5112a9bcd28e85fd1cbba236fab9",
-          "summary_sha256": "45a6ce33982bead61b926a578122f8522ad96520b5632afc7fe0fd511a5ca61f"
-        },
         "required_when_converged": [
           "state.npz",
           "frozen.pkl",
           "release.pkl",
           "run.json"
         ],
+        "issues": [],
         "ok": true
       }
-    }
+    },
+    "ok": true
   },
   "references": {
     "n_ref_mol_s": 1.196678424288042,

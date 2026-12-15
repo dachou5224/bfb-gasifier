@@ -334,3 +334,58 @@ def test_replay_verify_detects_tampered_run_json_and_precheck(monkeypatch, tmp_p
     assert replay.verify()["ok"] is False
     pre.write_bytes(pre_original)
     assert replay.verify()["ok"] is True
+
+
+def _forbid_residual(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("完整性失败时不得评价残差或加载快照")
+
+    monkeypatch.setattr(replay, "evaluate_residual", forbidden)
+    monkeypatch.setattr(replay, "load", forbidden)
+
+
+@_NEEDS_STAGE
+def test_truncated_summary_exits_two_before_any_snapshot_load(monkeypatch, tmp_path, capsys):
+    """summary.json 截断：先比对字节哈希，不解析；写诊断账本、打印标记、退出码 2。"""
+    import signal
+
+    base_dst, stage_dst = _copy_stage_tree(tmp_path)
+    _point_replay_at(monkeypatch, tmp_path, base_dst)
+    _forbid_residual(monkeypatch)
+    (stage_dst / "summary.json").write_text("{", encoding="utf-8")
+    checks = replay.verify()
+    assert checks["ok"] is False
+    assert any("summary.json" in item for item in checks["stages"]["direct_0p1x"]["issues"])
+    try:
+        with pytest.raises(SystemExit) as exc:
+            replay.main()
+        assert exc.value.code == 2
+    finally:
+        signal.alarm(0)
+    assert "BLOCKED_MISSING_SNAPSHOT" in capsys.readouterr().out
+    ledger = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert ledger["gates"]["hashes"]["status"] == "BLOCKED_MISSING_SNAPSHOT"
+    assert "book" not in ledger
+
+
+@_NEEDS_STAGE
+def test_corrupt_paths_json_exits_two_before_any_snapshot_load(monkeypatch, tmp_path, capsys):
+    """paths.json 不可解析：记为完整性失败，不进入快照加载或残差评价。"""
+    import signal
+
+    base_dst, _stage_dst = _copy_stage_tree(tmp_path)
+    _point_replay_at(monkeypatch, tmp_path, base_dst)
+    _forbid_residual(monkeypatch)
+    (tmp_path / ".scratch" / "t42b" / "paths.json").write_text("{", encoding="utf-8")
+    checks = replay.verify()
+    assert checks["ok"] is False and "不可解析" in checks["paths"]
+    try:
+        with pytest.raises(SystemExit) as exc:
+            replay.main()
+        assert exc.value.code == 2
+    finally:
+        signal.alarm(0)
+    assert "BLOCKED_MISSING_SNAPSHOT" in capsys.readouterr().out
+    ledger = json.loads((tmp_path / "ledger.json").read_text(encoding="utf-8"))
+    assert ledger["gates"]["hashes"]["status"] == "BLOCKED_MISSING_SNAPSHOT"
+    assert "不可解析" in ledger["identity"]["paths"]
