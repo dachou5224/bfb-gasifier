@@ -458,7 +458,10 @@ class _Context:
         _apply(gas, "R6", r6_hydrogen_oxidation_rate(c[_INDEX["H2"]], c[_INDEX["O2"]], temperature, volume).extent_mol_s, self.molar, sink=sink)
         _apply(gas, "R7", r7_methane_oxidation_rate(c[_INDEX["CH4"]], c[_INDEX["O2"]], temperature, volume).extent_mol_s, self.molar, sink=sink)
         mus = [chemical_potential_j_mol(name, temperature) for name in ("CO", "H2O", "H2", "CO2")]
-        _apply(gas, "R8", r8_water_gas_shift_rate(y[_INDEX["CO"]], y[_INDEX["H2O"]], y[_INDEX["H2"]], y[_INDEX["CO2"]], mus[0], mus[1], mus[2], mus[3], temperature, pressure, gas_constant_j_mol_k(), ash).extent_mol_s, self.molar, sink=sink)
+        extent_r8 = r8_water_gas_shift_rate(y[_INDEX["CO"]], y[_INDEX["H2O"]], y[_INDEX["H2"]], y[_INDEX["CO2"]], mus[0], mus[1], mus[2], mus[3], temperature, pressure, gas_constant_j_mol_k(), ash).extent_mol_s
+        # 诊断乘子只乘 R8 进度，残差与反应账同源。== 1.0 时跳过乘法，默认路径逐位一致。ADR 0063 第 2 项。
+        r8_scale = float(getattr(self.frozen, "r8_rate_scale", 1.0))
+        _apply(gas, "R8", extent_r8 if r8_scale == 1.0 else r8_scale * extent_r8, self.molar, sink=sink)
         _apply(gas, "R9", r9_methane_reforming_rate(y[_INDEX["CH4"]] * pressure, temperature, gas_constant_j_mol_k(), ash).extent_mol_s, self.molar, sink=sink)
         for tar in _TARS:
             _apply(gas, "R10", r10_tar_oxidation_rate(c[_INDEX[tar]], c[_INDEX["O2"]], temperature, pressure, volume).extent_mol_s, self.molar, tar=tar, sink=sink)
