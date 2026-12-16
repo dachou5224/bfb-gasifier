@@ -20,7 +20,7 @@
 |---|---|
 | [T43 报告](../../reports/t43-bed-r2-char-residence-audit/report.md)、[T43 账本](../../reports/t43-bed-r2-char-residence-audit/ledger.json) | 基准 A 床面焦炭毛上行 `0.047677 kg/s`、毛回落 `0.046071 kg/s`（`96.6%`）、净出流 `0.001606 kg/s`（`0.13370 mol C/s`），底排为 `0`，炉顶焦炭碳 `0.081550 mol/s`（全在 `k = 1–3`）。收紧口径：`k = 6` 的 `99.8%` 指**同粒级毛回落与毛抛出之比**，固定抛出下回流变动 `1%` 对应的 `~0.038 mol C/s` 仅为账面净流敏感度，不直接等于整炉外排增量 |
 | [T40 报告](../../reports/t40-s14-hover-cold-start/report.md)、[T41 报告](../../reports/t41-freeboard-enthalpy-and-profile-audit/report.md) | 去悬停 C 使炉顶焦炭碳增 `0.02931 mol C/s`、`X_C` 降 `4.80 pp`，同时 `T̄_FRB` 升 `37.04 K`、CO 转边界待定。作 `k = 3–4` 悬停／外排通道的已知耦合对照 |
-| [T37 报告](../../reports/t37-r2-factor-freeboard-transport-audit/report.md)、[T42b](https://github.com/dachou5224/bfb-gasifier/pull/207) | 基准 A 入炉碳 `0.610352 mol/s`、`X_C = 86.6388%`。降到名义上界 `81.1%`／读图边界 `79.8%`／中心 `78.1%` 需减少气体与焦油碳约 `0.0338`／`0.0417`／`0.0521 mol C/s`；这些值仅作量级参照，所有候选变更幅度须由独立物理依据确定 |
+| [T37 报告](../../reports/t37-r2-factor-freeboard-transport-audit/report.md)、[T42b 报告](../../reports/t42b-r8-rate-scale-coupled-diagnostic/report.md)（PR #207） | 基准 A 入炉碳 `0.610352 mol/s`、`X_C = 86.6388%`。降到名义上界 `81.1%`／读图边界 `79.8%`／中心 `78.1%` 需减少气体与焦油碳约 `0.0338`／`0.0417`／`0.0521 mol C/s`；这些值仅作量级参照，所有候选变更幅度须由独立物理依据确定 |
 
 ## A. 原文与实现口径
 
