@@ -236,23 +236,17 @@ def _weighted(fates, carbon, indexes) -> dict:
     out["ejected_char_kg_s"] = total
     return out
 
-def _s17_class(base_books, alt_books, refine_rows) -> list:
+def _s17_class(base_books, alt_books) -> list:
     rows = []
-    for klass, (base, alt, refine) in enumerate(zip(base_books, alt_books, refine_rows)):
+    for klass, (base, alt) in enumerate(zip(base_books, alt_books)):
         worst = 0.0
-        for cell, (left, right) in enumerate(zip(base.cells, alt.cells)):
+        for left, right in zip(base.cells, alt.cells):
             for name in ("a_f", "b_f", "c_up", "c_down"):
                 a, b = getattr(left, name), getattr(right, name)
                 if a is None and b is None:
                     continue
-                if a is None or b is None:
-                    worst = max(worst, 1.0)
-                    continue
-                worst = max(worst, _rel_pair(float(a), float(b)))
-        ref = float(refine["relative_change"])
-        met = bool(refine["met"])
-        close = worst <= 1.0e-4 if met else worst <= 10.0 * max(ref, 1.0e-4)
-        rows.append({"k": klass + 1, "refinement_relative": ref, "refinement_met": met, "s17_coefficient_relative": worst, "resolution": "未定" if close else "可分辨"})
+                worst = max(worst, 1.0 if a is None or b is None else _rel_pair(float(a), float(b)))
+        rows.append({"k": klass + 1, "s17_coefficient_relative": worst, "share_resolution": "未定"})
     return rows
 
 def _t40(molar: float) -> dict:
@@ -288,11 +282,14 @@ def _gates(carbon, fates, align, ratios, run, t43_rows, m_ref) -> dict:
     for name in ("gas", "solid", "energy"):
         blocks[name] = {"replay": float(ratios[name]), "run_json": float(run["ratios"][name]), "exact": ratios[name] == run["ratios"][name]}
         add(f"block {name}", 0.0 if blocks[name]["exact"] else ratios[name] - run["ratios"][name], 1.0)
+    exact = all(item["exact"] for item in blocks.values())
+    if not exact:
+        gaps.append({"where": "block bit-exact", "diff": 1.0, "scale": 1.0, "norm": 1.0})
     add("coefficient alignment", align["worst_rel"], 1.0)
     if align["status"] != "OK":
         gaps.append({"where": "masks or index", "diff": 1.0, "scale": 1.0, "norm": 1.0})
     worst = max(gaps, key=lambda item: item["norm"])
-    return {"limit": GATE, "worst": worst, "blocks": blocks, "status": "OK" if worst["norm"] <= GATE else "FAIL"}
+    return {"limit": GATE, "worst": worst, "blocks": blocks, "blocks_exact": exact, "status": "OK" if worst["norm"] <= GATE and exact else "FAIL"}
 
 def main() -> None:
     signal.signal(signal.SIGALRM, lambda *_a: _die(1, "TIMEOUT 300 s"))
@@ -338,15 +335,18 @@ def main() -> None:
         _dump(payload)
         _die(1, "GATES_FAILED=alignment")
     alt, _direct_s17, _speed_s17 = _books(column, bounds, solver, "superficial")
-    refine = run["diagnostics"]["refinement"]["trajectory"]["rows"]
-    s17_rows = _s17_class(books, alt, refine)
+    s17_rows = _s17_class(books, alt)
     s17_fates = _fates(alt, direct)
     payload["s17"] = {
         "change": "轨迹气速改为逐格表观气速；其余输入冻结。ADR 0048 第 3 项。",
         "classes": s17_rows, "fates": s17_fates,
         "groups": {"k3-4": _weighted(s17_fates, carbon, [2, 3]), "k5-7": _weighted(s17_fates, carbon, [4, 5, 6])},
-        "top_carbon_increment": "未定",
-        "refinement_gate": refine and {"relative_change": run["diagnostics"]["refinement"]["trajectory"]["relative_change"], "met": run["diagnostics"]["refinement"]["trajectory"]["met"]},
+        "top_carbon_increment": "未定", "share_resolution": "未定",
+        "refinement_coverage": {
+            "stored": "run.json diagnostics.refinement.trajectory",
+            "covers_this_sampling": False,
+            "reason": "该加密只加倍代表径轨迹的初速样本，account_freeboard 没有 within_class_samples 和 class_window，只记 a/b/c 的相对变化，没有 R/H/E 份额差，不能覆盖本次 S17 的捕获格与份额",
+        },
     }
     for row in s17_fates:
         if abs(row["full_sum"] - 1.0) > GATE or abs(row["launched_sum"] - 1.0) > GATE:

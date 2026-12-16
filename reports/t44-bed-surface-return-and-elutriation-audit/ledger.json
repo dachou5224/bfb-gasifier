@@ -588,6 +588,7 @@
         "exact": true
       }
     },
+    "blocks_exact": true,
     "status": "OK"
   },
   "blocks": {
@@ -608,52 +609,38 @@
     "classes": [
       {
         "k": 1,
-        "refinement_relative": 3.4912937616335866e-06,
-        "refinement_met": true,
         "s17_coefficient_relative": 0.3505458177655137,
-        "resolution": "可分辨"
+        "share_resolution": "未定"
       },
       {
         "k": 2,
-        "refinement_relative": 2.266606988007607e-05,
-        "refinement_met": true,
         "s17_coefficient_relative": 0.46061043927720147,
-        "resolution": "可分辨"
+        "share_resolution": "未定"
       },
       {
         "k": 3,
-        "refinement_relative": 0.00015298128623804962,
-        "refinement_met": false,
         "s17_coefficient_relative": 1.0,
-        "resolution": "可分辨"
+        "share_resolution": "未定"
       },
       {
         "k": 4,
-        "refinement_relative": 0.002241227331299803,
-        "refinement_met": false,
         "s17_coefficient_relative": 1.0,
-        "resolution": "可分辨"
+        "share_resolution": "未定"
       },
       {
         "k": 5,
-        "refinement_relative": 0.000436119268642445,
-        "refinement_met": false,
         "s17_coefficient_relative": 1.0,
-        "resolution": "可分辨"
+        "share_resolution": "未定"
       },
       {
         "k": 6,
-        "refinement_relative": 0.5013264250380601,
-        "refinement_met": false,
         "s17_coefficient_relative": 0.3830046533325559,
-        "resolution": "未定"
+        "share_resolution": "未定"
       },
       {
         "k": 7,
-        "refinement_relative": 0.33723126509554613,
-        "refinement_met": false,
         "s17_coefficient_relative": 0.22615088591406882,
-        "resolution": "未定"
+        "share_resolution": "未定"
       }
     ],
     "fates": [
@@ -813,9 +800,11 @@
       }
     },
     "top_carbon_increment": "未定",
-    "refinement_gate": {
-      "relative_change": 0.5013264250380601,
-      "met": false
+    "share_resolution": "未定",
+    "refinement_coverage": {
+      "stored": "run.json diagnostics.refinement.trajectory",
+      "covers_this_sampling": false,
+      "reason": "该加密只加倍代表径轨迹的初速样本，account_freeboard 没有 within_class_samples 和 class_window，只记 a/b/c 的相对变化，没有 R/H/E 份额差，不能覆盖本次 S17 的捕获格与份额"
     }
   }
 }
