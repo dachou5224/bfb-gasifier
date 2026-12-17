@@ -5,6 +5,7 @@ import importlib.util
 import json
 import signal
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -107,3 +108,77 @@ def test_eight_sources_sum_and_stay_nonnegative():
         top, back, reaction = replay.fluxes(coef, alpha_f, alpha_h, free, hover)
         assert np.all(top >= -1.0e-15) and np.all(back >= -1.0e-15) and np.all(reaction >= -1.0e-15)
         assert top.sum() + back.sum() + reaction.sum() == pytest.approx(float(columns[:, index].sum()))
+
+
+def _toy_run(eject: float, gen: float) -> dict:
+    coef = _coef(1, 1)
+    coef["a"][0, 0] = 1.0
+    alpha_f, alpha_h = np.array([[1.0]]), np.zeros((1, 1))
+    frozen = SimpleNamespace(
+        char_gen_free_kg_s=np.array([[gen]]), char_gen_hover_kg_s=np.zeros((1, 1)),
+        ash_gen_hover_kg_s=np.zeros((1, 1)), rho_p_kg_m3=1.0e9, epsilon_mf=0.5,
+        n_freeboard=1, freeboard_height_m=1.0, bed_diameter_m=1.0, freeboard_diameter_m=1.0,
+    )
+    state = SimpleNamespace(freeboard_ash_free_kg=np.zeros((1, 1)), freeboard_ash_hover_kg=np.zeros((1, 1)))
+    return replay.run_tracer(frozen, state, coef, alpha_f, alpha_h, np.zeros(1), np.array([eject]), 0.012)
+
+
+def test_negative_source_rejected_even_if_full_positive():
+    bad = _toy_run(-1.0, 10.0)
+    assert bad["status"] == "FAIL"
+    assert bad["full"]["neg"] >= 0.0 and min(view["neg"] for view in bad["views"]) < 0.0
+    guarded = replay._guard(bad, 1.0, 1.0)
+    assert guarded["closure"]["status"] == "FAIL" and guarded["status"] == "FAIL"
+    assert guarded["closure"]["worst"]["norm"] > replay.GATE
+
+
+def test_candidate_closure_failure_rejected():
+    good = replay._guard(_toy_run(1.0, 10.0), 1.0, 1.0)
+    assert good["status"] == "OK" and good["closure"]["status"] == "OK"
+    cand = _toy_run(1.0, 10.0)
+    cand["full"]["top_kg_s"] += 1.0e-6
+    guarded = replay._guard(cand, 1.0, 1.0)
+    assert guarded["closure"]["status"] == "FAIL" and guarded["status"] == "FAIL"
+
+
+def test_stage_clock_accumulates_across_restarts_and_timeout_stays_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(replay, "CLOCK", tmp_path / "clock.json")
+    data = {"stages": {}}
+    assert replay.charge(data, "d16", 120.0, "OK")["status"] == "OK"
+    assert replay.allowance(data, "d16")[0] == pytest.approx(180.0)
+    replay.charge(data, "d16", 180.0, "OK")
+    assert data["stages"]["d16"]["status"] == "TIMEOUT"
+    assert replay.allowance(data, "d16") == (0.0, 300.0, "TIMEOUT")
+    data2 = {"stages": {"d16": {"seconds": 300.0, "status": "TIMEOUT"}, "default": {"seconds": 10.0, "status": "OK"}, "v96": {"seconds": 10.0, "status": "OK"}}}
+    assert replay.allowance(data2, "v96")[0] == pytest.approx(290.0)
+
+
+def test_tracer_timeout_after_trajectories_is_left_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(replay, "CLOCK", tmp_path / "clock.json")
+    data = {"stages": {}}
+    seen = {"books_loaded": False, "ran_again": False}
+    def work():
+        seen["books_loaded"] = True
+        raise replay._Timeout()
+    first = replay._timed(data, "d16", work)
+    assert seen["books_loaded"] and first["skipped"] and first["timed_out"]
+    assert data["stages"]["d16"]["status"] == "TIMEOUT" and data["stages"]["d16"]["seconds"] > 0.0
+    def again():
+        seen["ran_again"] = True
+        return {}
+    second = replay._timed(data, "d16", again)
+    assert second["skipped"] and second["exhausted"] and not seen["ran_again"]
+    signal.alarm(0)
+
+
+def test_share_threshold_sums_each_path_maximum():
+    assert replay.channel_status(0.15, [0.15, 0.15], [0.09, 0.0], [0.09, 0.0], False) == "未定"
+    assert replay.channel_status(0.15, [0.15, 0.15], [0.04, 0.0], [0.04, 0.0], False) == "可辨"
+    assert replay.channel_status(0.15, [0.15], [0.0], [0.0], False) == "未定"
+    assert replay.channel_status(0.0, [0.0, 0.0], [0.0, 0.0], [0.0, 0.0], True) == "本次未观察到该通道"
+
+
+def test_top_direction_uses_separate_path_shifts():
+    assert replay.top_direction([-1.0e-3, -1.0e-3, -1.0e-3], [6.0e-4, 0.0], [6.0e-4, 0.0], 0.0, True) == "未定"
+    assert replay.top_direction([-1.0e-3, -1.0e-3, -1.0e-3], [1.0e-4, 0.0], [1.0e-4, 0.0], 0.0, True) == "负"
+    assert replay.top_direction([-1.0e-3, None, -1.0e-3], [0.0, 0.0], [0.0, 0.0], 0.0, True) == "未定"
