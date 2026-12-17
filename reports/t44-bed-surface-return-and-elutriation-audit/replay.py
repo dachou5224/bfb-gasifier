@@ -213,7 +213,7 @@ def _carbon(frozen, state, result, molar: float) -> list:
         back = float(frozen.b_free_per_s[bottom, klass] * state.freeboard_char_free_kg[bottom, klass])
         top = float(frozen.a_free_per_s[0, klass] * state.freeboard_char_free_kg[0, klass])
         capture = float(np.sum((frozen.c_up_per_s[:, klass] + frozen.c_down_per_s[:, klass]) * state.freeboard_char_free_kg[:, klass]))
-        drift = float(np.sum((frozen.drift_hover_per_s[:, klass] + frozen.drift_free_per_s[:, klass]) * state.freeboard_char_hover_kg[:, klass]))
+        drift = float(np.sum((frozen.drift_hover_per_s[:, klass] + frozen.drift_free_per_s[:, klass]) * result.char_consumption_hover_kg_s[:, klass]))
         residual = (eject - back) + gen - cons - mout + min_ - top
         rows.append({
             "k": klass + 1, "up_kg_s": eject, "back_kg_s": back, "net_kg_s": eject - back,
