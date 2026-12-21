@@ -99,6 +99,8 @@ def motion_coefficients(
     diameter_m: float,
     rho_p: float,
     phi_s: float,
+    *,
+    drag=None,
 ) -> tuple[float, float, float]:
     """式 (3.88) 的 A、B、C。颗粒快于气体时用括号外的符号，否则用括号内的符号。
 
@@ -110,7 +112,7 @@ def motion_coefficients(
     gas = _finite("gas_velocity_m_s", gas_velocity_m_s)
     if not isinstance(faster_than_gas, bool):
         raise FreeboardError("faster_than_gas 必须是布尔值")
-    stokes, quadratic, weight = drag_groups(rho_g, mu_g, diameter_m, rho_p, phi_s)
+    stokes, quadratic, weight = drag_groups(rho_g, mu_g, diameter_m, rho_p, phi_s) if drag is None else drag
     if faster_than_gas:
         linear = -stokes + 2.0 * quadratic * gas
         constant = stokes * gas - quadratic * gas**2 - weight
@@ -158,30 +160,17 @@ def _is_near_zero_delta(a: float, b: float, c: float) -> bool:
     return abs(discriminant(a, b, c)) <= _NEAR_ZERO_DELTA * b * b
 
 
-def cell_state(time_s: float, a: float, b: float, c: float, initial_velocity_m_s: float, initial_height_m: float) -> tuple[float, float]:
-    """格内常系数下 u_P(τ)、h_P(τ) 的三种闭式。
-
-    Δ > 0 用式 (3.93)–(3.95)；Δ < 0 与 Δ = 0 用自推的闭式（印刷式 3.98、3.99、3.103 有误）。
-    求解手段：ADR 0047 第 2 项。
-    Source: Hamel Eq.3.93, S. 47
-    Source: Hamel Eq.3.95, S. 48
-    """
-    tau = _finite("time_s", time_s)
-    coefficient_a = _finite("a", a)
-    coefficient_b = _finite("b", b)
-    coefficient_c = _finite("c", c)
-    u0 = _finite("initial_velocity_m_s", initial_velocity_m_s)
-    h0 = _finite("initial_height_m", initial_height_m)
+def _cell_state_core(tau, coefficient_a, coefficient_b, coefficient_c, u0, h0):
     if coefficient_a == 0.0:
         raise FreeboardError("A = 0 时闭式没有定义")
-    if _is_near_zero_delta(coefficient_a, coefficient_b, coefficient_c):
+    delta = 4.0 * coefficient_a * coefficient_c - coefficient_b ** 2
+    if abs(delta) <= _NEAR_ZERO_DELTA * coefficient_b * coefficient_b:
         rest = -coefficient_b / (2.0 * coefficient_a)
         drift = u0 - rest
         factor = 1.0 - coefficient_a * drift * tau
         if factor == 0.0:
             raise FreeboardError("Δ = 0 的闭式在这一点没有定义")
         return rest + drift / factor, h0 + rest * tau - math.log(abs(factor)) / coefficient_a
-    delta = discriminant(coefficient_a, coefficient_b, coefficient_c)
     if delta > 0.0:
         root = math.sqrt(delta)
         theta = math.atan((2.0 * coefficient_a * u0 + coefficient_b) / root)
@@ -206,6 +195,20 @@ def cell_state(time_s: float, a: float, b: float, c: float, initial_velocity_m_s
         + 2.0 * math.log(abs(ratio - 1.0))
     ) / (2.0 * coefficient_a)
     return velocity, height
+
+
+def cell_state(time_s: float, a: float, b: float, c: float, initial_velocity_m_s: float, initial_height_m: float) -> tuple[float, float]:
+    """格内常系数下 u_P(τ)、h_P(τ) 的三种闭式。
+
+    Δ > 0 用式 (3.93)–(3.95)；Δ < 0 与 Δ = 0 用自推的闭式（印刷式 3.98、3.99、3.103 有误）。
+    求解手段：ADR 0047 第 2 项。
+    Source: Hamel Eq.3.93, S. 47
+    Source: Hamel Eq.3.95, S. 48
+    """
+    return _cell_state_core(
+        _finite("time_s", time_s), _finite("a", a), _finite("b", b), _finite("c", c),
+        _finite("initial_velocity_m_s", initial_velocity_m_s), _finite("initial_height_m", initial_height_m),
+    )
 
 
 def time_to_velocity(a: float, b: float, c: float, initial_velocity_m_s: float, target_velocity_m_s: float) -> float | None:
@@ -270,9 +273,11 @@ def _boundary_time(a: float, b: float, c: float, initial_velocity_m_s: float, in
     段内 u 不穿过 ū_g、也不变号，h(τ) 单调，故端点判定即可。求解手段：ADR 0047 第 2 项。
     """
     sign = 1.0 if target_height_m >= initial_height_m else -1.0
+    coefficient_a, coefficient_b, coefficient_c = _finite("a", a), _finite("b", b), _finite("c", c)
+    u0, h0 = _finite("initial_velocity_m_s", initial_velocity_m_s), _finite("initial_height_m", initial_height_m)
 
     def offset(tau: float) -> tuple[float, float]:
-        _velocity, height = cell_state(tau, a, b, c, initial_velocity_m_s, initial_height_m)
+        _velocity, height = _cell_state_core(tau, coefficient_a, coefficient_b, coefficient_c, u0, h0)
         return (height - target_height_m) * sign, height
 
     if offset(0.0)[0] >= 0.0:
