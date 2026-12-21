@@ -2643,17 +2643,26 @@
     "hard_stop": "single O2-floor re-verification chance; if single-step probe fails or solve fails (incl. k7 coarse ash residual), stop and deliver T48 without second patch/retry/continuation/cold start",
     "step1": {
       "adr": "docs/adr/0064-s16-nested-initialization.md",
-      "adr_status": "proposed (v3 supplement pending review approval)",
+      "adr_status": "proposed (v4 supplement pending review approval; v3 not approved)",
       "report_factual_correction": "done per parent snapshot",
       "status_updated": "docs/STATUS.md",
       "state_modified": false,
-      "tests_modified": false
+      "tests_modified": false,
+      "revision": "v4_2026-12-21",
+      "v4_review_points": [
+        "P1-1 probe target is formal outer-round-1 frozen state F1 (F0 zero-feedback start), using pack_state(result.state, result.frozen); starting gate/point info checked; accepted step diagnostic only, nested_start still receives raised F0 triple",
+        "P1-2 precalc count breakdown in 40 cap: first run 2 + reverify raw launch gate 1 + raised F0 refresh 1 + probe F1 1 + formal round-1 F1 1 = 6, remaining 34; free_ash_state only banned for extra presolve/override, normal internal ash chain kept",
+        "P1-3 step 2 may minimally edit analyze.py (input/output path params + stricter field-wise terminal gate; any missing including heat_relative=None fails)",
+        "P2-1 probe pass executable definition permits normal damping backtracking rejections at larger steps; new obstacle only Jacobian/linear/point issues, all-rejected, or unexpected exceptions",
+        "P2-2 record k7 free ash normalized L2, max component, k7 share of total merit squared, corresponding cell energy residual, O2 boundary rejection count at start and first accepted step"
+      ]
     },
     "step2": {
-      "status": "not_started_pending_adr_approval",
+      "status": "not_started_pending_adr_v4_approval",
       "planned_files": [
         "reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py",
-        "tests/test_t48_feed_cell_alignment_gate.py"
+        "tests/test_t48_feed_cell_alignment_gate.py",
+        "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py (minimal: paths params + tightened terminal gate)"
       ],
       "single_step_probe": "mandatory before formal solve; records accepted step/probe pass, O2 limiting status, k7 ash residual direction, new obstacles"
     },
@@ -2662,6 +2671,16 @@
       "production_precalc": 0,
       "probes": 0,
       "wall_s": 0.0
+    },
+    "precalc_count_breakdown": {
+      "first_run_used": 2,
+      "reverify_raw_launch_gate": 1,
+      "raised_F0_refresh": 1,
+      "probe_F1_reproduce": 1,
+      "formal_round1_F1": 1,
+      "cumulative_after_reverify_setup_and_round1": 6,
+      "remaining_after_6_of_40": 34,
+      "cap": 40
     }
   }
 }
