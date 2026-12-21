@@ -1961,14 +1961,22 @@
     "after_source_sha": "328cfa515cad01a41b4057dc54cc0c7f334b60a8e68a069e68511e20f6636e66"
   },
   "stage_C": {
-    "status": "not_executed_awaiting_approval",
+    "status": "deferred_pending_adr_approval",
     "answer_sheet": {
       "path": "refs/hamel/answers/T48-feed-cell-alignment.md",
-      "status": "submitted_pending_explicit_approval"
+      "status": "approved",
+      "approval_date": "2026-12-21"
     },
     "adr": {
       "path": "docs/adr/0064-s16-nested-initialization.md",
-      "status": "proposed_pending_explicit_approval"
+      "status": "proposed_revised_pending_review",
+      "revision": "v2_2026-12-21",
+      "revision_points": [
+        "Fixed §1/§5 dimensions and fields: 13 gas species, gas shapes (16,2,13)/(16,13), five solids (16,7) including bed char, secondary air full-reactor index 13, cell_division taken from result.reported.",
+        "Reordered §2–§4: extend parent temperature and per-phase gas molar flows and set diameter input from parent per-class bed char totals; probe fine grid with initial=False for capacity/trajectory/active masks; then conservatively allocate solid inventories and run formal start precalc/review.",
+        "§4.2 handles T=0 uniformly before all branches to avoid division by zero and records cross-subcell mass transfer slot_absent_transfer_mass when a subcell has no legal slot.",
+        "§7 states nested_start and restart are mutually exclusive and fixes phi_init=phi=1.0, switching=False, gate_from=2, switch_at=None; records remaining budget 526 total code lines and 24 hamel/ lines."
+      ]
     },
     "mapping_implemented": false,
     "run_s16_script_created": false,
@@ -1978,7 +1986,26 @@
     "formal_solve_calls": 0,
     "wall_clock_s": 0,
     "physical_results": null,
-    "reason": "Hard gate: answer sheet and ADR 0064 must be explicitly approved before implementing cross-grid mapping or starting S16."
+    "reason": "Hard gate: answer sheet and ADR 0064 must be explicitly approved before implementing cross-grid mapping or starting S16.",
+    "procedural_deviation": {
+      "description": "Stage B fix and 8+8 bitwise regression were executed before explicit approval of refs/hamel/answers/T48-feed-cell-alignment.md (CHARTER §4.4 order deviation).",
+      "disposition": "recognized and approved; Stage A/B fixes and regression results retained without redo",
+      "registered_in": [
+        "refs/hamel/answers/T48-feed-cell-alignment.md §8",
+        "docs/STATUS.md",
+        "reports/t48-feed-cell-alignment-and-s16-grid-refinement/report.md",
+        "reports/t48-feed-cell-alignment-and-s16-grid-refinement/ledger.json"
+      ]
+    },
+    "deferred_reason": "ADR 0064 not approved; Stage C deferred by target owner.",
+    "budget_remaining": {
+      "hamel_stop_line_remaining_lines": 24,
+      "card_800_line_remaining": 526,
+      "used_hamel_net_lines": 36,
+      "used_code_net_lines": 274,
+      "total_code_limit": 800,
+      "hamel_stop_limit": 60
+    }
   },
   "deliverable_files": {
     "tests": "tests/test_t48_feed_cell_alignment_gate.py",

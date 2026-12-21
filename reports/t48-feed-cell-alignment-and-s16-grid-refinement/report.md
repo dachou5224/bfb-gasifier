@@ -6,17 +6,17 @@
 | 执行分支 / 起点 | `task/T48-feed-cell-alignment-and-s16-grid-refinement`；起点 `origin/main` `71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8`（PR #220 已合并） |
 | 物理基线 | PR #219 合并提交 `bbcd1071d8d574b7a3e12c7fdc385f6e96c24638`；开工前 `git diff bbcd107 origin/main -- hamel/` 为空 |
 | 日期 | 2026-12-21 |
-| 执行阶段 | **阶段 A（只读审计）已执行；阶段 B（修复 + 8+8 逐位回归）已执行；阶段 C 未执行**（答案卷与 ADR 0064 待明文批准，禁止实现跨网格映射与启动 S16） |
+| 执行阶段 | **阶段 A（只读审计）已执行；阶段 B（修复 + 8+8 逐位回归）已执行；阶段 C 未执行**（2026-12-21 答案卷已明文批准并登记阶段 B 先于批准执行的程序偏差；ADR 0064 第 2 版仍待审查/批准，阶段 C 暂缓） |
 | 交付文件 | [`refs/hamel/answers/T48-feed-cell-alignment.md`](../../refs/hamel/answers/T48-feed-cell-alignment.md)、[`docs/adr/0064-s16-nested-initialization.md`](../../docs/adr/0064-s16-nested-initialization.md)、`hamel/solver/{frozen,precalc,initial,residual}.py`、`tests/test_t48_feed_cell_alignment_gate.py`、本目录 `ledger.json`、`report.md` |
 
 ## 0. 结论摘要
 
 1. **输入身份**：阶段 A 要求的 9 份输入 SHA-256 全部 `OK`（A/C 的 7 个文件取 T41 账本的 `identity.case_sha256` 与 `snapshots.{A,C}.verification.expected`；另加 A `.scratch/t35/1x/release.pkl`、C `.scratch/t40-hotstart/release.pkl`）。未在反序列化前失配。
-2. **阶段 A 缺陷定位**：生产路径中影响 S16 对照的固定底格假设只有三处：`precalc.bed_downflow()` 把新鲜燃料质量固定加到 `[-1]`；`residual._Context._bed_enthalpy()`把燃料进料焓固定加到床底格；`initial.recompute_flows()` 调用 `bed_downflow()` 时没有传进料格。其余床底 `[-1]`（排灰、一次风、底格焦炭、自由空间底格/顶格）按 ADR 0009/0014 与模型结构保留。另有既有报告/诊断脚本的固定 8 格切片，已登记，不在阶段 C 复用时直接套用。
+2. **阶段 A 缺陷定位**：生产路径中影响 S16 对照的固定底格假设只有三处：`precalc.bed_downflow()` 把新鲜燃料质量固定加到 `[-1]`；`residual._Context._bed_enthalpy()` 把燃料进料焓固定加到床底格；`initial.recompute_flows()` 调用 `bed_downflow()` 时没有传进料格。其余床底 `[-1]`（排灰、一次风、底格焦炭、自由空间底格/顶格）按 ADR 0009/0014 与模型结构保留。另有既有报告/诊断脚本的固定 8 格切片，已登记，不在阶段 C 复用时直接套用。
 3. **阶段 B 修复**：复用 `_bounds()` 与 `feed_cell_index()` 派生燃料床区下标（全炉下标减 `n_free`，先判确属床区）；新预计算显式写入 `FrozenQuantities.fuel_feed_balance_index`（基准 8+8 → `7`，S16 几何 → `14`）；同一字段驱动两处 `bed_downflow()` 调用与 `_bed_enthalpy()` 的燃料焓项，一次风与排灰保持最底床格。字段缺失/None 的 8+8 历史快照保留原底格行为；细化网格缺字段、越界、bool/非整数或全炉/床区下标混用拒绝。
 4. **8+8 逐位回归通过**：改前（T47 合并版同机）冻结 A/C 参考；改后同输入重放。A/C 的原快照与补入显式格号 `7` 的等价副本分别以 `ledger=False/True` 重放，完整 `AssemblyResidual` 均与对应参考逐位一致；A/C 分别一次生产预计算（硬超时 600 s，实测 47.355 s／47.190 s），`FrozenQuantities` 全部 77 个旧字段按字段名/类型/形状/原始字节逐位一致，`bottom_residual_kg_s` 与五项 `REPORTED_KEYS` 逐位一致；唯一结构增量为 `fuel_feed_balance_index=7`（`int`）。旧整对象摘要未直接比较。
-5. **代码预算**：`hamel/` 11,093 → **11,129** 行，净增 **36** 行（新增 42、删除 6），超过 30 行目标 6 行，低于 60 行停止线与总量 11,400 上限。超目标原因：新增字段的历史快照兼容分支、显式整数/范围校验与几何派生 helper；未做无关注释/格式扩张。
-6. **阶段 C 未执行**：`refs/hamel/answers/T48-feed-cell-alignment.md` 已提交待总司令/目标所有者明文批准；`docs/adr/0064-s16-nested-initialization.md` 已起草（`status: proposed`）待审查/批准。两者未获批前，未实现跨网格映射，未创建 `run_s16.py` / `analyze.py` 的映射或求解逻辑，未启动几何探查或 S16；阶段 C 计时 0 s、几何探查 0 次、生产预计算 0 次、正式全炉求解 0 次。S16 无任何物理对照/验收结论；首个阻断条件是**审批硬门未满足**，不是数值失败。
+5. **代码预算**：`hamel/` 11,093 → **11,129** 行，净增 **36** 行（新增 42、删除 6），超过 30 行目标 6 行，低于 60 行停止线与总量 11,400 上限。超目标原因：新增字段的历史快照兼容分支、显式整数/范围校验与几何派生 helper；未做无关注释/格式扩张。全卡代码合计净增 274 行（`hamel/` 36 + 专项测试 238），800 行上限剩余 **526 行**；`hamel/` 停止线剩余 **24 行**，阶段 C 须统筹控行。
+6. **阶段 C 未执行（暂缓）**：2026-12-21 目标所有者正式批准 `refs/hamel/answers/T48-feed-cell-alignment.md`，并登记**程序偏差**：阶段 B 在答卷明文批准前执行，违反 CHARTER §4.4 的先批后写顺序；现追认并保留阶段 A/B 成果、不重做。`docs/adr/0064-s16-nested-initialization.md` 按四点审查意见修订为第 2 版（`status: proposed`，未获批），阶段 C 按指示暂缓启动。ADR 未获批前未实现跨网格映射，未创建 `run_s16.py` / `analyze.py` 的映射或求解逻辑，未启动几何探查或 S16；阶段 C 计时 0 s、几何探查 0 次、生产预计算 0 次、正式全炉求解 0 次。S16 无任何物理对照/验收结论；首个阻断条件是 **ADR 0064 审批硬门未满足**，不是数值失败。
 7. **专项测试**：`pytest -q tests/test_t48_feed_cell_alignment_gate.py`：**14 passed, 0 skipped**。默认测试集、引用检查与 `git diff --check` 结果见 §6。
 
 ---
@@ -129,13 +129,19 @@
 
 ---
 
-## 3. 阶段 C：未执行（审批硬门）
+## 3. 阶段 C：未执行（ADR 审批硬门，暂缓启动）
 
-- **必要前提 1**：`refs/hamel/answers/T48-feed-cell-alignment.md` 已提交（本 PR），**尚未收到总司令／目标所有者明文批准**。
-- **必要前提 2**：`docs/adr/0064-s16-nested-initialization.md` 已提交（`status: proposed`），**尚未获批**。ADR 已按任务卡要求在未见 S16 出口前固定：几何配对与格号、几何探查前段、气相/温度/固体映射规则、掩码不兼容同粒级分配规则与受影响质量记录、守恒误差分母与容限、打包往返门、细网格生产重算与首轮反馈来源/刷新时点、启动门 9 项、SolverConfig 实际上限、生产预计算次数上限（探查≤1、起点≤1、总生产 precalculate≤40）、180 min 单一累计硬墙钟、失败即停止与禁止重试/冷启动/延拓、终态核验与结果地位、独立 `nested_start` 起点接口（不标为已收敛 restart）。
+- **程序偏差登记（2026-12-21）**：阶段 A 答卷提交后，阶段 B 的修复与 8+8 逐位回归在答卷明文批准前执行，属于 CHARTER §4.4 的先后顺序偏差。目标所有者已正式批准 `refs/hamel/answers/T48-feed-cell-alignment.md`，**保留阶段 A/B 修复与回归成果，不重做**；偏差与追认记录已写入答卷 §8、`docs/STATUS.md` 与 `ledger.json`。
+- **必要前提 1（已满足）**：`refs/hamel/answers/T48-feed-cell-alignment.md` 已获 2026-12-21 明文批准。
+- **必要前提 2（未满足，阶段 C 暂缓）**：`docs/adr/0064-s16-nested-initialization.md` 第 2 版仍为 `status: proposed`，**未获批**；目标所有者指示阶段 C 暂缓启动，ADR 按四点修订后重新提交审查：
+  1. 修正 §1/§5 启动门维数与字段：气相物种数 **13**、气相数组形状 **`(16,2,13)` / `(16,13)`**、固相 **`(16,7)` ×5（含床焦炭）**、二次风全炉下标 **13**、`cell_division` 取自 `result.reported`；
+  2. 重排 §2–§4：先延拓父态温度与逐相气相摩尔流、由父态各粒级床焦炭总量定粒径输入，再用 `initial=False` 探查细网格取得容量/轨迹/活动掩码，随后守恒分配固相库存并做正式起点预计算与复核；
+  3. §4.2（原 §3.4）在所有分支前统一处理 `T = 0` 防除零，并记录因子格无合法槽导致的跨子格质量转移 `slot_absent_transfer_mass`；
+  4. §7 明确 `nested_start` 与 `restart` 互斥，且固定 `phi_init = phi = 1.0`、`switching = False`、`gate_from = 2`、`switch_at = None`；同时登记剩余代码预算：全卡仅余 **526 行**（已用 274/800），`hamel/` 仅余 **24 行**到 60 行停止线（净增 36），阶段 C 需统筹控行。
+  ADR 仍固定：几何配对与格号、`initial=False` 几何探查前段、温度/气相/粒径输入与固相守恒分配、`T=0` 统一分支与掩码不兼容/跨子格转移记录、守恒误差分母与容限、打包往返门、细网格生产重算与首轮反馈来源/刷新时点、启动门 9 项、SolverConfig 实际上限、生产预计算次数上限（探查≤1、起点≤1、总生产 precalculate≤40）、180 min 单一累计硬墙钟、失败即停止与禁止重试/冷启动/延拓、终态核验与结果地位、独立 `nested_start` 起点接口（不标为已收敛 restart）。
 - **未做事项**：未实现跨网格映射；未创建 `reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py` 与 `analyze.py` 的映射/求解/分析逻辑；未启动 S16 几何探查；未运行任何细网格数值构造；未生成或读取 S16 出口。
 - **阶段 C 计数**：首次细网格数值构造次数 **0**；几何探查 **0**；生产预计算 **0**；正式全炉求解 **0**；累计墙钟 **0 s**；S16 数据 **无**；物理对照表/验收/机制判断 **未产出**。
-- **首个阻断条件**：答案卷与 ADR 0064 的明文批准硬门未满足（非数值失败）。获得批准后，下一步按 ADR 0064 实现 `run_s16.py`/`analyze.py` 并执行至多 1 次 S16；在此之前不越界。
+- **首个阻断条件**：ADR 0064 未批准、阶段 C 暂缓启动（非数值失败）。获准后，按修订 ADR 0064 在剩余代码预算（全卡 526 行、`hamel/` 24 行）内实现 `run_s16.py`/`analyze.py`，并在 180 min 单一预算内至多执行 1 次 S16；在此之前不越界。
 
 ---
 
@@ -145,9 +151,9 @@
 |---|---|---|
 | 阶段 A 只读审计 | 已执行 | 本文 §1；9/9 输入哈希；几何/调用表 |
 | 阶段 B 修复 + 8+8 回归 | 已执行并通过 | 本文 §2；`ledger.json`；专项测试 14 passed |
-| 答案卷 | 已提交，待明文批准 | `refs/hamel/answers/T48-feed-cell-alignment.md` |
-| ADR 0064 | 已起草（proposed），待审查/批准 | `docs/adr/0064-s16-nested-initialization.md` |
-| 阶段 C S16 映射/探查/求解 | **未执行** | 本节；`ledger.json` `stage_C` |
+| 答案卷 | **2026-12-21 已明文批准**（追认阶段 B 先于批准的偏差，保留 A/B 成果） | `refs/hamel/answers/T48-feed-cell-alignment.md` §8；`docs/STATUS.md` |
+| ADR 0064 | 第 2 版已按四点意见修订（`status: proposed`），待审查/批准；阶段 C 暂缓 | `docs/adr/0064-s16-nested-initialization.md` §8 |
+| 阶段 C S16 映射/探查/求解 | **未执行（暂缓）** | 本节；`ledger.json` `stage_C` |
 | 物理判读/验收对照 | **未执行（无数据）** | 任务卡禁止在审批前启动 |
 
 ---
@@ -186,4 +192,4 @@
 
 ## 7. 唯一下一步建议
 
-当前唯一阻断为审批硬门：先完成 `refs/hamel/answers/T48-feed-cell-alignment.md` 的明文批准，再完成 `docs/adr/0064-s16-nested-initialization.md` 的独立审查与批准。两者获批后，才实现 `run_s16.py` 的守恒嵌套初值与 `analyze.py` 的共同物理控制体诊断，并按 180 min 单一预算至多运行 1 次 S16；在获得合格数值解与终态数值门前不给出任何 S16 验收或机制结论。不得据一次 S16 声称网格收敛或解唯一，也不得更换默认 8+8 网格。
+答案卷已于 2026-12-21 明文批准（阶段 B 先于批准执行的程序偏差已登记追认，A/B 成果保留不重做）。当前唯一阻断转为 **ADR 0064 审批硬门**：阶段 C 按指示暂缓，待 `docs/adr/0064-s16-nested-initialization.md` 第 2 版独立审查并获批后，才在剩余预算（全卡代码 526 行、`hamel/` 24 行）内实现 `run_s16.py` 与 `analyze.py`，按 180 min 单一预算至多运行 1 次 S16；获得合格数值解与终态数值门前不给出任何 S16 验收或机制结论。不得据一次 S16 声称网格收敛或解唯一，也不得更换默认 8+8 网格。
