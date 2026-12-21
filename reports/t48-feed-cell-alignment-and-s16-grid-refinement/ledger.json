@@ -1961,32 +1961,12 @@
     "after_source_sha": "328cfa515cad01a41b4057dc54cc0c7f334b60a8e68a069e68511e20f6636e66"
   },
   "stage_C": {
-    "status": "deferred_pending_adr_approval",
+    "status": "executed_failed_diagnostic_only",
     "answer_sheet": {
       "path": "refs/hamel/answers/T48-feed-cell-alignment.md",
       "status": "approved",
       "approval_date": "2026-12-21"
     },
-    "adr": {
-      "path": "docs/adr/0064-s16-nested-initialization.md",
-      "status": "proposed_revised_pending_review",
-      "revision": "v2_2026-12-21",
-      "revision_points": [
-        "Fixed §1/§5 dimensions and fields: 13 gas species, gas shapes (16,2,13)/(16,13), five solids (16,7) including bed char, secondary air full-reactor index 13, cell_division taken from result.reported.",
-        "Reordered §2–§4: extend parent temperature and per-phase gas molar flows and set diameter input from parent per-class bed char totals; probe fine grid with initial=False for capacity/trajectory/active masks; then conservatively allocate solid inventories and run formal start precalc/review.",
-        "§4.2 handles T=0 uniformly before all branches to avoid division by zero and records cross-subcell mass transfer slot_absent_transfer_mass when a subcell has no legal slot.",
-        "§7 states nested_start and restart are mutually exclusive and fixes phi_init=phi=1.0, switching=False, gate_from=2, switch_at=None; records remaining budget 526 total code lines and 24 hamel/ lines."
-      ]
-    },
-    "mapping_implemented": false,
-    "run_s16_script_created": false,
-    "analyze_script_created": false,
-    "geometry_probe_calls": 0,
-    "production_precalc_calls": 0,
-    "formal_solve_calls": 0,
-    "wall_clock_s": 0,
-    "physical_results": null,
-    "reason": "Hard gate: answer sheet and ADR 0064 must be explicitly approved before implementing cross-grid mapping or starting S16.",
     "procedural_deviation": {
       "description": "Stage B fix and 8+8 bitwise regression were executed before explicit approval of refs/hamel/answers/T48-feed-cell-alignment.md (CHARTER §4.4 order deviation).",
       "disposition": "recognized and approved; Stage A/B fixes and regression results retained without redo",
@@ -1997,15 +1977,558 @@
         "reports/t48-feed-cell-alignment-and-s16-grid-refinement/ledger.json"
       ]
     },
-    "deferred_reason": "ADR 0064 not approved; Stage C deferred by target owner.",
-    "budget_remaining": {
-      "hamel_stop_line_remaining_lines": 24,
-      "card_800_line_remaining": 526,
-      "used_hamel_net_lines": 36,
-      "used_code_net_lines": 274,
-      "total_code_limit": 800,
-      "hamel_stop_limit": 60
-    }
+    "adr": {
+      "path": "docs/adr/0064-s16-nested-initialization.md",
+      "status": "accepted",
+      "approval_date": "2026-12-21",
+      "revision": "v2"
+    },
+    "mapping_implemented": true,
+    "run_s16_script": {
+      "path": "reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py",
+      "lines": 332
+    },
+    "analyze_script": {
+      "path": "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py",
+      "lines": 142
+    },
+    "attempts": [
+      {
+        "name": "attempt1_code_bug",
+        "status": "INIT_FAILED",
+        "error": "ValueError broadcast shape (8,2,13)->(16,2,13) in _extend_gas before probe",
+        "elapsed_s": 0.231024584,
+        "formal_runs": 0,
+        "probe_runs": 0
+      },
+      {
+        "name": "attempt2_code_bug",
+        "status": "INIT_FAILED",
+        "error": "AttributeError 'ReactorState' object has no attribute 'n_free' in _board after probe",
+        "elapsed_s": 96.79900475,
+        "formal_runs": 0,
+        "probe_runs": 1
+      },
+      {
+        "name": "official_resume_from_saved_probe",
+        "status": "DAMPING_FAILED",
+        "reason": "没有使归一残差严格下降的可行步",
+        "elapsed_s": 254.479378334,
+        "formal_runs": 1,
+        "probe_runs": 0
+      }
+    ],
+    "budget": {
+      "hard_wall_limit_s": 10800.0,
+      "cumulative_wall_s": 351.509407668,
+      "prior_elapsed_s": 97.030029334,
+      "probe_runs": 1,
+      "start_precalc_calls": 1,
+      "production_precalc_total": 2,
+      "max_precalc": 40,
+      "formal_solve_calls": 1,
+      "max_formal_solves": 1
+    },
+    "probe": {
+      "elapsed_s": 96.778359709,
+      "t_ad_k": 971.5200104935304,
+      "t_init_k": 1073.0,
+      "d_bar_m": 0.0014156117297659592,
+      "d_sv_m": 0.0007512122302594349,
+      "geldart": "B",
+      "rho_p_kg_m3": 856.5565782547912,
+      "bed_intervals": 32,
+      "substeps": 2,
+      "feed_to_suspension": 0.6837977107138775,
+      "solids_mass_kg": [
+        0.2397036790851794,
+        0.23939041977236414,
+        0.24170588294613773,
+        0.24138211790649086,
+        0.24331182953977146,
+        0.24297767596528774,
+        0.24470452610352872,
+        0.24435979702648963,
+        0.24619797582447833,
+        0.24584188375619148,
+        0.24845207948505493,
+        0.24808244626665354,
+        0.253137937783645,
+        0.25274889207091344,
+        0.26566931064187943,
+        0.2652489382826117
+      ],
+      "volumes_m3": [
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.0070563116242739485,
+        0.005739133454409479,
+        0.003481113734641815
+      ],
+      "hover": [
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ]
+      ],
+      "free_absent": [
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      ],
+      "ejection_mass_flow": 0.23392575030254192,
+      "trajectory_summary": {
+        "max_segments": 32,
+        "max_time_s": 66567.85608982143,
+        "p99_time_s": 32870.023949769005
+      }
+    },
+    "launch_gate": {
+      "passed": true,
+      "dims": {
+        "n_bed": 16,
+        "n_free": 16,
+        "n_class": 7,
+        "n_species": 13
+      },
+      "shapes": {
+        "bed_gas": [
+          16,
+          2,
+          13
+        ],
+        "free_gas": [
+          16,
+          13
+        ],
+        "solids": [
+          [
+            16,
+            7
+          ]
+        ],
+        "fuel_feed_balance_index": 14,
+        "secondary_balance_index": 13,
+        "cell_division": "16×0.075 m + 16×0.14375 m"
+      },
+      "conservation": {
+        "bed_char_worst": 0.0,
+        "free_char_worst": 1.409485914761084e-16,
+        "free_ash_worst": 0.0,
+        "gas_worst": 0.0,
+        "free_gas_worst": 0.0
+      },
+      "inert_min_kg": 0.19031695321462075,
+      "ash_balance": {
+        "target": 0.0004940914990569147,
+        "initial": 0.116,
+        "E0": 0.0001566042285692319,
+        "E1": 0.18497219895738357,
+        "E": 0.0004940914990555009,
+        "w": 0.0018260757214935699,
+        "stop": "root",
+        "evaluations": 4,
+        "E_half": 0.09256440159454293,
+        "linearity": 1.6923769165842797e-11,
+        "diagnostic_evaluations": 1,
+        "subsolve_iterations": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "available_ash_kg_s": 0.0004940914990569147
+      },
+      "initial_residual_norm": {
+        "gas": 0.09606017651718259,
+        "solid": 14.937621354312487,
+        "energy": 0.6707483886150405
+      },
+      "initial_residual_max": 183505.5799852648,
+      "mapping_diagnostics_summary": {
+        "mask_entries": 51,
+        "mask_total_kg": 0.0,
+        "slot_absent_transfer_entries": 0
+      }
+    },
+    "start_precalc": {
+      "elapsed_s": 113.95805704200001,
+      "cell_division": "16×0.075 m + 16×0.14375 m",
+      "bottom_residual_kg_s": -0.07191142178252441,
+      "fuel_feed_balance_index": 14,
+      "ash_balance": {
+        "target": 0.0004940914990569147,
+        "initial": 0.116,
+        "E0": 0.0001566042285692319,
+        "E1": 0.18497219895738357,
+        "E": 0.0004940914990555009,
+        "w": 0.0018260757214935699,
+        "stop": "root",
+        "evaluations": 4,
+        "E_half": 0.09256440159454293,
+        "linearity": 1.6923769165842797e-11,
+        "diagnostic_evaluations": 1,
+        "subsolve_iterations": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "available_ash_kg_s": 0.0004940914990569147
+      }
+    },
+    "formal": {
+      "status": "DAMPING_FAILED",
+      "reason": "没有使归一残差严格下降的可行步",
+      "rounds": 1,
+      "iterations": 1,
+      "merit": 21.707081791837542,
+      "blocks": {
+        "gas": 0.2033832539240054,
+        "solid": 21.68197825099127,
+        "energy": 1.023647543390646,
+        "bottom": 7.207823122305416
+      },
+      "jacobian_ok": true,
+      "step_norm": 674.6741162831864,
+      "trials_total": 31,
+      "trials_rejected": 31,
+      "accepted_i_distribution": {},
+      "o2_rejections": 31,
+      "first_reject": {
+        "i": 0,
+        "step": 1.0,
+        "status": "reject",
+        "reason": "幂变量 s < 0（freeboard[b=0,geo=15].gas_outflow.gas.O2 = -1.100e-21）",
+        "merit": null,
+        "accepted": false,
+        "projected": 0,
+        "overshoot": 0.0
+      },
+      "last_reject": {
+        "i": 30,
+        "step": 9.313225746154785e-10,
+        "status": "reject",
+        "reason": "幂变量 s < 0（freeboard[b=3,geo=12].gas_outflow.gas.O2 = -1.141e-29）",
+        "merit": null,
+        "accepted": false,
+        "projected": 0,
+        "overshoot": 0.0
+      },
+      "root_cause": "parent A freeboard O2 outflows have exact zeros (cells 1,2) and all bed bubble O2 outflows are zero; ADR 0064 mapping copies zeros; O2 power variable s>=0 rejects all 31 damping trials; no O2 initial lower bound authorized in ADR 0064",
+      "elapsed_formal_s": 43.74292649899999
+    },
+    "terminal_checks": {
+      "executed": false,
+      "reason": "no converged solution"
+    },
+    "physical_results": null,
+    "analysis": {
+      "path": "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analysis.json",
+      "numeric_passed": false,
+      "physical_judgement_forbidden": true
+    },
+    "recommendation": "未取得合格数值解：首个阻断为 S16 嵌套起点 O2 幂变量零/单侧边界初值（31/31 试探 s<0 拒绝）。唯一下一步：另立求解手段 ADR 审查是否引入 O2 初值下界或等价确定性零边界初猜；本卡不重试、不补跑、不改映射/方程/容差。",
+    "commands": [
+      ".venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py  # attempt1/attempt2 code-bug attempts before formal run",
+      ".venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py --resume-probe  # official one formal S16 solve, reused 1 probe",
+      ".venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py  # exit code 1: failure diagnosis only"
+    ],
+    "script_note": "After the official run, unused imports/blank lines in run_s16.py and dead lines in analyze.py were removed for the 800-line code budget without changing executed logic; final line counts 332/142."
   },
   "deliverable_files": {
     "tests": "tests/test_t48_feed_cell_alignment_gate.py",
@@ -2016,11 +2539,11 @@
   "checks": {
     "tests_t48": {
       "command": ".venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py",
-      "result": "14 passed, 0 skipped"
+      "result": "17 passed, 0 skipped"
     },
     "default_tests": {
       "command": ".venv/bin/python -m pytest -q",
-      "result": "662 passed, 1 failed, 5 deselected",
+      "result": "665 passed, 1 failed, 5 deselected",
       "failure": "tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png; ModuleNotFoundError: pdfplumber (environment only)"
     },
     "citations": {
@@ -2037,5 +2560,18 @@
     "parent-child mapping conservation",
     "mask incompatibility allocation",
     "failure state forbids physical judgement"
-  ]
+  ],
+  "code_budget_final": {
+    "hamel_after_lines": 11146,
+    "hamel_net_vs_base": 53,
+    "hamel_stop_line": 60,
+    "hamel_total_limit": 11400,
+    "tests_lines": 273,
+    "run_s16_lines": 332,
+    "analyze_lines": 142,
+    "total_code_net": 800,
+    "total_code_limit": 800,
+    "run_s16_max": 360,
+    "analyze_max": 360
+  }
 }

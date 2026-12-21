@@ -236,3 +236,38 @@ def test_initial_recompute_uses_same_derived_index_and_release_spreads_along_tra
     assert dist.char_kg_s[0] > 0.0 and dist.char_kg_s[1] > 0.0
     assert dist.ash_kg_s[0] > 0.0 and dist.ash_kg_s[1] > 0.0
     assert sum(float(np.sum(flow)) for flow in dist.gas_mol_s.values()) > 0.0
+
+
+from pathlib import Path as PSPath
+
+
+def _stage_c(name):
+    import importlib.util
+    path = PSPath(__file__).resolve().parents[1] / "reports/t48-feed-cell-alignment-and-s16-grid-refinement" / name
+    spec = importlib.util.spec_from_file_location(f"t48_{name}", path)
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module); return module
+
+
+def test_stage_c_mapping_t0_transfer_and_mask_incompatibility():
+    run = _stage_c("run_s16.py")
+    pf = np.array([[1.0, 0.0]]); ph = np.array([[1.0, 0.0]]); absent = np.zeros((2, 2), bool); hover = np.zeros((2, 2), bool)
+    absent[1, 0] = True
+    free, hov, diag = run._alloc_free(pf, ph, absent, hover, np.array([1.0, 3.0]), "char")
+    assert free[1, 0] == 0.0 and free[0, 0] == 2.0 and hov.sum() == 0.0
+    assert diag["slot_absent_transfer_mass"][0]["mass_kg"] == pytest.approx(1.5) and diag["mask_incompatible_mass"]
+    zero, _h, _d = run._alloc_free(np.array([[0.0]]), np.array([[0.0]]), np.array([[True]]), np.array([[False]]), np.array([1.0, 2.0]), "ash")
+    assert zero.sum() == 0.0
+    with pytest.raises(run.InitError):
+        run._alloc_free(pf, ph, np.ones((2, 2), bool), np.zeros((2, 2), bool), np.array([1.0, 3.0]), "char")
+    assert run._extend_gas(np.zeros((8, 2, 13)), np.zeros((8, 13)), 16, 16, 13)[0].shape == (16, 2, 13)
+
+
+def test_nested_start_and_restart_are_mutually_exclusive():
+    from hamel.solver.driver import solve_case
+    with pytest.raises(AssemblyError):
+        solve_case("missing.json", "1", restart=(1, 1, 1), nested_start=(1, 1, 1))
+
+
+def test_failure_state_forbids_physical_judgement():
+    out = _stage_c("analyze.py").decide({"numeric_passed": False}, {}, {}, {})
+    assert out["category"] == "blocked" and "未取得合格数值解" in out["recommendation"]

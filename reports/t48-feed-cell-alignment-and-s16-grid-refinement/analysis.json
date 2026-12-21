@@ -1,0 +1,10 @@
+{
+ "converged": false,
+ "status": "DAMPING_FAILED",
+ "reason": "没有使归一残差严格下降的可行步",
+ "numeric_passed": false,
+ "first_block": {
+  "status": "DAMPING_FAILED",
+  "reason": "没有使归一残差严格下降的可行步"
+ }
+}

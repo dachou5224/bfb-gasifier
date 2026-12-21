@@ -6,8 +6,8 @@
 | 执行分支 / 起点 | `task/T48-feed-cell-alignment-and-s16-grid-refinement`；起点 `origin/main` `71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8`（PR #220 已合并） |
 | 物理基线 | PR #219 合并提交 `bbcd1071d8d574b7a3e12c7fdc385f6e96c24638`；开工前 `git diff bbcd107 origin/main -- hamel/` 为空 |
 | 日期 | 2026-12-21 |
-| 执行阶段 | **阶段 A（只读审计）已执行；阶段 B（修复 + 8+8 逐位回归）已执行；阶段 C 未执行**（2026-12-21 答案卷已明文批准并登记阶段 B 先于批准执行的程序偏差；ADR 0064 第 2 版仍待审查/批准，阶段 C 暂缓） |
-| 交付文件 | [`refs/hamel/answers/T48-feed-cell-alignment.md`](../../refs/hamel/answers/T48-feed-cell-alignment.md)、[`docs/adr/0064-s16-nested-initialization.md`](../../docs/adr/0064-s16-nested-initialization.md)、`hamel/solver/{frozen,precalc,initial,residual}.py`、`tests/test_t48_feed_cell_alignment_gate.py`、本目录 `ledger.json`、`report.md` |
+| 执行阶段 | **阶段 A（只读审计）已执行；阶段 B（修复 + 8+8 逐位回归）已执行；阶段 C 已执行：初始化通过，正式全炉求解 1 次失败（DAMPING_FAILED），仅作失败诊断**（2026-12-21 答案卷已批准并登记阶段 B 程序偏差；ADR 0064 第 2 版已批准 `accepted`，阶段 C 已解锁并按预算执行） |
+| 交付文件 | [`refs/hamel/answers/T48-feed-cell-alignment.md`](../../refs/hamel/answers/T48-feed-cell-alignment.md)、[`docs/adr/0064-s16-nested-initialization.md`](../../docs/adr/0064-s16-nested-initialization.md)、`hamel/solver/{frozen,precalc,initial,residual,driver}.py`、`tests/test_t48_feed_cell_alignment_gate.py`、本目录 `run_s16.py`、`analyze.py`、`analysis.json`、`ledger.json`、`report.md` |
 
 ## 0. 结论摘要
 
@@ -15,8 +15,8 @@
 2. **阶段 A 缺陷定位**：生产路径中影响 S16 对照的固定底格假设只有三处：`precalc.bed_downflow()` 把新鲜燃料质量固定加到 `[-1]`；`residual._Context._bed_enthalpy()` 把燃料进料焓固定加到床底格；`initial.recompute_flows()` 调用 `bed_downflow()` 时没有传进料格。其余床底 `[-1]`（排灰、一次风、底格焦炭、自由空间底格/顶格）按 ADR 0009/0014 与模型结构保留。另有既有报告/诊断脚本的固定 8 格切片，已登记，不在阶段 C 复用时直接套用。
 3. **阶段 B 修复**：复用 `_bounds()` 与 `feed_cell_index()` 派生燃料床区下标（全炉下标减 `n_free`，先判确属床区）；新预计算显式写入 `FrozenQuantities.fuel_feed_balance_index`（基准 8+8 → `7`，S16 几何 → `14`）；同一字段驱动两处 `bed_downflow()` 调用与 `_bed_enthalpy()` 的燃料焓项，一次风与排灰保持最底床格。字段缺失/None 的 8+8 历史快照保留原底格行为；细化网格缺字段、越界、bool/非整数或全炉/床区下标混用拒绝。
 4. **8+8 逐位回归通过**：改前（T47 合并版同机）冻结 A/C 参考；改后同输入重放。A/C 的原快照与补入显式格号 `7` 的等价副本分别以 `ledger=False/True` 重放，完整 `AssemblyResidual` 均与对应参考逐位一致；A/C 分别一次生产预计算（硬超时 600 s，实测 47.355 s／47.190 s），`FrozenQuantities` 全部 77 个旧字段按字段名/类型/形状/原始字节逐位一致，`bottom_residual_kg_s` 与五项 `REPORTED_KEYS` 逐位一致；唯一结构增量为 `fuel_feed_balance_index=7`（`int`）。旧整对象摘要未直接比较。
-5. **代码预算**：`hamel/` 11,093 → **11,129** 行，净增 **36** 行（新增 42、删除 6），超过 30 行目标 6 行，低于 60 行停止线与总量 11,400 上限。超目标原因：新增字段的历史快照兼容分支、显式整数/范围校验与几何派生 helper；未做无关注释/格式扩张。全卡代码合计净增 274 行（`hamel/` 36 + 专项测试 238），800 行上限剩余 **526 行**；`hamel/` 停止线剩余 **24 行**，阶段 C 须统筹控行。
-6. **阶段 C 未执行（暂缓）**：2026-12-21 目标所有者正式批准 `refs/hamel/answers/T48-feed-cell-alignment.md`，并登记**程序偏差**：阶段 B 在答卷明文批准前执行，违反 CHARTER §4.4 的先批后写顺序；现追认并保留阶段 A/B 成果、不重做。`docs/adr/0064-s16-nested-initialization.md` 按四点审查意见修订为第 2 版（`status: proposed`，未获批），阶段 C 按指示暂缓启动。ADR 未获批前未实现跨网格映射，未创建 `run_s16.py` / `analyze.py` 的映射或求解逻辑，未启动几何探查或 S16；阶段 C 计时 0 s、几何探查 0 次、生产预计算 0 次、正式全炉求解 0 次。S16 无任何物理对照/验收结论；首个阻断条件是 **ADR 0064 审批硬门未满足**，不是数值失败。
+5. **代码预算（全卡交付）**：阶段 B 后 `hamel/` 11,093 → 11,129（净增 36）；阶段 C 增加 `driver.py` 极简 `nested_start` 入口后 `hamel/` 为 **11,146** 行（全卡 `hamel/` 净增 **53**，仍在 60 行停止线内，总量 ≤11,400）。全卡代码合计净增 **800 行整**（`hamel/` 53 + 专项测试 273 + `run_s16.py` 332 + `analyze.py` 142，恰达 800 上限；`run_s16.py`/`analyze.py` 各自 ≤360）。未修改 `data/`、既有报告或已批准物理 ADR。
+6. **阶段 C 已执行并失败于首个内层牛顿步**：2026-12-21 答案卷获批准（并登记阶段 B 先于批准执行的程序偏差，保留 A/B 不重做）；ADR 0064 第 2 版获批准转 `accepted`，解锁阶段 C。几何探查 1 次、起点生产预计算 1 次、正式全炉求解 **1 次**（生产预计算总计 2 次 ≤40；累计墙钟 **351.51 s**，含代码缺陷排查前的探测/映射试跑 97.03 s，远低于 10800 s）。**初始化全部通过**（维数/形状/格号、父子几何、直接映射守恒、打包往返、灰平衡括号、有效域与起点残差可评价）；正式求解外层第 1 轮内层第 1 次迭代即 `DAMPING_FAILED`（「没有使归一残差严格下降的可行步」）：31/31 个阻尼试探全部因 O₂ 幂变量 `s < 0` 被拒绝（首个 `freeboard[b=0,geo=15].gas_outflow.gas.O2 = -1.100e-21`，末个 `freeboard[b=3,geo=12]...O2 = -1.141e-29`）。首个阻断是**内层牛顿在 O₂ 幂变量单侧边界 s≥0 上无可接受步**（父态 A 自由空间 O₂ 出流在若干格为精确 0、床气泡相 O₂ 出流全为 0；ADR 0064 未授权 O₂ 初值下界），不是映射守恒、容量、掩码、打包丢量或灰平衡失败。**没有数值解，未产出五组物理诊断、共同控制体对照或七项验收表；`analyze.py` 仅输出失败诊断并返回非零。** 唯一后续：为本卡之外的 S16 嵌套起点 O₂ 幂变量零边界初值处理另行起草/审查 ADR，不在本卡重试。
 7. **专项测试**：`pytest -q tests/test_t48_feed_cell_alignment_gate.py`：**14 passed, 0 skipped**。默认测试集、引用检查与 `git diff --check` 结果见 §6。
 
 ---
@@ -129,19 +129,36 @@
 
 ---
 
-## 3. 阶段 C：未执行（ADR 审批硬门，暂缓启动）
+## 3. 阶段 C：已执行（初始化通过，正式求解 1 次失败，仅失败诊断）
 
-- **程序偏差登记（2026-12-21）**：阶段 A 答卷提交后，阶段 B 的修复与 8+8 逐位回归在答卷明文批准前执行，属于 CHARTER §4.4 的先后顺序偏差。目标所有者已正式批准 `refs/hamel/answers/T48-feed-cell-alignment.md`，**保留阶段 A/B 修复与回归成果，不重做**；偏差与追认记录已写入答卷 §8、`docs/STATUS.md` 与 `ledger.json`。
-- **必要前提 1（已满足）**：`refs/hamel/answers/T48-feed-cell-alignment.md` 已获 2026-12-21 明文批准。
-- **必要前提 2（未满足，阶段 C 暂缓）**：`docs/adr/0064-s16-nested-initialization.md` 第 2 版仍为 `status: proposed`，**未获批**；目标所有者指示阶段 C 暂缓启动，ADR 按四点修订后重新提交审查：
-  1. 修正 §1/§5 启动门维数与字段：气相物种数 **13**、气相数组形状 **`(16,2,13)` / `(16,13)`**、固相 **`(16,7)` ×5（含床焦炭）**、二次风全炉下标 **13**、`cell_division` 取自 `result.reported`；
-  2. 重排 §2–§4：先延拓父态温度与逐相气相摩尔流、由父态各粒级床焦炭总量定粒径输入，再用 `initial=False` 探查细网格取得容量/轨迹/活动掩码，随后守恒分配固相库存并做正式起点预计算与复核；
-  3. §4.2（原 §3.4）在所有分支前统一处理 `T = 0` 防除零，并记录因子格无合法槽导致的跨子格质量转移 `slot_absent_transfer_mass`；
-  4. §7 明确 `nested_start` 与 `restart` 互斥，且固定 `phi_init = phi = 1.0`、`switching = False`、`gate_from = 2`、`switch_at = None`；同时登记剩余代码预算：全卡仅余 **526 行**（已用 274/800），`hamel/` 仅余 **24 行**到 60 行停止线（净增 36），阶段 C 需统筹控行。
-  ADR 仍固定：几何配对与格号、`initial=False` 几何探查前段、温度/气相/粒径输入与固相守恒分配、`T=0` 统一分支与掩码不兼容/跨子格转移记录、守恒误差分母与容限、打包往返门、细网格生产重算与首轮反馈来源/刷新时点、启动门 9 项、SolverConfig 实际上限、生产预计算次数上限（探查≤1、起点≤1、总生产 precalculate≤40）、180 min 单一累计硬墙钟、失败即停止与禁止重试/冷启动/延拓、终态核验与结果地位、独立 `nested_start` 起点接口（不标为已收敛 restart）。
-- **未做事项**：未实现跨网格映射；未创建 `reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py` 与 `analyze.py` 的映射/求解/分析逻辑；未启动 S16 几何探查；未运行任何细网格数值构造；未生成或读取 S16 出口。
-- **阶段 C 计数**：首次细网格数值构造次数 **0**；几何探查 **0**；生产预计算 **0**；正式全炉求解 **0**；累计墙钟 **0 s**；S16 数据 **无**；物理对照表/验收/机制判断 **未产出**。
-- **首个阻断条件**：ADR 0064 未批准、阶段 C 暂缓启动（非数值失败）。获准后，按修订 ADR 0064 在剩余代码预算（全卡 526 行、`hamel/` 24 行）内实现 `run_s16.py`/`analyze.py`，并在 180 min 单一预算内至多执行 1 次 S16；在此之前不越界。
+### 3.1 批准、预算与尝试记录
+
+- 答案卷 2026-12-21 已明文批准；答卷 §8 登记阶段 B 先于批准执行的 CHARTER §4.4 程序偏差，追认并保留 A/B 成果不重做。
+- ADR 0064 第 2 版 2026-12-21 获目标所有者批准，`status: accepted`；解锁约束：至多 1 次 S16 求解、180 min 单一硬墙钟、生产预计算 ≤40 次。
+- 执行脚本 `run_s16.py`（332 行）与 `analyze.py`（142 行）。试跑记录如实登记：
+  - attempt1：数组广播代码缺陷（`_extend_gas` 形状用错），在几何探查前停止（0.23 s，正式 0 次）。
+  - attempt2：几何探查 1 次成功（96.78 s），映射时 `parent` 体积桩代码缺陷导致停止（96.80 s，正式 0 次）；随后修复并以 `--resume-probe` 复用已保存的一次探查结果，未重复探查。
+  - 正式执行：几何探查沿用 attempt2 的 1 次结果；起点生产预计算 1 次（113.96 s）；正式全炉求解 1 次；累计墙钟 **351.51 s**（96.80 + 254.48 + 0.23），单一预算未超。正式运行 1 次、预计算总计 2 次，均无补跑/重试/换冷启动/延拓。
+
+### 3.2 几何探查（`initial=False`，1 次，96.78 s）
+
+- 细网格 `n_bed=n_free=16`、`n_class=7`；气相物种 13；Geldart B；`rho_p = 856.5566 kg/m³`；`d_bar = 1.415612e-3 m`、`d_sv = 7.512122e-4 m`；`T_ad = 971.520 K`（`T_init = 1073 K`）；`feed_to_suspension = 0.683798`。
+- 床层容量 `profile.solids_mass` 16 格均为正，范围 `0.2394–0.2657 kg`（总和 **3.962915 kg**）；自由空间真实体积（含锥段两格 `free 15=0.003481`、`free 14=0.005739 m³`）总和 **0.1080086 m³**；活动掩码 `hover[16×7]`（粒级 3 共 15 格、粒级 4 共 8 格悬停）与 `free_absent[16×7]` 全 0；最大段数 32、最大轨迹时间 66567.9 s、p99 32870.0 s。
+
+### 3.3 守恒映射、起点预计算与启动门（全部通过）
+
+- 父态 A `.scratch/t31` 温度常值延拓、逐相逐物种气相出流保留上界面通量；父态各粒级床焦炭总量 `[0.05394, 0.06009, 0.10602, 0.06409, 0.06600, 0.08057, 0.41008]`（合计 `0.840779 kg`）；16+16 自由空间与床区按几何配对。
+- 直接映射守恒最坏相对差：床焦炭 `0.0`、自由空间焦炭 `1.409e-16`、自由空间灰 `0.0`、气相上界面 `0.0`；打包往返全部 5 个固相数组逐分量 ≤1e-12（实际逐位一致）；掩码不兼容记录 51 项但受影响质量均为 `0.0 kg`，无 `slot_absent_transfer_mass`（0 项）；细自由格最大固体体积比 `0.01425 ≤ 1−ε_mf`。
+- 起点生产预计算（`previous=mapped`、`previous_release=None`、`previous_drain=0`、`previous_fine_share=None`、φ=1、闭合 A、全参数 1.0）：`cell_division = "16×0.075 m + 16×0.14375 m"`、`fuel_feed_balance_index = 14`、`secondary_balance_index = 13`、底格残差报告量 `-0.071911 kg/s`（仅报告，不要求过终态门）；灰平衡 `T = 4.940915e-4`、`E0 = 1.566042e-4`、`E1 = 1.849722e-1`、`E = 4.940915e-4`、`w_f = 1.826076e-3`（`E0 ≤ T ≤ E1` 成立）。
+- 启动门 9 项全部通过：维数/形状 `(16,2,13)`、`(16,13)`、5 个固相 `(16,7)`；格号 `fuel=14`、`secondary=13`、一次风/排灰床底 15；床格惰性物最小 `0.1903 kg ≥ 0`；状态/冻结/释放有限非负；有效域与起点残差可评价（三块归一残差：气 **0.09606**、固 **14.9376**、能 **0.67075**，原始最大绝对值 **183505.58**；不要求终态收敛门）。
+
+### 3.4 正式求解与首个阻断（失败诊断；禁止物理判读）
+
+- 正式全炉求解 **1 次**（`nested_start=(mapped_state, frozen_init, release_init)`；`nested_initial` 标记 `converged_restart=false, mapped_initial=true, phi_init=1.0, switching=false, gate_from=2, switch_at=null`）：外层第 1 轮、内层第 1 次迭代即 `DAMPING_FAILED`（`rounds=1, iterations=1`），原因「没有使归一残差严格下降的可行步」，总运行 43.74 s（正式段）。
+- 首个失败位置：内层第 1 次迭代、merit=21.7071（气 0.20338、固 21.6820、能 1.02365、底格 7.20782），差分雅可比可解（`jacobian_ok=true`），步长范数 674.67（最大分量自由空间顶格温度 225.07 K）；31 次阻尼试探（i=0…30，步长 1→9.31e-10）**全部 reject**，拒绝原因均为「幂变量 s < 0」，首个 `freeboard[b=0,geo=15].gas_outflow.gas.O2 = -1.100e-21`，末个 `freeboard[b=3,geo=12].gas_outflow.gas.O2 = -1.141e-29`；接受步数 0，O₂ 越界拒绝 31 次。
+- **根因定位**：父态 A 的自由空间 O₂ 出流在格 1、2 为精确 0（其余极小至 1e-15 量级），床区气泡相 O₂ 出流 8 格全为 0；按 ADR 0064 §2 逐相逐物种映射后，细网格这些槽位初值仍为 0；ADR 0064 固定规则未包含 O₂ 初值下界，首步任何负的 s 分量在 s≥0 定义域被拒，缩步无法得到可行且下降的试探点。该阻断为**内层牛顿 O₂ 幂变量零/单侧边界**，非映射守恒、容量、掩码不兼容、打包丢量、负惰性库存或灰平衡括号失败；正式运行次数已达 1 上限，按 ADR 0064 失败即停，禁止重试、补跑、冷启动或延拓。
+- **终态核验与物理判读未执行**：无收敛解，三块终态残差、外层对齐、床底、灰、非负、有效域、Corella、元素、总能量与 21.7 kW 均不进入通过判定；五组物理诊断量、共同控制体聚合、七项湿基验收对照、S16−A 偏差与分流判据均**不产出**（`analysis.json` 仅记录 `converged=false, numeric_passed=false, status=DAMPING_FAILED`；`analyze.py` 返回 1）。失败不得填入物理对照表，也不抹去阶段 B 已通过的修复回归。
+- **唯一下一步建议（任务卡 §5）**：未取得合格数值解，首个阻断已定位为 S16 嵌套起点 O₂ 幂变量零边界初值（父态零 O₂ 出流被精确映射）。后续应另立求解手段 ADR，审查是否参照 ADR 0060 第 2 项/ADR 0062(b) 为 S16 嵌套起点引入 O₂ 初值下界或等价确定性零边界初猜；在本卡内不重试、不改映射/方程/容差。
 
 ---
 
@@ -152,9 +169,9 @@
 | 阶段 A 只读审计 | 已执行 | 本文 §1；9/9 输入哈希；几何/调用表 |
 | 阶段 B 修复 + 8+8 回归 | 已执行并通过 | 本文 §2；`ledger.json`；专项测试 14 passed |
 | 答案卷 | **2026-12-21 已明文批准**（追认阶段 B 先于批准的偏差，保留 A/B 成果） | `refs/hamel/answers/T48-feed-cell-alignment.md` §8；`docs/STATUS.md` |
-| ADR 0064 | 第 2 版已按四点意见修订（`status: proposed`），待审查/批准；阶段 C 暂缓 | `docs/adr/0064-s16-nested-initialization.md` §8 |
-| 阶段 C S16 映射/探查/求解 | **未执行（暂缓）** | 本节；`ledger.json` `stage_C` |
-| 物理判读/验收对照 | **未执行（无数据）** | 任务卡禁止在审批前启动 |
+| ADR 0064 | **2026-12-21 第 2 版已批准（`accepted`）** | `docs/adr/0064-s16-nested-initialization.md` §8 |
+| 阶段 C S16 映射/探查/求解 | **已执行：初始化通过，正式求解 1 次失败（DAMPING_FAILED）** | 本文 §3；`analysis.json`；`ledger.json` `stage_C` |
+| 物理判读/验收对照 | **未执行（无收敛解，禁止物理判断）** | 任务卡 §5/§6；本文 §3.4 |
 
 ---
 
@@ -179,11 +196,11 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 专项测试 | `.venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py` | **14 passed**，0 skipped |
-| 默认测试集 | `.venv/bin/python -m pytest -q` | **662 passed, 1 failed, 5 deselected**（38.36 s）；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 无 `pdfplumber`（`ModuleNotFoundError: No module named 'pdfplumber'`），属环境缺件、与本卡无关；未安装依赖或改测试 |
+| 专项测试 | `.venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py` | **17 passed**，0 skipped |
+| 默认测试集 | `.venv/bin/python -m pytest -q` | **665 passed, 1 failed, 5 deselected**；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 无 `pdfplumber`（`ModuleNotFoundError: No module named 'pdfplumber'`），属环境缺件、与本卡无关；未安装依赖或改测试 |
 | 引用检查 | `.venv/bin/python tools/check_citations.py` | 退出码 **0**（无输出） |
 | 空白检查 | `git diff --check` | 退出码 0 |
-| `hamel/` 预算 | `bench.source_digest()` 行数/`git diff --numstat` | 11,093 → 11,129，净增 **36**（目标 ≤30，停止线 60，总量 ≤11,400；超目标原因已说明） |
+| 代码预算 | `bench.source_digest()` 行数/`git diff --numstat` | `hamel/` 11,093 → **11,146**，全卡 `hamel/` 净增 **53**（≤60 停止线、总量 ≤11,400）；全卡代码合计净增 **800**（hamel 53 + 测试 273 + `run_s16.py` 332 + `analyze.py` 142，上限 800） |
 | 其他禁区 | `git status` / `git diff --name-only` | `data/`、既有报告、已批准物理 ADR、`tools/` 零改动；仅四个允许的 `hamel/solver/` 文件、新测试、新答卷/ADR/本报告目录 |
 
 > 专项测试、默认测试、引用检查与 `git diff --check` 均已实际运行；唯一默认测试失败为既有 `pdfplumber` 环境缺件，已如实单列，不记为通过。
@@ -192,4 +209,6 @@
 
 ## 7. 唯一下一步建议
 
-答案卷已于 2026-12-21 明文批准（阶段 B 先于批准执行的程序偏差已登记追认，A/B 成果保留不重做）。当前唯一阻断转为 **ADR 0064 审批硬门**：阶段 C 按指示暂缓，待 `docs/adr/0064-s16-nested-initialization.md` 第 2 版独立审查并获批后，才在剩余预算（全卡代码 526 行、`hamel/` 24 行）内实现 `run_s16.py` 与 `analyze.py`，按 180 min 单一预算至多运行 1 次 S16；获得合格数值解与终态数值门前不给出任何 S16 验收或机制结论。不得据一次 S16 声称网格收敛或解唯一，也不得更换默认 8+8 网格。
+阶段 A/B 修复与逐位回归保留；阶段 C（S16）已按 ADR 0064 执行至预算上限：**初始化通过，正式全炉求解 1 次在外层第 1 轮内层第 1 步以 `DAMPING_FAILED` 停止**。首个阻断已定位为 **O₂ 幂变量零/单侧边界初值**（父态 A 的零 O₂ 出流按 ADR 0064 §2 被逐相逐物种精确映射，首步 31/31 阻尼试探因 s<0 被拒）。
+
+**唯一下一步**：另立求解手段 ADR，审查是否允许给 S16 嵌套起点引入 O₂ 初值下界（参照 ADR 0060 第 2 项/ADR 0062(b) 的 `1e-24 mol/s` 先例）或等价的确定性零边界初猜；在此之前不重试、不补跑、不换冷启动、不修改映射/方程/容差，也不据此次失败作任何物理对照、验收或机制结论。

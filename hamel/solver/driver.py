@@ -18,7 +18,7 @@ from hamel.properties import (
 )
 from hamel.properties.data import GAS_SPECIES, atomic_weight, atoms
 from hamel.kinetics.homogeneous import CORELLA_CHECK_K
-from hamel.solver.frozen import bounded_share, FreeboardDomainError, TrialNotEvaluable
+from hamel.solver.frozen import AssemblyError, bounded_share, FreeboardDomainError, TrialNotEvaluable
 from hamel.solver.inert_balance import ASH_RELATIVE_TOLERANCE
 from hamel.solver.sensitivity import bubble_balance_ratio, redirect_feedback
 from hamel.solver.gates import (
@@ -134,7 +134,7 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
     return SolveResult("NOT_CONVERGED", "外层超过 outer_round_limit", int(config.outer_round_limit), iterations, diagnostics=diagnostics, x=x)
 
 
-def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None, bed_exchange_factor: float = 1.0, wall_kw_bed_ratio: float = 1.0, r8_rate_scale: float = 1.0, restart=None) -> SolveResult:
+def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=None, config: SolverConfig | None = None, artifact_dir=None, bed_exchange_factor: float = 1.0, wall_kw_bed_ratio: float = 1.0, r8_rate_scale: float = 1.0, restart=None, nested_start=None) -> SolveResult:
     """第 1 关入口。绝热对照传 adiabatic=True：k_W = 0，初值不扣散热。
 
     config 是 SolverConfig 副本。缺省时用工况装配的默认配置。
@@ -142,7 +142,10 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     求解手段：CHARTER §5 的初值与延拓。缺省 restart 时路径与原先相同。
     wall_kw_bed_ratio 是诊断比值 k_W,bed/k_W,free，缺省 1.0 走均一 k_W 路径（ADR 0061）。
     r8_rate_scale 是 R8 反应进度的诊断乘子，缺省 1.0 走冻结速率（ADR 0063）。
+    nested_start 是 T48/S16 独立嵌套起点（ADR 0064），与 restart 互斥；固定 φ_init=φ=1.0、gate_from=2、switch_at=None。
     """
+    if restart is not None and nested_start is not None:
+        raise AssemblyError("restart 与 nested_start 互斥")
     assembled = assemble_case(path, case_id)
     config = assembled.solver if config is None else config
     physical = assembled.physical
@@ -151,10 +154,19 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     phi_init = min(case_phi, PHI_INIT_CAP)
     switching = phi_init != case_phi
     holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None, "exchange": []}
-    if restart is not None:
-        # 已在工况 φ 上的收敛态。不再走 φ_init = 0.3 的冷启动。CHARTER §5。
-        phi_init, switching = case_phi, False
-        state, frozen, release = restart
+    source = restart if restart is not None else nested_start
+    if source is not None:
+        if nested_start is not None:
+            if case_phi != 1.0 or nested_start[1].n_bed != 16 or nested_start[1].n_freeboard != 16 or nested_start[1].fuel_feed_index() != 14:
+                raise AssemblyError("nested_start 要求 16+16、fuel_feed_balance_index=14 且 φ=1.0")
+            try:
+                unpack_state(pack_state(nested_start[0], nested_start[1]), nested_start[1])
+            except Exception as exc:
+                raise AssemblyError(f"nested_start 状态形状或格号不符：{exc}") from exc
+            phi_init, switching = 1.0, False
+        else:
+            phi_init, switching = case_phi, False  # 已在工况 φ 上的收敛态。CHARTER §5。
+        state, frozen, release = source
         reaction, redirect = solid_feedback(state, frozen)
         holder.update(
             state=state, reaction=reaction, redirect=redirect, release=release,
@@ -297,6 +309,11 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     outcome = solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline, journal,
                             gate_from=3 if switching else 2, switch_at=2 if switching else None)
     outcome.diagnostics["initial"] = {**(holder.get("initial") or {}), "phi_init": phi_init, "phi": case_phi}
+    if nested_start is not None:
+        outcome.diagnostics["nested_initial"] = {
+            "converged_restart": False, "mapped_initial": True, "phi_init": 1.0, "switching": False,
+            "gate_from": 2, "switch_at": None, "cell_division": holder["records"][-1].reported.get("cell_division"),
+        }
     for row in outcome.diagnostics.get("rounds") or []:
         if row.get("round") == 1:
             row["phi_init"], row["phi"] = phi_init, case_phi
