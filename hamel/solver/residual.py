@@ -612,6 +612,7 @@ class _Context:
         downward = np.zeros(frozen.n_bed)
         leaving = np.zeros(frozen.n_bed)
         external = np.zeros(frozen.n_bed)
+        fuel_feed_index = frozen.fuel_feed_index()
         for cell in range(frozen.n_bed):
             temperature = float(state.bed_temperature_k[cell])
             gas = state.bed_gas_mol_s[cell, 0] + state.bed_gas_mol_s[cell, 1]
@@ -625,9 +626,10 @@ class _Context:
             if cell == frozen.n_bed - 1:
                 leaving[cell] = _stream_enthalpy(np.zeros(len(GAS_SPECIES)), float(frozen.drain_char_kg_s.sum()), frozen.drain_ash_kg_s, float(frozen.fuel_exit_bed_kg_s[cell].sum()), temperature, frozen)
                 external[cell] += _gas_enthalpy(frozen.primary_feed_mol_s, frozen.primary_temperature_k)
-                external[cell] += _fuel_enthalpy(float(frozen.fuel_feed_kg_s.sum()), frozen.fuel_feed_temperature_k, frozen)
             else:
                 leaving[cell] = _fuel_enthalpy(float(frozen.fuel_exit_bed_kg_s[cell].sum()), temperature, frozen)
+            if cell == fuel_feed_index:
+                external[cell] += _fuel_enthalpy(float(frozen.fuel_feed_kg_s.sum()), frozen.fuel_feed_temperature_k, frozen)
         return upward, downward, leaving, external
     def _free_enthalpy(self):
         frozen, state = self.frozen, self.state

@@ -130,6 +130,8 @@ class FrozenQuantities:
     wall_kw_bed_ratio: float = 1.0
     # 全炉统一的 R8 反应进度诊断乘子；1.0 时残差路径逐位不变。诊断限定：ADR 0063。
     r8_rate_scale: float = 1.0
+    # 新鲜燃料所在床区衡算下标（全炉下标减 n_free）。旧底格快照缺省 None 保留底格。T48。
+    fuel_feed_balance_index: int | None = None
     def __post_init__(self) -> None:
         n_bed = len(np.asarray(self.bed_pressure_pa))
         n_free = len(np.asarray(self.freeboard_pressure_pa))
@@ -235,6 +237,20 @@ class FrozenQuantities:
             if not np.isfinite(number) or number <= 0.0:
                 raise AssemblyError(f"{name} 必须是有限正数")
             object.__setattr__(self, name, number)
+        if self.fuel_feed_balance_index is not None or self.n_bed > 8:
+            object.__setattr__(self, "fuel_feed_balance_index", self.fuel_feed_index())
+    def fuel_feed_index(self) -> int:
+        """新鲜燃料所在床格。历史底格快照（字段缺失或 None、8+8 及以下）取最底床格。"""
+        index = getattr(self, "fuel_feed_balance_index", None)
+        if index is None:
+            if self.n_bed > 8:
+                raise AssemblyError("细化网格必须显式给出 fuel_feed_balance_index")
+            return self.n_bed - 1
+        if isinstance(index, bool) or not isinstance(index, (int, np.integer)):
+            raise AssemblyError("fuel_feed_balance_index 必须是整数衡算下标")
+        if not 0 <= int(index) < self.n_bed:
+            raise AssemblyError("fuel_feed_balance_index 超出床区")
+        return int(index)
     def _check_states(self) -> None:
         if self.hover_closure != "A":
             # 模型边界选择（敏感性）：ADR 0026 第 6 项、ADR 0038

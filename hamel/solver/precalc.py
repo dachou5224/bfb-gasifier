@@ -150,6 +150,7 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
     if fly_ash_fraction is not None:
         case.fly_ash_fraction = float(fly_ash_fraction)
     equilibrium = _equilibrium(case, adiabatic)
+    fuel_index = _fuel_feed_balance_index(case)
     t_ad = float(equilibrium.temperature)
     t_init = initial_temperature_k(t_ad)
     notes: list = []
@@ -195,7 +196,7 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
         state.freeboard_ash_free_kg[-1], previous_fuel_return_kg_s,
     ) + float(redirected_return_kg_s)
     loss, fuel_exit = (None, 0.0) if previous_release is None else bed_release_terms(previous_release, case.n_free)
-    down, residual = bed_downflow(upflow, case.fuel_kg_s, reaction, returned, previous_drain_kg_s, loss, fuel_exit)
+    down, residual = bed_downflow(upflow, case.fuel_kg_s, reaction, returned, previous_drain_kg_s, loss, fuel_exit, fuel_index)
     exchange_audit = None
     baseline_up = delta = None
     if bed_exchange_factor != 1.0:
@@ -214,7 +215,7 @@ def _precalculate(path, case_id, previous, reaction_solid_kg_s, previous_drain_k
         raise PrecalcError("几何存量扣去焦炭和未转化燃料后灰分为负")
     terms = _drain_terms(case, state, released, inert, masses, redirected_fuel_out_kg_s)
     drain_ash, drain_char = terms["ash"], terms["char"]
-    frozen = _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, transport, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u, wall_kw_bed_ratio, r8_rate_scale)
+    frozen = _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, transport, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u, wall_kw_bed_ratio, r8_rate_scale, fuel_index)
     # 床灰的细灰份额：首次预计算取燃料粒级 1 的质量分数，其后每次按 E(w) = φ·Ṁ_A 更新。
     # 惰性料衡算校正：ADR 0055 第 2、3 项。
     frozen = replace(
@@ -739,14 +740,20 @@ def freeboard_return_kg_s(b_free_bottom, char_free_kg, ash_free_kg, fuel_return_
     if coeff.shape != mobile.shape:
         raise PrecalcError("回落系数与自由空间存量的粒级不一致")
     return float(np.sum(coeff * mobile) + float(fuel_return_kg_s))
-def bed_downflow(up, fuel_feed_kg_s, reaction, returned, drain_kg_s, loss_kg_s=None, fuel_exit_kg_s=0.0):
+def bed_downflow(up, fuel_feed_kg_s, reaction, returned, drain_kg_s, loss_kg_s=None, fuel_exit_kg_s=0.0, fuel_index=None):
     """整体固体向下流。最底格排灰进入守恒残差，不改写 Ṁ_ab = 0。ADR 0009 第 2 项。
 
     反应汇减去床区干燥与热解的失重，外排加上随排灰离开的燃料。ADR 0053 第 1、2 项。
+    fuel_index 为新鲜燃料所在床格（None 为历史底格）；排灰始终在最底格。
     """
     upward = _column("up", up)
     added = np.zeros(upward.size)
-    added[-1] = float(fuel_feed_kg_s)
+    if fuel_index is None:
+        added[-1] = float(fuel_feed_kg_s)
+    else:
+        if isinstance(fuel_index, bool) or not isinstance(fuel_index, (int, np.integer)) or not 0 <= int(fuel_index) < upward.size:
+            raise PrecalcError("燃料进料所在床格下标无效")
+        added[int(fuel_index)] = float(fuel_feed_kg_s)
     leaving = np.zeros(upward.size)
     leaving[-1] = float(drain_kg_s) + float(fuel_exit_kg_s)
     reacted = np.zeros(upward.size) if reaction is None else _column("reaction", reaction)
@@ -835,6 +842,15 @@ def _release(case, state, flow, profile, packed, k_up, k_down, k_exit, group, no
         "ultimate_volatile_mass_fraction": float(case.physical.volatiles_mass_fraction_waf),
     }
     return result, inputs
+def _fuel_feed_balance_index(case) -> int:
+    """新鲜燃料所在床区衡算下标。全炉数组先排自由空间，必须确属床区。Source: Hamel Eq.2.6, S. 17"""
+    bottoms, tops = _bounds(case)
+    cell = feed_cell_index(float(case.physical.fuel_feed_height), bottoms, tops)
+    if cell < case.n_free:
+        raise PrecalcError("燃料口高度不在床区格内")
+    return int(cell - case.n_free)
+
+
 def _bounds(case):
     bed_top = case.n_bed * case.bed_cell_m
     free_dz, bed_dz = case.free_cell_m, case.bed_cell_m
@@ -901,7 +917,7 @@ def _drain_terms(case, state, released, inert, masses, redirected_fuel_out_kg_s:
     ash = (1.0 - fraction_phi) * available
     terms.update(ash=ash, char=ash / fraction * np.asarray(state.bed_char_kg[-1], dtype=float) / float(masses[-1]))
     return terms
-def _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, packed, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u, wall_kw_bed_ratio: float = 1.0, r8_rate_scale: float = 1.0):
+def _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, packed, theta, hover, absent, released, drain_ash, drain_char, bed_u, free_u, hover_u, wall_kw_bed_ratio: float = 1.0, r8_rate_scale: float = 1.0, fuel_index=None):
     hover_mask, absent_mask, arrays, theta_up, theta_down, _hover_slip, drift, migration_mu = packed
     bed, free = case.n_bed, case.n_free
     pyro_bed, pyro_free = _pyro_flows(released, bed, free)
@@ -944,6 +960,7 @@ def _frozen(case, state, flow, profile, share, coefficient, rho_p, k_up, down, p
         rho_p_kg_m3=rho_p, drain_char_kg_s=drain_char, drain_ash_kg_s=drain_ash, k_w_w_m2_k=coefficient,
         wall_kw_bed_ratio=wall_kw_bed_ratio,
         r8_rate_scale=r8_rate_scale,
+        fuel_feed_balance_index=fuel_index,
         bed_height_m=case.bed_cell_m, freeboard_height_m=case.free_cell_m, bed_diameter_m=case.bed_diameter_m,
         freeboard_diameter_m=case.free_diameter_m, epsilon_mf=case.epsilon_mf,
         particle_emissivity=emissivity, hover_closure=case.solver.hover_closure,

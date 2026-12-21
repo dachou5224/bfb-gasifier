@@ -95,6 +95,7 @@ def recompute_flows(state: ReactorState, frozen, context, reaction=None):
     down, closure = bed_downflow(
         up, context.case.fuel_kg_s, reaction, returned,
         float(drain_ash + np.sum(drain_char)), loss, fuel_exit,
+        frozen.fuel_feed_index(),
     )
     if factor != 1.0:
         base = np.array(down, dtype=float, copy=True)

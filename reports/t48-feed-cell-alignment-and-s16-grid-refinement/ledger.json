@@ -1,0 +1,2014 @@
+{
+  "task": "T48-feed-cell-alignment-and-s16-grid-refinement",
+  "branch": "task/T48-feed-cell-alignment-and-s16-grid-refinement",
+  "baseline": {
+    "pr219_commit": "bbcd1071d8d574b7a3e12c7fdc385f6e96c24638",
+    "origin_main_commit": "71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8"
+  },
+  "input_verification": {
+    "count": 9,
+    "all_ok": true,
+    "rows": [
+      {
+        "path": "data/cases/vtt_pressurized.json",
+        "expected": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+        "actual": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t31/state.npz",
+        "expected": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+        "actual": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t31/frozen.pkl",
+        "expected": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+        "actual": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t31/run.json",
+        "expected": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+        "actual": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t35/1x/release.pkl",
+        "expected": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+        "actual": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t40-hotstart/state.npz",
+        "expected": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+        "actual": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t40-hotstart/frozen.pkl",
+        "expected": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+        "actual": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t40-hotstart/run.json",
+        "expected": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+        "actual": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+        "status": "OK"
+      },
+      {
+        "path": ".scratch/t40-hotstart/release.pkl",
+        "expected": "731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792",
+        "actual": "731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792",
+        "status": "OK"
+      }
+    ]
+  },
+  "stage_A": {
+    "status": "executed_read_only",
+    "geometry": {
+      "baseline_8x8": {
+        "n_bed": 8,
+        "n_free": 8,
+        "bed_cell_m": 0.15,
+        "free_cell_m": 0.2875,
+        "fuel_feed_full_index": 15,
+        "fuel_feed_balance_index": 7,
+        "fuel_feed_interval_m": [
+          0.0,
+          0.15
+        ],
+        "primary_balance_index": 7,
+        "drain_balance_index": 7,
+        "secondary_full_height_m": 1.4875,
+        "secondary_balance_index": 6,
+        "secondary_interval_m": [
+          1.4875,
+          1.775
+        ],
+        "cone_height_m": 0.2875,
+        "cone_balance_index": 7,
+        "cone_interval_m": [
+          1.2,
+          1.4875
+        ]
+      },
+      "s16_16x16": {
+        "n_bed": 16,
+        "n_free": 16,
+        "bed_cell_m": 0.075,
+        "free_cell_m": 0.14375,
+        "fuel_feed_full_index": 30,
+        "fuel_feed_balance_index": 14,
+        "fuel_feed_interval_m": [
+          0.075,
+          0.15
+        ],
+        "primary_balance_index": 15,
+        "drain_balance_index": 15,
+        "secondary_full_height_m": 1.4875,
+        "secondary_balance_index": 13,
+        "secondary_interval_m": [
+          1.4875,
+          1.63125
+        ],
+        "cone_height_m": 0.2875,
+        "cone_balance_indices": [
+          15,
+          14
+        ],
+        "cone_interval_m": [
+          1.2,
+          1.4875
+        ]
+      },
+      "pairing": "coarse i <-> fine 2i (upper), 2i+1 (lower)",
+      "source_hierarchy": "bed 1.2 m, freeboard 2.3 m, diameters 0.15/0.25 m: Hamel S.132-133 citing Kurkela Table 3 p.5; 8+8, cone lowest freeboard cell 0.2875 m, secondary 1.4875 m: ADR 0014 B derived; fuel height 0.12 m: Kurkela p.5-6 cited, ADR 0005; S16 cell heights: ADR 0039 sec.2 / tools/campaign.py overlay; cone height not scaled in S16."
+    },
+    "calls_and_sources": {
+      "release_feed_index": [
+        "hamel/pyrolysis/release.py:65 feed_cell_index",
+        "release.py:121/175"
+      ],
+      "bounds": [
+        "hamel/solver/precalc.py:854 _bounds",
+        "_fuel_feed_balance_index precalc.py:845",
+        "_initial_tar precalc.py:580",
+        "_release precalc.py:803/828"
+      ],
+      "downflow": [
+        "precalc.py:743 bed_downflow",
+        "precalc.py:83 downward_mass_flow",
+        "_precalculate precalc.py:150/199",
+        "initial.py:70/95 recompute_flows"
+      ],
+      "drain_release_terms": [
+        "precalc.py:791 bed_release_terms",
+        "precalc.py:884 _drain_terms"
+      ],
+      "primary_secondary": [
+        "precalc.py:472 _secondary_index",
+        "precalc.py:1023 _primary_vector",
+        "residual.py:269-270 feed_s/feed_b[-1]",
+        "residual.py:280 secondary_balance_index"
+      ],
+      "enthalpy": [
+        "residual.py:609 _bed_enthalpy",
+        "residual.py:362 energies",
+        "driver.py:_streams"
+      ],
+      "freeboard_interface": [
+        "residual.py:634 _free_enthalpy",
+        "residual.py:366-367 bed/free coupling"
+      ],
+      "inventory_transport": [
+        "release.py:223 _feed_sources",
+        "release.py:251 _two_inventories",
+        "release.py:395 _state_flows"
+      ]
+    },
+    "fixed_8_or_bottom_assumptions_found": [
+      "Pre-existing production bug (fixed in Stage B): precalc.bed_downflow added fuel to [-1]; residual._bed_enthalpy added fuel enthalpy at n_bed-1; initial.recompute_flows called bed_downflow without feed index.",
+      "Generic production paths verified: _bounds, _initial_tar, _drain_terms (drain bottom by design), bed_release_terms (bottom exit by design), _free_volume (cone via section_volume_m3), _secondary_index, _primary_vector (primary bottom by design), _bed_enthalpy/freeboard interface generic except fuel enthalpy fixed.",
+      "Report/tools only fixed-8 assumptions (not used as S16 production/analysis): T33 replay FOCUS/range(8); T46 replay SEGMENTS/MOLE_SEGMENTS/range(8); T41 replay segments fixed indices; T42/T42b/T35/T36/T37/T38 fixed bed7/free6 slices; tools/precheck_hover.py CELL_LENGTH_M=0.2875 and np.full(8,...); tools/initial_solids_diagnostic.py and tools/alternation_diagnostic.py call bed_downflow without fuel index (legacy bottom, 8+8 only). Stage C analyze.py must implement generic physical-height control volumes and must not reuse fixed-8 slices."
+    ],
+    "out_of_scope_defect_affecting_comparison": "none found in production 8+8 path; fixed-8 report tools recorded and excluded from S16 analysis"
+  },
+  "stage_B": {
+    "status": "executed",
+    "baseline_source_sha": "22be43155b869814829da96502082dbc85216d639a91235ea7d265796b641eab",
+    "baseline_hamel_total_lines": 11093,
+    "baseline_commit": "71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8",
+    "baseline_environment": {
+      "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+      "executable": "/Users/liuzhen/AI-projects/bfb-gasifier/.venv/bin/python",
+      "platform": "macOS-26.7.1-arm64-arm-64bit",
+      "machine": "arm64",
+      "processor": "arm",
+      "node": "liuzhendeMacBook-Pro-3.local",
+      "cpu_count": 15,
+      "numpy": "1.23.5",
+      "scipy": "1.10.1",
+      "blas_config": "openblas64__info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nblas_ilp64_opt_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nopenblas64__lapack_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None), ('HAVE_LAPACKE', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nlapack_ilp64_opt_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None), ('HAVE_LAPACKE', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nSupported SIMD extensions in this NumPy install:\n    baseline = NEON,NEON_FP16,NEON_VFPV4,ASIMD\n    found = ASIMDHP\n    not found = ASIMDDP,ASIMDFHM",
+      "thread_env": {
+        "OPENBLAS_NUM_THREADS": null,
+        "OMP_NUM_THREADS": null,
+        "MKL_NUM_THREADS": null,
+        "VECLIB_MAXIMUM_THREADS": null,
+        "BLAS": null
+      }
+    },
+    "baseline_summary": {
+      "A": {
+        "unknown_count": 518,
+        "closure": "A",
+        "residual_plain": {
+          "type": "AssemblyResidual",
+          "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+          "canonical_bytes": 116647,
+          "class_name": "hamel.solver.residual.AssemblyResidual",
+          "field_count": 28
+        },
+        "residual_ledger": {
+          "type": "AssemblyResidual",
+          "sha256": "3a7cf8161559cbadd37382fddf2fe7d26084902b3a16832110e491844cd96061",
+          "canonical_bytes": 223570,
+          "class_name": "hamel.solver.residual.AssemblyResidual",
+          "field_count": 28
+        },
+        "precalc": {
+          "status": "OK",
+          "elapsed_s": 47.325198709000006,
+          "field_names": [
+            "diameter_m",
+            "bed_pressure_pa",
+            "freeboard_pressure_pa",
+            "k_auf_per_s",
+            "m_dot_ab_kg_s",
+            "geometric_mass_kg",
+            "k_bd_per_s",
+            "v_bubble_exchange_m3",
+            "v_suspension_m3",
+            "v_bubble_m3",
+            "v_freeboard_m3",
+            "primary_feed_mol_s",
+            "feed_to_suspension",
+            "primary_temperature_k",
+            "secondary_feed_mol_s",
+            "secondary_temperature_k",
+            "secondary_balance_index",
+            "pyro_bed_mol_s",
+            "pyro_freeboard_mol_s",
+            "char_gen_bed_kg_s",
+            "char_gen_free_kg_s",
+            "char_gen_hover_kg_s",
+            "ash_gen_bed_kg_s",
+            "ash_gen_free_kg_s",
+            "ash_gen_hover_kg_s",
+            "fuel_bed_kg",
+            "fuel_up_bed_kg_s",
+            "fuel_down_bed_kg_s",
+            "fuel_exit_bed_kg_s",
+            "fuel_up_free_kg_s",
+            "fuel_down_free_kg_s",
+            "fuel_feed_kg_s",
+            "fuel_formation_j_per_kg",
+            "fuel_heat_capacity_j_per_kg_k",
+            "fuel_feed_temperature_k",
+            "hover",
+            "free_absent",
+            "a_free_per_s",
+            "a_hover_per_s",
+            "b_free_per_s",
+            "b_hover_per_s",
+            "theta",
+            "ejection_to_free",
+            "ejection_to_hover",
+            "u_r_bed_m_s",
+            "u_r_freeboard_m_s",
+            "u_r_hover_m_s",
+            "rho_p_kg_m3",
+            "drain_char_kg_s",
+            "drain_ash_kg_s",
+            "k_w_w_m2_k",
+            "bed_height_m",
+            "freeboard_height_m",
+            "bed_diameter_m",
+            "freeboard_diameter_m",
+            "epsilon_mf",
+            "particle_tolerance_w",
+            "particle_max_iterations",
+            "coupling_tolerance_k",
+            "coupling_max_iterations",
+            "particle_emissivity",
+            "hover_closure",
+            "serio_frequency_per_s",
+            "serio_activation_j_mol",
+            "corella_high_temperature",
+            "c_up_per_s",
+            "c_down_per_s",
+            "theta_up",
+            "theta_down",
+            "drift_hover_per_s",
+            "drift_free_per_s",
+            "migration_mu_per_s",
+            "fly_ash_fraction",
+            "bed_ash_fine_share",
+            "ash_target_kg_s",
+            "wall_kw_bed_ratio",
+            "r8_rate_scale"
+          ],
+          "field_digests": {
+            "diameter_m": {
+              "type": "ndarray",
+              "sha256": "23c6d1eaeb0331af2cf84e2e12a6ad062a0773920a060d16306c223e4e7c68d0",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "bed_pressure_pa": {
+              "type": "ndarray",
+              "sha256": "9e17d5a44ed0d69bcc38d088a392a99473d83a7610c98164fb59fb435e2cf65e",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "freeboard_pressure_pa": {
+              "type": "ndarray",
+              "sha256": "9e17d5a44ed0d69bcc38d088a392a99473d83a7610c98164fb59fb435e2cf65e",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "k_auf_per_s": {
+              "type": "ndarray",
+              "sha256": "ee4be1cb0846b883c2b85a1876ad736a07db2ce8b9118edace59115dacd3435e",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "m_dot_ab_kg_s": {
+              "type": "ndarray",
+              "sha256": "4eebc3f84633183884826c3e3e68b465aadf1186dc32c8b9dc24d1b0c9f81033",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "geometric_mass_kg": {
+              "type": "ndarray",
+              "sha256": "a60ef28ddb32e34759378a69cc0d4ab8e171da91427e67fce0f143acf5ef9c3d",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "k_bd_per_s": {
+              "type": "ndarray",
+              "sha256": "582ad3a51a9af4f4e10a489bcea13e2fb73fa48a1e86390ba720ad07f34f5fd5",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_bubble_exchange_m3": {
+              "type": "ndarray",
+              "sha256": "2a4d3e372a8b957f095db65fad2c6bcd08af50254ce77c17dcdcab1656ddc328",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_suspension_m3": {
+              "type": "ndarray",
+              "sha256": "cf51119233916f96e2f6fbce77d90ce3a2dded7fe1445b5a597726d2ce467004",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_bubble_m3": {
+              "type": "ndarray",
+              "sha256": "2a4d3e372a8b957f095db65fad2c6bcd08af50254ce77c17dcdcab1656ddc328",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_freeboard_m3": {
+              "type": "ndarray",
+              "sha256": "24850dba78064ee8550785bb5898190ffb4d18f655a58b2753091ec0800c00ec",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "primary_feed_mol_s": {
+              "type": "ndarray",
+              "sha256": "9da62dc58e10f4010bf9a2efd6f5c8dd35c70f6b1d7c4be8164b1aee68d3cfe8",
+              "canonical_bytes": 119,
+              "dtype": "float64",
+              "shape": [
+                13
+              ]
+            },
+            "feed_to_suspension": {
+              "type": "float",
+              "sha256": "747ab38fa9d9e8d15dc313a41b79e89f7e7b9b0272b42e07dfac0941c7c7ece4",
+              "canonical_bytes": 9
+            },
+            "primary_temperature_k": {
+              "type": "float",
+              "sha256": "f1b2df22ecc14b8d558dcfcad61b8da336e22c63844abf296168aabf1507e66c",
+              "canonical_bytes": 9
+            },
+            "secondary_feed_mol_s": {
+              "type": "ndarray",
+              "sha256": "3b5261a8bd259053d5bf5499630a80649441eb02cd3f1e7022e87d676ee0175e",
+              "canonical_bytes": 119,
+              "dtype": "float64",
+              "shape": [
+                13
+              ]
+            },
+            "secondary_temperature_k": {
+              "type": "float",
+              "sha256": "2a14a09d5fa28f22c8e3e222fc5fca8a7d7e94677858e5f51b943a016d16968a",
+              "canonical_bytes": 9
+            },
+            "secondary_balance_index": {
+              "type": "int",
+              "sha256": "0d739cba55a184d57bf2efac83a47b85209dac8e0733544a0c6847811d26ac28",
+              "canonical_bytes": 3
+            },
+            "pyro_bed_mol_s": {
+              "type": "ndarray",
+              "sha256": "a7d5423e614206800b7c370cb680f9272f27b1fa44de0dccff3b8b844db3f9a7",
+              "canonical_bytes": 849,
+              "dtype": "float64",
+              "shape": [
+                8,
+                13
+              ]
+            },
+            "pyro_freeboard_mol_s": {
+              "type": "ndarray",
+              "sha256": "59cedb784219518eb6a5a28283fac27c02e8f4134bd63578b198bce2f9cdd078",
+              "canonical_bytes": 849,
+              "dtype": "float64",
+              "shape": [
+                8,
+                13
+              ]
+            },
+            "char_gen_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "5512a3f1b19d798e9572ba4dbe5b432adac10589165d2d90858469cb5a896fd4",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "char_gen_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "168f1f5d940bbdce16613a3d23c1c8e56edccf43df28c14cbc0cf0c4c025f9dd",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "char_gen_hover_kg_s": {
+              "type": "ndarray",
+              "sha256": "866481bf3449fd0cf82528920e887f16b9ebdaee098cd11d2d019c741844288a",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ash_gen_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "5facae338dc725ad2a538ad20aa2124ada7b9989b17c8bfe04930f3a02ca44c2",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ash_gen_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "5b9398f9e0bf8bad78111dec9ac04df12755def8b2adcc7fbadb7fbbbb0b5a9c",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ash_gen_hover_kg_s": {
+              "type": "ndarray",
+              "sha256": "245979a3563cf573a404589390e556e86de072c8eed523ca03f2bd2691d1563f",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_bed_kg": {
+              "type": "ndarray",
+              "sha256": "82df68bb6d29f7710b9c297aa44f1b0682ec2c41623e20174c3a318493ae0f0b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_up_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "daf8088c2cf32702a5510b75b4f62bbe226e1fda2ddee0a54943d6c49013b1dc",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_down_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "0034102ec37f3f8e739a63bbde71e921f5d46d6baed90cd55cc7dd8b67515ed7",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_exit_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_up_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "6afc1c680d4be32252b48b55fb1cebd23d77103e316a3354fe11d3b5ef91c00b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_down_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "0dba7613bdd442e1270145ff4368ca973a01be3c64003ec015a3e2f60a749cc5",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_feed_kg_s": {
+              "type": "ndarray",
+              "sha256": "31fa4cfeb448b02a2b96d27e05c06797835e2731fec1570d9ae0664479ea3d48",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "fuel_formation_j_per_kg": {
+              "type": "float",
+              "sha256": "ce370cc3a577649892414ff3a81c39eb7470ac233a37b8ad9cfd4d268016e4f9",
+              "canonical_bytes": 9
+            },
+            "fuel_heat_capacity_j_per_kg_k": {
+              "type": "float",
+              "sha256": "5d7c83ae971f781bc64dbdc874874b8e06f3ff664656c8ed5481d903f53fdd5f",
+              "canonical_bytes": 9
+            },
+            "fuel_feed_temperature_k": {
+              "type": "float",
+              "sha256": "474be093c095a9d326cdab02e9c8cf570970876c858fd8d93dbf3f1ad48201c8",
+              "canonical_bytes": 9
+            },
+            "hover": {
+              "type": "ndarray",
+              "sha256": "777b17cb07f46fa8963fbb7ab0b4f0ab03405484f2f99bf2f17c48d01d0097ba",
+              "canonical_bytes": 71,
+              "dtype": "bool",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "free_absent": {
+              "type": "ndarray",
+              "sha256": "152673711d230130255f4c046c0d987f0f24e5c3f1be89386147c3e680a42820",
+              "canonical_bytes": 71,
+              "dtype": "bool",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "a_free_per_s": {
+              "type": "ndarray",
+              "sha256": "737bdf78bf95f2e15926e5187121c7f8feec3cd3a98f402d6d004e8f09975632",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "a_hover_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "b_free_per_s": {
+              "type": "ndarray",
+              "sha256": "5d919823089b6b90582fb72556fef31338b478a4976b985c9c7a9715e8e1792a",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "b_hover_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "theta": {
+              "type": "ndarray",
+              "sha256": "5feb236edbb0e1b8c3e96a2e2266f264dbc057bf3784842de75b8864fa8f3713",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ejection_to_free": {
+              "type": "ndarray",
+              "sha256": "8e637a1793f01ea0930cd6c11c698e05837590a5166cb9b275e5c171d60e10d8",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "ejection_to_hover": {
+              "type": "ndarray",
+              "sha256": "3c1a44571c5c1b03957c2d5cfc1bf11c7c5a5e0c3ef10e4534d17839e4a35b74",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "u_r_bed_m_s": {
+              "type": "ndarray",
+              "sha256": "17f9501da8d470dcfeba7f702764cd903304664a5bc894c4eb2d164885772379",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "u_r_freeboard_m_s": {
+              "type": "ndarray",
+              "sha256": "8f7e6b4dc91300afd2c21802249e663225cc73613d021726ea7c9710367da28b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "u_r_hover_m_s": {
+              "type": "ndarray",
+              "sha256": "7dd5dd92c0221c14e55b79bfa4d7770b2ba101f17a215c3578590997a287a885",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "rho_p_kg_m3": {
+              "type": "float",
+              "sha256": "c9079770e2937932437807dd4955b655f1c881eed345b425d68b4e15b86fb84d",
+              "canonical_bytes": 9
+            },
+            "drain_char_kg_s": {
+              "type": "ndarray",
+              "sha256": "3c1a44571c5c1b03957c2d5cfc1bf11c7c5a5e0c3ef10e4534d17839e4a35b74",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "drain_ash_kg_s": {
+              "type": "float",
+              "sha256": "a45bff2be728c2a3bc8f717d63cf960b042edc6fed969d538c8fe87434b5b636",
+              "canonical_bytes": 9
+            },
+            "k_w_w_m2_k": {
+              "type": "float",
+              "sha256": "354f4bfcab60ba30fce78b56ce21b89c83d02271d3f3e0c00142efb2f36cc28f",
+              "canonical_bytes": 9
+            },
+            "bed_height_m": {
+              "type": "float",
+              "sha256": "188a6d5da97e0bbbe67fd3223d804375495a63feb75c9d5b6fe31d51b831392c",
+              "canonical_bytes": 9
+            },
+            "freeboard_height_m": {
+              "type": "float",
+              "sha256": "1a4196c33f0033c1bd5aaf24cf3ab8143b4f61299ca417b2ff2a559e06e448ea",
+              "canonical_bytes": 9
+            },
+            "bed_diameter_m": {
+              "type": "float",
+              "sha256": "188a6d5da97e0bbbe67fd3223d804375495a63feb75c9d5b6fe31d51b831392c",
+              "canonical_bytes": 9
+            },
+            "freeboard_diameter_m": {
+              "type": "float",
+              "sha256": "40cb49254c5b1a11a968d10c8758afe8e27c14da47cd82d1b3dc94a281ae1db9",
+              "canonical_bytes": 9
+            },
+            "epsilon_mf": {
+              "type": "float",
+              "sha256": "bcb533ec297b6a5bbbf415d1fae88810d52e72c3593312d7e397f45aba5baf98",
+              "canonical_bytes": 9
+            },
+            "particle_tolerance_w": {
+              "type": "float",
+              "sha256": "25e2ebd35a8412a282b28e4662390660e461e3340febc0abf37372b5b7bab0c4",
+              "canonical_bytes": 9
+            },
+            "particle_max_iterations": {
+              "type": "int",
+              "sha256": "4bbef511586f2d32ffcf2f2d9019b112e572f5afd6b3e0bf17ca33613f203a85",
+              "canonical_bytes": 4
+            },
+            "coupling_tolerance_k": {
+              "type": "float",
+              "sha256": "e71c33b9b42a053451c7d1704b24f1c6b89dbb809cd6b4e1ccb07ca96da9ee92",
+              "canonical_bytes": 9
+            },
+            "coupling_max_iterations": {
+              "type": "int",
+              "sha256": "733c3d8759b54896ebaecda568a834a9118621a0ea00b760b2763804dfc7b3f1",
+              "canonical_bytes": 4
+            },
+            "particle_emissivity": {
+              "type": "float",
+              "sha256": "66b5b8c33567c8f77a5107b14060fff8f8f93dc1d3f43b238caff2783622f30d",
+              "canonical_bytes": 9
+            },
+            "hover_closure": {
+              "type": "str",
+              "sha256": "8390e8bdf86fdfff52c3909f57916373c61b643301739aabb80b399f0a0b3127",
+              "canonical_bytes": 4
+            },
+            "serio_frequency_per_s": {
+              "type": "float",
+              "sha256": "81853f3531270d3cfbec0a3d397cd0377c9cb31711055d38d0f8f6cc5bd587ba",
+              "canonical_bytes": 9
+            },
+            "serio_activation_j_mol": {
+              "type": "float",
+              "sha256": "51b2a3ae32aaa463fcd219d6791a8369df5f2fea00a45c205cd8777baf7d43c4",
+              "canonical_bytes": 9
+            },
+            "corella_high_temperature": {
+              "type": "str",
+              "sha256": "5ffd58a645fba1b97177a9ec21300d5b28748d919caca79ebc3114f7175fa2ce",
+              "canonical_bytes": 15
+            },
+            "c_up_per_s": {
+              "type": "ndarray",
+              "sha256": "a76e009683633b06f6aa12c2fde7d82c192fd3b123da5cc2f1585533cb9e4d91",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "c_down_per_s": {
+              "type": "ndarray",
+              "sha256": "8e74af3ddf9932ca7b4d2d09d9770cb447252d15e4d7378853059641dc975721",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "theta_up": {
+              "type": "ndarray",
+              "sha256": "8ea021980cf174ef25fa91edfb1adb89e1368f3d7421531cc141e369717c46b2",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "theta_down": {
+              "type": "ndarray",
+              "sha256": "f1f1b56ff531ecbc7db1e25935038e8c4ce12c32edb71a37f8af0ef2e7a90101",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "drift_hover_per_s": {
+              "type": "ndarray",
+              "sha256": "94fd53ed5c3fbe694a9adcf4e2f327aa451490adf967f0f4cb84d1bc6d30a95b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "drift_free_per_s": {
+              "type": "ndarray",
+              "sha256": "ac5a89eb402ca35e6422ebf080cb142bec687766e29f4efe22dde06b100d445b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "migration_mu_per_s": {
+              "type": "ndarray",
+              "sha256": "701caa3155cc080a92a685d06a367fa8915d7eb8605413733b82218620af9696",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fly_ash_fraction": {
+              "type": "float",
+              "sha256": "51af69ddbd70d5e059b525219907e53939d4a4a92747901f5eeba7561d31f19a",
+              "canonical_bytes": 9
+            },
+            "bed_ash_fine_share": {
+              "type": "float",
+              "sha256": "91b961f8a79bad59c47542a21065667cb859994ee104b5fae4c8fc71151ceb8f",
+              "canonical_bytes": 9
+            },
+            "ash_target_kg_s": {
+              "type": "float",
+              "sha256": "62a4f8e6ff5b540f3caf9bccdac6af986c1aa119d5b03648b095b494efd1c71f",
+              "canonical_bytes": 9
+            },
+            "wall_kw_bed_ratio": {
+              "type": "float",
+              "sha256": "51af69ddbd70d5e059b525219907e53939d4a4a92747901f5eeba7561d31f19a",
+              "canonical_bytes": 9
+            },
+            "r8_rate_scale": {
+              "type": "float",
+              "sha256": "51af69ddbd70d5e059b525219907e53939d4a4a92747901f5eeba7561d31f19a",
+              "canonical_bytes": 9
+            }
+          },
+          "fields": {
+            "bottom_residual_kg_s": {
+              "type": "float",
+              "sha256": "207404fdcb22feb0b25580c2aec0fa6580c695050e7e5ec51fa0b81096eb1de3",
+              "canonical_bytes": 9
+            },
+            "reported.reference_return_share": {
+              "type": "ndarray",
+              "sha256": "094509cba3462cd1122229246e0e785a40f962ebbbd349e05b3cd3703b8d1919",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.reference_elutriation_share": {
+              "type": "ndarray",
+              "sha256": "222a38e42f590b62363b96ed2e806bc6664efef15089e7ee52ba00d8ab5f7c51",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.trajectory": {
+              "type": "dict",
+              "sha256": "68624e6f86d2e7af52e0a67d2294461c1ceee5775b0327bf829a5a1a80b46e0e",
+              "canonical_bytes": 923
+            },
+            "reported.hover_drift": {
+              "type": "dict",
+              "sha256": "d7a672d256d4dbe4308afa73de7550557233422c404c2867824d1f8eff13d599",
+              "canonical_bytes": 58558
+            },
+            "reported.ash_balance": {
+              "type": "dict",
+              "sha256": "3be43dd0e6150c7479571cc386673b88e0ffe894aa7a4cd631318779d9742042",
+              "canonical_bytes": 284
+            }
+          }
+        }
+      },
+      "C": {
+        "unknown_count": 496,
+        "closure": "C",
+        "residual_plain": {
+          "type": "AssemblyResidual",
+          "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+          "canonical_bytes": 112269,
+          "class_name": "hamel.solver.residual.AssemblyResidual",
+          "field_count": 28
+        },
+        "residual_ledger": {
+          "type": "AssemblyResidual",
+          "sha256": "efbd103071f4bcdf4feb611348dd02548f7a28f6237d735adcf88146f502dca6",
+          "canonical_bytes": 212658,
+          "class_name": "hamel.solver.residual.AssemblyResidual",
+          "field_count": 28
+        },
+        "precalc": {
+          "status": "OK",
+          "elapsed_s": 46.512635917000004,
+          "field_names": [
+            "diameter_m",
+            "bed_pressure_pa",
+            "freeboard_pressure_pa",
+            "k_auf_per_s",
+            "m_dot_ab_kg_s",
+            "geometric_mass_kg",
+            "k_bd_per_s",
+            "v_bubble_exchange_m3",
+            "v_suspension_m3",
+            "v_bubble_m3",
+            "v_freeboard_m3",
+            "primary_feed_mol_s",
+            "feed_to_suspension",
+            "primary_temperature_k",
+            "secondary_feed_mol_s",
+            "secondary_temperature_k",
+            "secondary_balance_index",
+            "pyro_bed_mol_s",
+            "pyro_freeboard_mol_s",
+            "char_gen_bed_kg_s",
+            "char_gen_free_kg_s",
+            "char_gen_hover_kg_s",
+            "ash_gen_bed_kg_s",
+            "ash_gen_free_kg_s",
+            "ash_gen_hover_kg_s",
+            "fuel_bed_kg",
+            "fuel_up_bed_kg_s",
+            "fuel_down_bed_kg_s",
+            "fuel_exit_bed_kg_s",
+            "fuel_up_free_kg_s",
+            "fuel_down_free_kg_s",
+            "fuel_feed_kg_s",
+            "fuel_formation_j_per_kg",
+            "fuel_heat_capacity_j_per_kg_k",
+            "fuel_feed_temperature_k",
+            "hover",
+            "free_absent",
+            "a_free_per_s",
+            "a_hover_per_s",
+            "b_free_per_s",
+            "b_hover_per_s",
+            "theta",
+            "ejection_to_free",
+            "ejection_to_hover",
+            "u_r_bed_m_s",
+            "u_r_freeboard_m_s",
+            "u_r_hover_m_s",
+            "rho_p_kg_m3",
+            "drain_char_kg_s",
+            "drain_ash_kg_s",
+            "k_w_w_m2_k",
+            "bed_height_m",
+            "freeboard_height_m",
+            "bed_diameter_m",
+            "freeboard_diameter_m",
+            "epsilon_mf",
+            "particle_tolerance_w",
+            "particle_max_iterations",
+            "coupling_tolerance_k",
+            "coupling_max_iterations",
+            "particle_emissivity",
+            "hover_closure",
+            "serio_frequency_per_s",
+            "serio_activation_j_mol",
+            "corella_high_temperature",
+            "c_up_per_s",
+            "c_down_per_s",
+            "theta_up",
+            "theta_down",
+            "drift_hover_per_s",
+            "drift_free_per_s",
+            "migration_mu_per_s",
+            "fly_ash_fraction",
+            "bed_ash_fine_share",
+            "ash_target_kg_s",
+            "wall_kw_bed_ratio",
+            "r8_rate_scale"
+          ],
+          "field_digests": {
+            "diameter_m": {
+              "type": "ndarray",
+              "sha256": "23c6d1eaeb0331af2cf84e2e12a6ad062a0773920a060d16306c223e4e7c68d0",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "bed_pressure_pa": {
+              "type": "ndarray",
+              "sha256": "9e17d5a44ed0d69bcc38d088a392a99473d83a7610c98164fb59fb435e2cf65e",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "freeboard_pressure_pa": {
+              "type": "ndarray",
+              "sha256": "9e17d5a44ed0d69bcc38d088a392a99473d83a7610c98164fb59fb435e2cf65e",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "k_auf_per_s": {
+              "type": "ndarray",
+              "sha256": "f4f183939bded3be7d0f5253c33d7832ac087d8dea729723b027062548f6daee",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "m_dot_ab_kg_s": {
+              "type": "ndarray",
+              "sha256": "5f86960f47d51cc805fcbfb299a19bd8d85495eff87307bf6a0d261487a1a1fc",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "geometric_mass_kg": {
+              "type": "ndarray",
+              "sha256": "ddd1a7d72b83e3e57ceb2943d761b3c178d2309f68571fb2e192e7872aae57d6",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "k_bd_per_s": {
+              "type": "ndarray",
+              "sha256": "91cdffb7891eb5c2c1513e7e91f0c437423f8d93a51fc0ed0763c55777b170e1",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_bubble_exchange_m3": {
+              "type": "ndarray",
+              "sha256": "59e9656e5e98c00bf971afd27ab1b571ea6ffa6984f9d476b0092f1bd2fd7441",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_suspension_m3": {
+              "type": "ndarray",
+              "sha256": "5c06d3e77a79b6c2a0f3cc2e041eb228d577e84aeacc98f62399e345efcf2db9",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_bubble_m3": {
+              "type": "ndarray",
+              "sha256": "59e9656e5e98c00bf971afd27ab1b571ea6ffa6984f9d476b0092f1bd2fd7441",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "v_freeboard_m3": {
+              "type": "ndarray",
+              "sha256": "24850dba78064ee8550785bb5898190ffb4d18f655a58b2753091ec0800c00ec",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "primary_feed_mol_s": {
+              "type": "ndarray",
+              "sha256": "9da62dc58e10f4010bf9a2efd6f5c8dd35c70f6b1d7c4be8164b1aee68d3cfe8",
+              "canonical_bytes": 119,
+              "dtype": "float64",
+              "shape": [
+                13
+              ]
+            },
+            "feed_to_suspension": {
+              "type": "float",
+              "sha256": "5c2844e9784d6bdaa2b5f40f558fcba04f1e96578acfd30b6a875f5d615c83e1",
+              "canonical_bytes": 9
+            },
+            "primary_temperature_k": {
+              "type": "float",
+              "sha256": "f1b2df22ecc14b8d558dcfcad61b8da336e22c63844abf296168aabf1507e66c",
+              "canonical_bytes": 9
+            },
+            "secondary_feed_mol_s": {
+              "type": "ndarray",
+              "sha256": "3b5261a8bd259053d5bf5499630a80649441eb02cd3f1e7022e87d676ee0175e",
+              "canonical_bytes": 119,
+              "dtype": "float64",
+              "shape": [
+                13
+              ]
+            },
+            "secondary_temperature_k": {
+              "type": "float",
+              "sha256": "2a14a09d5fa28f22c8e3e222fc5fca8a7d7e94677858e5f51b943a016d16968a",
+              "canonical_bytes": 9
+            },
+            "secondary_balance_index": {
+              "type": "int",
+              "sha256": "0d739cba55a184d57bf2efac83a47b85209dac8e0733544a0c6847811d26ac28",
+              "canonical_bytes": 3
+            },
+            "pyro_bed_mol_s": {
+              "type": "ndarray",
+              "sha256": "bbb834c8677111bf1bfdb4846183e5582023bbf09a2669c4b754477e3b0e855d",
+              "canonical_bytes": 849,
+              "dtype": "float64",
+              "shape": [
+                8,
+                13
+              ]
+            },
+            "pyro_freeboard_mol_s": {
+              "type": "ndarray",
+              "sha256": "e80e4848a6c1bb2101c7d6fda728c3b252827ae74ec4fddcd436dabfc7de4dad",
+              "canonical_bytes": 849,
+              "dtype": "float64",
+              "shape": [
+                8,
+                13
+              ]
+            },
+            "char_gen_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "12987e4a7ac45efffd66e70ff5f7886d8af9575bb52196913af80fc962250681",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "char_gen_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "edfea62e5a094d824c63493e92bebd7638a6fd8c9a27ac206faa99d94060a33b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "char_gen_hover_kg_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ash_gen_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "b3aabf9c1c7a792736fbef9cdcb41f8608583a8303dedbbdfe1eca0c89976c5a",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ash_gen_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "f3376e86f1b6eb40144e7b06f51c056c5704fbc47359fc9965db7fc96a7567f2",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ash_gen_hover_kg_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_bed_kg": {
+              "type": "ndarray",
+              "sha256": "aa88c1b03ec02adef6d0c2e60e1e2c216bb2975b32a9aec026c2cbacef7f9f0c",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_up_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "11b3b89c43bc215139107ea13a76179d95afb0ceb5b4e1be31ca454707ea703d",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_down_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "5ecf4ad13e8805d982b6e5a309b2d9a672e94c1d28bbb3d6b72fc2b31ce2c872",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_exit_bed_kg_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_up_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "9a807032f3495e374de459061df9ad92482a486a9464dde31901e3fa1c377f1f",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_down_free_kg_s": {
+              "type": "ndarray",
+              "sha256": "8cfa68dc8a636c50f17cca6dc99c80d8877256e7f34c49b55c2e45f8cf5ac91a",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fuel_feed_kg_s": {
+              "type": "ndarray",
+              "sha256": "31fa4cfeb448b02a2b96d27e05c06797835e2731fec1570d9ae0664479ea3d48",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "fuel_formation_j_per_kg": {
+              "type": "float",
+              "sha256": "ce370cc3a577649892414ff3a81c39eb7470ac233a37b8ad9cfd4d268016e4f9",
+              "canonical_bytes": 9
+            },
+            "fuel_heat_capacity_j_per_kg_k": {
+              "type": "float",
+              "sha256": "5d7c83ae971f781bc64dbdc874874b8e06f3ff664656c8ed5481d903f53fdd5f",
+              "canonical_bytes": 9
+            },
+            "fuel_feed_temperature_k": {
+              "type": "float",
+              "sha256": "474be093c095a9d326cdab02e9c8cf570970876c858fd8d93dbf3f1ad48201c8",
+              "canonical_bytes": 9
+            },
+            "hover": {
+              "type": "ndarray",
+              "sha256": "152673711d230130255f4c046c0d987f0f24e5c3f1be89386147c3e680a42820",
+              "canonical_bytes": 71,
+              "dtype": "bool",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "free_absent": {
+              "type": "ndarray",
+              "sha256": "152673711d230130255f4c046c0d987f0f24e5c3f1be89386147c3e680a42820",
+              "canonical_bytes": 71,
+              "dtype": "bool",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "a_free_per_s": {
+              "type": "ndarray",
+              "sha256": "a15c2a96e173d625ffb5a53897bec5c7f5d3f241ab218497416baef2c2f07f50",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "a_hover_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "b_free_per_s": {
+              "type": "ndarray",
+              "sha256": "eb4512e5396a7f16257ba6d414f7324cff905772111475ba289aa662ca63a9d2",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "b_hover_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "theta": {
+              "type": "ndarray",
+              "sha256": "6f8cadc1445ef70872edda30781c30c821d3c00c45a6ab0393c4cf967e6fc584",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "ejection_to_free": {
+              "type": "ndarray",
+              "sha256": "8e637a1793f01ea0930cd6c11c698e05837590a5166cb9b275e5c171d60e10d8",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "ejection_to_hover": {
+              "type": "ndarray",
+              "sha256": "3c1a44571c5c1b03957c2d5cfc1bf11c7c5a5e0c3ef10e4534d17839e4a35b74",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "u_r_bed_m_s": {
+              "type": "ndarray",
+              "sha256": "e0c96e102bddb745b5eef294f68bb67bd1ede62ff1e5a1103eea4a9d2aa49632",
+              "canonical_bytes": 77,
+              "dtype": "float64",
+              "shape": [
+                8
+              ]
+            },
+            "u_r_freeboard_m_s": {
+              "type": "ndarray",
+              "sha256": "635cfe60c330a6c4edcc56b3e8b7c3046a3b6d1cee1c50fd3c7730f9ebd0dd26",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "u_r_hover_m_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "rho_p_kg_m3": {
+              "type": "float",
+              "sha256": "bb38c158434e1a4157de6997260f2283cf97c47119a83281e64188600301c102",
+              "canonical_bytes": 9
+            },
+            "drain_char_kg_s": {
+              "type": "ndarray",
+              "sha256": "3c1a44571c5c1b03957c2d5cfc1bf11c7c5a5e0c3ef10e4534d17839e4a35b74",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "drain_ash_kg_s": {
+              "type": "float",
+              "sha256": "a45bff2be728c2a3bc8f717d63cf960b042edc6fed969d538c8fe87434b5b636",
+              "canonical_bytes": 9
+            },
+            "k_w_w_m2_k": {
+              "type": "float",
+              "sha256": "a5ca2341dac0b5ece57dbdd8bf274e75267c41a0bdb3f523322bf1e413aeb7c1",
+              "canonical_bytes": 9
+            },
+            "bed_height_m": {
+              "type": "float",
+              "sha256": "188a6d5da97e0bbbe67fd3223d804375495a63feb75c9d5b6fe31d51b831392c",
+              "canonical_bytes": 9
+            },
+            "freeboard_height_m": {
+              "type": "float",
+              "sha256": "1a4196c33f0033c1bd5aaf24cf3ab8143b4f61299ca417b2ff2a559e06e448ea",
+              "canonical_bytes": 9
+            },
+            "bed_diameter_m": {
+              "type": "float",
+              "sha256": "188a6d5da97e0bbbe67fd3223d804375495a63feb75c9d5b6fe31d51b831392c",
+              "canonical_bytes": 9
+            },
+            "freeboard_diameter_m": {
+              "type": "float",
+              "sha256": "40cb49254c5b1a11a968d10c8758afe8e27c14da47cd82d1b3dc94a281ae1db9",
+              "canonical_bytes": 9
+            },
+            "epsilon_mf": {
+              "type": "float",
+              "sha256": "bcb533ec297b6a5bbbf415d1fae88810d52e72c3593312d7e397f45aba5baf98",
+              "canonical_bytes": 9
+            },
+            "particle_tolerance_w": {
+              "type": "float",
+              "sha256": "25e2ebd35a8412a282b28e4662390660e461e3340febc0abf37372b5b7bab0c4",
+              "canonical_bytes": 9
+            },
+            "particle_max_iterations": {
+              "type": "int",
+              "sha256": "4bbef511586f2d32ffcf2f2d9019b112e572f5afd6b3e0bf17ca33613f203a85",
+              "canonical_bytes": 4
+            },
+            "coupling_tolerance_k": {
+              "type": "float",
+              "sha256": "e71c33b9b42a053451c7d1704b24f1c6b89dbb809cd6b4e1ccb07ca96da9ee92",
+              "canonical_bytes": 9
+            },
+            "coupling_max_iterations": {
+              "type": "int",
+              "sha256": "733c3d8759b54896ebaecda568a834a9118621a0ea00b760b2763804dfc7b3f1",
+              "canonical_bytes": 4
+            },
+            "particle_emissivity": {
+              "type": "float",
+              "sha256": "66b5b8c33567c8f77a5107b14060fff8f8f93dc1d3f43b238caff2783622f30d",
+              "canonical_bytes": 9
+            },
+            "hover_closure": {
+              "type": "str",
+              "sha256": "871fcd93199aacfdfdd3387dcad6e28712e73a2d4ce0219a7540b612d750a282",
+              "canonical_bytes": 4
+            },
+            "serio_frequency_per_s": {
+              "type": "float",
+              "sha256": "81853f3531270d3cfbec0a3d397cd0377c9cb31711055d38d0f8f6cc5bd587ba",
+              "canonical_bytes": 9
+            },
+            "serio_activation_j_mol": {
+              "type": "float",
+              "sha256": "51b2a3ae32aaa463fcd219d6791a8369df5f2fea00a45c205cd8777baf7d43c4",
+              "canonical_bytes": 9
+            },
+            "corella_high_temperature": {
+              "type": "str",
+              "sha256": "5ffd58a645fba1b97177a9ec21300d5b28748d919caca79ebc3114f7175fa2ce",
+              "canonical_bytes": 15
+            },
+            "c_up_per_s": {
+              "type": "ndarray",
+              "sha256": "b05e70e04b7b3d72fd9809ce0904d97db8d0865fb0683c6ece160995ace09320",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "c_down_per_s": {
+              "type": "ndarray",
+              "sha256": "c384a61f4ebf028c50e41199a89181d0512465a1e4e90c708978f028cf64ae5b",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "theta_up": {
+              "type": "ndarray",
+              "sha256": "dbb71c2b9ec070c8bf5a8dbff56efce20148f98133097834921281d4d30f1469",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "theta_down": {
+              "type": "ndarray",
+              "sha256": "224fd9864293283860e71dea7810edadd183a4ac9b5168c6354d8bc542e8f505",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "drift_hover_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "drift_free_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "migration_mu_per_s": {
+              "type": "ndarray",
+              "sha256": "5c359446059d80bc3c59a4bcdf03247d6570e5f7d5600c7192ad063449aec0ec",
+              "canonical_bytes": 464,
+              "dtype": "float64",
+              "shape": [
+                8,
+                7
+              ]
+            },
+            "fly_ash_fraction": {
+              "type": "float",
+              "sha256": "51af69ddbd70d5e059b525219907e53939d4a4a92747901f5eeba7561d31f19a",
+              "canonical_bytes": 9
+            },
+            "bed_ash_fine_share": {
+              "type": "float",
+              "sha256": "94a870ab9ecade9a42bb83d8d497712fa0d458d4f474de463beabcfaff6f9e9e",
+              "canonical_bytes": 9
+            },
+            "ash_target_kg_s": {
+              "type": "float",
+              "sha256": "ed3848f0e996d9d271e281170d6fd193efb4a79991137dcbcc89a43fe368b389",
+              "canonical_bytes": 9
+            },
+            "wall_kw_bed_ratio": {
+              "type": "float",
+              "sha256": "51af69ddbd70d5e059b525219907e53939d4a4a92747901f5eeba7561d31f19a",
+              "canonical_bytes": 9
+            },
+            "r8_rate_scale": {
+              "type": "float",
+              "sha256": "51af69ddbd70d5e059b525219907e53939d4a4a92747901f5eeba7561d31f19a",
+              "canonical_bytes": 9
+            }
+          },
+          "fields": {
+            "bottom_residual_kg_s": {
+              "type": "float",
+              "sha256": "16c915b8bb8198e12d819723653920f4d7799a583e46e2960ae87dbf8de0fb55",
+              "canonical_bytes": 9
+            },
+            "reported.reference_return_share": {
+              "type": "ndarray",
+              "sha256": "613bad226fcc7c4aba050f452ce385b7173def5959de8a00b339a5626441b8b2",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.reference_elutriation_share": {
+              "type": "ndarray",
+              "sha256": "e3a86107d1775e7d26f3a1e501cc93ac546477714f8350c91782b347e5fd4726",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.trajectory": {
+              "type": "dict",
+              "sha256": "d81b1cc6f35605f0f662762cfd53e90508122851960e33ef5ea0b4cf8c186026",
+              "canonical_bytes": 923
+            },
+            "reported.hover_drift": {
+              "type": "dict",
+              "sha256": "f1e5f5a84ddb947b5f30297b3db708925aebf54dcaad7c5d99a4067d2e9548da",
+              "canonical_bytes": 58558
+            },
+            "reported.ash_balance": {
+              "type": "dict",
+              "sha256": "b6c27603ef028773c5ed36510dfcfa9b07be8d2bf52111f9c82bd9b85607ee0a",
+              "canonical_bytes": 284
+            }
+          }
+        }
+      }
+    },
+    "after": {
+      "mode": "compare",
+      "baseline_commit": "71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8",
+      "current_commit": "71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8",
+      "source_sha": "328cfa515cad01a41b4057dc54cc0c7f334b60a8e68a069e68511e20f6636e66",
+      "hamel_total_lines": 11129,
+      "inputs_ok": true,
+      "states": {
+        "A": {
+          "residual": {
+            "ok": true,
+            "checks": {
+              "plain_old_vs_ref": null,
+              "ledger_old_vs_ref": null,
+              "plain_copy_vs_ref": null,
+              "ledger_copy_vs_ref": null,
+              "copy_old_fields_equal": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            }
+          },
+          "precalc": {
+            "ok": true,
+            "status": "OK",
+            "elapsed_s": 47.354571625000005,
+            "frozen": {
+              "ok": true,
+              "extra_fields": [
+                "fuel_feed_balance_index"
+              ],
+              "new_field": {
+                "value": 7,
+                "type": "int"
+              }
+            },
+            "field_diffs": {
+              "bottom_residual_kg_s": null,
+              "reported.reference_return_share": null,
+              "reported.reference_elutriation_share": null,
+              "reported.trajectory": null,
+              "reported.hover_drift": null,
+              "reported.ash_balance": null
+            },
+            "new_field": 7
+          }
+        },
+        "C": {
+          "residual": {
+            "ok": true,
+            "checks": {
+              "plain_old_vs_ref": null,
+              "ledger_old_vs_ref": null,
+              "plain_copy_vs_ref": null,
+              "ledger_copy_vs_ref": null,
+              "copy_old_fields_equal": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            }
+          },
+          "precalc": {
+            "ok": true,
+            "status": "OK",
+            "elapsed_s": 47.189855209,
+            "frozen": {
+              "ok": true,
+              "extra_fields": [
+                "fuel_feed_balance_index"
+              ],
+              "new_field": {
+                "value": 7,
+                "type": "int"
+              }
+            },
+            "field_diffs": {
+              "bottom_residual_kg_s": null,
+              "reported.reference_return_share": null,
+              "reported.reference_elutriation_share": null,
+              "reported.trajectory": null,
+              "reported.hover_drift": null,
+              "reported.ash_balance": null
+            },
+            "new_field": 7
+          }
+        }
+      },
+      "overall_ok": true
+    },
+    "gates": {
+      "all_residual_bitwise": true,
+      "all_precalc_bitwise": true,
+      "all_ok": true
+    },
+    "allowed_structural_increment": {
+      "field": "fuel_feed_balance_index",
+      "value": 7,
+      "type": "int"
+    },
+    "code_budget": {
+      "hamel_before_lines": 11093,
+      "hamel_after_lines": 11129,
+      "hamel_net_added": 36,
+      "target": 30,
+      "stop": 60,
+      "explanation": "36 net lines (42 added, 6 removed) exceed target 30 by 6 due explicit legacy snapshot compatibility and geometry/range validation helpers; below stop line 60."
+    },
+    "after_source_sha": "328cfa515cad01a41b4057dc54cc0c7f334b60a8e68a069e68511e20f6636e66"
+  },
+  "stage_C": {
+    "status": "not_executed_awaiting_approval",
+    "answer_sheet": {
+      "path": "refs/hamel/answers/T48-feed-cell-alignment.md",
+      "status": "submitted_pending_explicit_approval"
+    },
+    "adr": {
+      "path": "docs/adr/0064-s16-nested-initialization.md",
+      "status": "proposed_pending_explicit_approval"
+    },
+    "mapping_implemented": false,
+    "run_s16_script_created": false,
+    "analyze_script_created": false,
+    "geometry_probe_calls": 0,
+    "production_precalc_calls": 0,
+    "formal_solve_calls": 0,
+    "wall_clock_s": 0,
+    "physical_results": null,
+    "reason": "Hard gate: answer sheet and ADR 0064 must be explicitly approved before implementing cross-grid mapping or starting S16."
+  },
+  "deliverable_files": {
+    "tests": "tests/test_t48_feed_cell_alignment_gate.py",
+    "answer_sheet": "refs/hamel/answers/T48-feed-cell-alignment.md",
+    "adr": "docs/adr/0064-s16-nested-initialization.md",
+    "report": "reports/t48-feed-cell-alignment-and-s16-grid-refinement/report.md"
+  },
+  "checks": {
+    "tests_t48": {
+      "command": ".venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py",
+      "result": "14 passed, 0 skipped"
+    },
+    "default_tests": {
+      "command": ".venv/bin/python -m pytest -q",
+      "result": "662 passed, 1 failed, 5 deselected",
+      "failure": "tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png; ModuleNotFoundError: pdfplumber (environment only)"
+    },
+    "citations": {
+      "command": ".venv/bin/python tools/check_citations.py",
+      "exit_code": 0
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "exit_code": 0
+    },
+    "stage_b_after_source_sha": "328cfa515cad01a41b4057dc54cc0c7f334b60a8e68a069e68511e20f6636e66"
+  },
+  "tests_deferred_stage_C": [
+    "parent-child mapping conservation",
+    "mask incompatibility allocation",
+    "failure state forbids physical judgement"
+  ]
+}
