@@ -24,11 +24,7 @@ FILES = ("state.npz", "frozen.pkl", "run.json"); OUT = Path(__file__).resolve().
 SEGMENTS = {"bed_all": ("bed", range(8)), "bed_0": ("bed", [0]), "free_7": ("freeboard", [7]), "free_6": ("freeboard", [6]), "free_5_0": ("freeboard", range(6)), "free_all": ("freeboard", range(8))}
 MOLE_SEGMENTS = {"bed_7": ("bed", [7]), "bed_6_0": ("bed", list(range(7))), "free_7": ("freeboard", [7]), "free_6": ("freeboard", [6]), "free_5_0": ("freeboard", list(range(6)))}
 S71 = {"R1": "[-393.5,-110.5]", "R2": 131.4, "R3": 172.5, "R4": -74.9, "R5": -283.0, "R6": -241.9, "R7": -519.4, "R8": -41.1, "R9": 206.3, "R10": "<0 (no value)", "R11": ">0 (no value)"}
-_CAP = {}; _ORIG_ASHES = residual_mod._Context.ashes
-def _catch_ashes(self):
-    _CAP.update({n: np.array(getattr(self, n), copy=True) for n in ("ash_release_free", "ash_release_hover", "ash_migration_free", "ash_migration_hover", "char_drift", "ash_drift")})
-    return _ORIG_ASHES(self)
-residual_mod._Context.ashes = _catch_ashes
+_CAP = {}
 def _sha(path: Path) -> str: return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else "MISSING"
 def expected_hashes() -> dict:
     doc = json.loads(T41.read_text(encoding="utf-8"))
@@ -50,11 +46,15 @@ def verify() -> dict:
 def evaluate(key: str) -> dict:
     folder = SNAPS[key]; vector = np.load(folder / "state.npz")["x"]; frozen = pickle.loads((folder / "frozen.pkl").read_bytes())
     run = json.loads((folder / "run.json").read_text(encoding="utf-8")); _CAP.clear(); box, original = [], residual_mod.energy_residual
+    original_ashes = residual_mod._Context.ashes
+    def catch_ashes(self):
+        _CAP.update({n: np.array(getattr(self, n), copy=True) for n in ("ash_release_free", "ash_release_hover", "ash_migration_free", "ash_migration_hover", "char_drift", "ash_drift")})
+        return original_ashes(self)
     def record(*args, **kwargs):
         box.append([np.array(a, dtype=float, copy=True) if isinstance(a, np.ndarray) else a for a in args]); return original(*args, **kwargs)
-    residual_mod.energy_residual = record
+    residual_mod.energy_residual = record; residual_mod._Context.ashes = catch_ashes
     try: result = evaluate_residual(vector, frozen, ledger=True)
-    finally: residual_mod.energy_residual = original; assert len(box) == 2, "energy_residual 应只被调用两次（床区、自由空间）"
+    finally: residual_mod.energy_residual = original; residual_mod._Context.ashes = original_ashes; assert len(box) == 2, "energy_residual 应只被调用两次（床区、自由空间）"
     return {"frozen": frozen, "state": unpack_state(vector, frozen), "run": run, "result": result, "box": box,
             "ash": {k: np.array(v, copy=True) for k, v in _CAP.items()}}
 def gas_enthalpy(flow, temperature: float) -> float: return float(sum(float(flow[i]) * hj(n, temperature) for i, n in enumerate(GS)))
