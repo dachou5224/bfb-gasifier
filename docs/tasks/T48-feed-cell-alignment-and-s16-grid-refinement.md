@@ -42,7 +42,7 @@
 
 ### 阶段 A：源项与边界只读审计（必须先过门）
 
-先按 [T47 任务卡](T47-opt1-solver-bit-exact-performance.md) §3 与 [T47 账本](../../reports/t47-opt1-solver-performance/ledger.json) 核验 9 份输入的完整 SHA-256，包括 A 使用的 `.scratch/t35/1x/release.pkl` 和 C 自身的 `release.pkl`。缺件或失配在反序列化前列出并以退出码 2 停止。A 是唯一的粗网格起点，C 仅用于兼容性回归。
+先按 [T47 任务卡](T47-opt1-solver-bit-exact-performance.md) §3 核验 9 份输入的完整 SHA-256（7 份取 [T41 账本](../../reports/t41-freeboard-enthalpy-and-profile-audit/ledger.json) 的 `identity.case_sha256` 与 `snapshots.{A,C}.verification.expected`，另加 A 的 `.scratch/t35/1x/release.pkl` 和 C 自身的 `release.pkl`；T47 账本不存哈希，只是其入口的核验结果）。缺件或失配在反序列化前列出并以退出码 2 停止。A 是唯一的粗网格起点，C 仅用于兼容性回归。
 
 报告列出两套网格的几何区间、来源层级、实际格号和调用位置。分别追踪新鲜燃料入库、未干燥和已干燥库存的输运、逐格干燥和热解源、进料焓、固体下行递推及初值重算。检索 `[-1]`、固定 8 格和固定二次风格假设，覆盖 `_initial_tar`、`_drain_terms`、`_bounds`、`_bed_enthalpy`、自由空间接口及报告工具。锥段高度 0.2875 m 和二次风高度 1.4875 m 按 ADR 0014 B、0039 的派生选择登记。确认还有影响对照的范围外缺陷时，记录证据并停止上报。
 
