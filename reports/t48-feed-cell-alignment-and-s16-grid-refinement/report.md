@@ -6,7 +6,7 @@
 | 执行分支 / 起点 | `task/T48-feed-cell-alignment-and-s16-grid-refinement`；起点 `origin/main` `71a7f19d714e4e2239f89c12aa62f19c0ed0d3f8`（PR #220 已合并） |
 | 物理基线 | PR #219 合并提交 `bbcd1071d8d574b7a3e12c7fdc385f6e96c24638`；开工前 `git diff bbcd107 origin/main -- hamel/` 为空 |
 | 日期 | 2026-12-21 |
-| 执行阶段 | **阶段 A（只读审计）已执行；阶段 B（修复 + 8+8 逐位回归）已执行；阶段 C 首轮已执行：初始化通过，正式全炉求解 1 次失败（DAMPING_FAILED），仅作失败诊断；O₂ 初值下界受控复验已获授权（步骤 1 文档修订完成，ADR 0064 第 3 版增补 `proposed` 待批准，步骤 2 求解未执行）** |
+| 执行阶段 | **阶段 A（只读审计）已执行；阶段 B（修复 + 8+8 逐位回归）已执行；阶段 C 首轮已执行（初始化通过、正式求解 1 次 `DAMPING_FAILED`）；ADR 0064 第 4 版获批后 O₂ 初值下界受控复验已执行：F₁ 单步探针通过，唯一一次正式 S16 复验在外层第 1 轮内层第 3 次迭代以 `NOT_CONVERGED`（雅可比奇异）止损失败；仅失败诊断，未作物理判读** |
 | 交付文件 | [`refs/hamel/answers/T48-feed-cell-alignment.md`](../../refs/hamel/answers/T48-feed-cell-alignment.md)、[`docs/adr/0064-s16-nested-initialization.md`](../../docs/adr/0064-s16-nested-initialization.md)、`hamel/solver/{frozen,precalc,initial,residual,driver}.py`、`tests/test_t48_feed_cell_alignment_gate.py`、本目录 `run_s16.py`、`analyze.py`、`analysis.json`、`ledger.json`、`report.md` |
 
 ## 0. 结论摘要
@@ -17,6 +17,7 @@
 4. **8+8 逐位回归通过**：改前（T47 合并版同机）冻结 A/C 参考；改后同输入重放。A/C 的原快照与补入显式格号 `7` 的等价副本分别以 `ledger=False/True` 重放，完整 `AssemblyResidual` 均与对应参考逐位一致；A/C 分别一次生产预计算（硬超时 600 s，实测 47.355 s／47.190 s），`FrozenQuantities` 全部 77 个旧字段按字段名/类型/形状/原始字节逐位一致，`bottom_residual_kg_s` 与五项 `REPORTED_KEYS` 逐位一致；唯一结构增量为 `fuel_feed_balance_index=7`（`int`）。旧整对象摘要未直接比较。
 5. **代码预算（全卡交付）**：阶段 B 后 `hamel/` 11,093 → 11,129（净增 36）；阶段 C 增加 `driver.py` 极简 `nested_start` 入口后 `hamel/` 为 **11,146** 行（全卡 `hamel/` 净增 **53**，仍在 60 行停止线内，总量 ≤11,400）。全卡代码合计净增 **800 行整**（`hamel/` 53 + 专项测试 273 + `run_s16.py` 332 + `analyze.py` 142，恰达 800 上限；`run_s16.py`/`analyze.py` 各自 ≤360）。未修改 `data/`、既有报告或已批准物理 ADR。
 6. **阶段 C 首轮已执行并失败于首个内层牛顿步**：2026-12-21 答案卷获批准（并登记阶段 B 先于批准执行的程序偏差，保留 A/B 不重做）；ADR 0064 第 2 版获批准转 `accepted`，解锁阶段 C。几何探查 1 次、起点生产预计算 1 次、正式全炉求解 **1 次**（生产预计算总计 2 次 ≤40；累计墙钟 **351.51 s**，含代码缺陷排查前的探测/映射试跑 97.03 s，远低于 10800 s）。**初始化全部通过**（维数/形状/格号、父子几何、直接映射守恒、打包往返、灰平衡括号、有效域与起点残差可评价）；正式求解外层第 1 轮内层第 1 次迭代即 `DAMPING_FAILED`（「没有使归一残差严格下降的可行步」）：31/31 个阻尼试探全部因 O₂ 幂变量 `s < 0` 被拒绝（首个 `freeboard[b=0,geo=15].gas_outflow.gas.O2 = -1.100e-21`，末个 `freeboard[b=3,geo=12]...O2 = -1.141e-29`）。首个阻断是**内层牛顿在 O₂ 幂变量单侧边界 s≥0 上无可接受步**（父态 A 自由空间 `free 1/2` 与床气泡相 `bed 0–5` 为精确 0，床气泡相 `bed 6 = 2.694e-36 mol/s`、`bed 7 = 1.351e-9 mol/s` 并非全零；父态精确零槽位共 8 个，延拓后 16 个精确零槽位，连同 12 个极小正值共 28 个 `< 1e-24 mol/s` 槽位；ADR 0064 第 2 版未授权 O₂ 初值下界），不是映射守恒、容量、掩码、打包丢量或灰平衡失败。**首轮没有数值解，未产出五组物理诊断、共同控制体对照或七项验收表；`analyze.py` 仅输出失败诊断并返回非零。** 2026-12-21 目标所有者已在 T48 分支内授权一次 O₂ 初值下界受控复验（ADR 0064 第 3 版增补条款提交审查，待批准；批准后执行，见 §3.5）。
+6b. **阶段 C O₂ 初值下界受控复验（2026-12-21，ADR 0064 第 4 版获批后）**：完成 `run_s16.py`（393 行 ≤420）、`analyze.py` 最小修改（161 行，路径参数 + 终态逐字段核验）与专项测试（18 passed）；原始守恒门通过后对 28 个 `<1e-24 mol/s` O₂ 出流槽位施加 `1e-24` 下界（16 精确零 + 12 极小正值，总抬升 2.8e-23 mol/s），刷新零反馈 F₀（114.02 s），按 driver 逻辑复现正式外层第 1 轮冻结态 F₁（112.66 s）并执行单步探针：**探针通过**（首接受步 i=2/step=0.25，merit 21.7071→16.2797；i=0,1 为可行性拒绝，O₂ 边界拒绝 0 次；起点 k7 自由灰占 merit² 97.18%、二范数 21.399→16.049 减小；对应格能量残差 max 0.6707→0.4871）。正式唯一一次 S16 复验（独立墙钟 488.88 s，生产预计算累计 6/40 次）外层第 1 轮内层第 3 次迭代以 `NOT_CONVERGED`「雅可比不能求解：Singular matrix」停止（iter1 merit 21.707→iter2 16.280→iter3 9.322，iter3 雅可比奇异，正式运行 1 次已用尽）；失败态 k7 自由灰二范数 8.024（占 merit² 74.09%，最大分量 5.602 在 `freeboard[b=15,geo=0].ash.free.k7`），能量块范数 0.984、最大格 15 能量残差 0.235。按硬止损不再重试/补丁；无收敛解，不产出物理对照/验收/机制判断。详见 §3.6。
 7. **专项测试**：`pytest -q tests/test_t48_feed_cell_alignment_gate.py`：**14 passed, 0 skipped**。默认测试集、引用检查与 `git diff --check` 结果见 §6。
 
 ---
@@ -171,6 +172,29 @@
 - **当前计数**：步骤 2 未开始；本次授权尚未新增任何正式求解、生产预计算或探查调用（阶段 C 仍为正式全炉求解 1 次、生产预计算 2 次、探查 1 次、首轮累计 351.51 s；复验独立计时 0 s）。
 - **2026-12-21 第 4 版增补修订（按 Codex 审查 5 项意见，仍待审查批准，求解仍暂缓）**：ADR 0064 第 3 版未获批准，已修订为第 4 版（`status: proposed`）：① [P1-1] 单步探针对象改为正式外层第 1 轮冻结态 F₁（F₀ 为零反馈起点；探针按 driver 复现 F₁ 并以 `pack_state(result.state, result.frozen)` 取正式起点，核对未知向量/冻结量/槽位/掩码；接受步仅诊断不写回，正式 `nested_start` 仍传 F₀ 三元组）；② [P1-2] 预计算累计 40 次细目固定为首轮 2 + 复验原始启动门 1 + 抬升刷新 F₀ 1 + 探针复现 F₁ 1 + 正式首轮 F₁ 1 = 6，剩余 34；`free_ash_state` 仅禁止额外预热/覆盖，保留生产 `precalculate` 内部正常灰平衡链；③ [P1-3] 步骤 2 允许最小修改 `analyze.py`（仅增复验输入目录/独立输出路径参数与收紧终态逐字段核验，`heat_relative=None` 等缺失一律判失败，禁止 `or 0.0`）；④ [P2-1] 探针通过定义容许正常阻尼回溯拒绝，仅以无接受步/异常/新障碍判未过；⑤ [P2-2] 起点与首个接受步均记录 k7 自由相灰残差归一二范数、最大分量、对总 merit 平方贡献比例、对应格能量残差与 O₂ 边界拒绝次数。步骤 2 仍未开始，新增求解/预计算/探针/计时均为 0。
 
+### 3.6 阶段 C O₂ 初值下界受控复验结果（2026-12-21，ADR 0064 第 4 版 `accepted`）
+
+- **批准与执行**：2026-12-21 目标所有者批准 ADR 0064 第 4 版转 `accepted`，放行步骤 2。仅修改 `run_s16.py`、`analyze.py`（最小：路径参数 + 终态逐字段核验）与专项测试；`hamel/` 零新增。执行命令：
+  - `.venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py --o2floor`（从首轮已落盘探查 `.scratch/t48/s16/probe.json` 复用，不重复探查；证据全部写入 `.scratch/t48/s16_o2floor/`，首轮目录原样保留）
+  - `.venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py --s16-dir .scratch/t48/s16_o2floor --out reports/t48-feed-cell-alignment-and-s16-grid-refinement/analysis_o2floor.json`（返回码 1，仅失败诊断）
+- **预算与计数**：独立单调硬墙钟 **488.88 s**（< 10800 s）；生产 `precalculate` 累计 **6/40** 次：首轮 2 + 复验原始启动门 1（113.62 s）+ 抬升刷新 F₀ 1（114.02 s）+ 探针复现 F₁ 1（112.66 s）+ 正式首轮 F₁ 1（113.51 s）= 6，剩余 34 次；正式全炉求解 **1 次**（已用尽本次授权额度），无重试/补跑/冷启动/延拓。累计阶段 C 两次运行墙钟 351.51 + 488.88 = 840.39 s。
+- **原始守恒门（抬升前）**：首轮 `.scratch/t48/s16/` 记录的 9 份输入哈希与 S16 副本哈希 `95c3ce55…` 再次核对一致；原始映射态直接映射守恒（床焦炭 0.0、自由空间焦炭 1.409e-16、自由空间灰 0.0、气相上界面 0.0）、打包往返 5 个固相数组逐位一致（最坏 0.0）、边界耦合、有效域与起点残差可评价均通过；原始启动门生产预计算 113.62 s 通过。
+- **O₂ 下界抬升（独立初值副本；不写回原始映射态）**：对 `gas_outflow`/`O2`/`<1e-24` 槽位施加 `max(n_O2, 1e-24)`，共 **28** 个槽位（**16 个精确零** + **12 个极小正值**），每项槽位名/原值/抬升量见 `.scratch/t48/s16_o2floor/o2_lift.json`；总抬升量 `2.80e-23 mol/s`；未调用 `free_ash_state` 额外预热/覆盖。
+- **F₀ 与 F₁**：抬升后零反馈起点预计算得 F₀（114.02 s；`cell_division="16×0.075 m + 16×0.14375 m"`、`fuel_feed_balance_index=14`、`secondary_balance_index=13`、`bottom_residual_kg_s=-0.071911`、灰平衡 `w_f=1.826076e-3`、`E0=1.566e-4 ≤ T=4.941e-4 ≤ E1=0.1850`）。按 driver 首轮 `_precalc` 逻辑以 `solid_feedback(state_raised, F₀)` 与 F₀ 的排灰/燃料回落/释放/细灰份额重算得 F₁（112.66 s，`n_unknown=1038`、`cell_division`、`fuel_feed_balance_index=14`、`secondary_balance_index=13`、`masks hover_sum=23/free_absent_sum=0`、槽位名摘要 `c08f3ea8…`）。探针保存的 F₁ 与正式首轮一致（正式 iter1 merit 21.70708 与探针起点 merit 完全相同；正式首轮 frozen 的掩码、格号、`n_unknown=1038` 与探针核对一致：`masks_equal=true, fuel_index_equal=true, secondary_equal=true, slots_len=1038`）。
+- **F₁ 冻结态单步探针（通过）**：在 F₁ 起点 `pack_state(result.state, result.frozen)` 上按生产变换/尺度/分块/分组雅可比/三层规则/30 级阻尼执行一次牛顿步：
+  - 分组雅可比 102 组、0 回退、0 逐列回退；步长范数 674.674（最大分量 `freeboard[b=15,geo=0].temperature` 225.072 K）；
+  - 归一 merit 起点 **21.7071**（气 0.2034、固 21.6820、能 1.02365、底 7.20782）；i=0、1 因「feasible 不满足」拒绝，i=2（step=0.25）接受，**merit=16.2797**；O₂ 边界拒绝 **0** 次；正常阻尼回溯拒绝未判新障碍；
+  - k7 自由相灰（起点 → 首接受步）：归一二范数 **21.399 → 16.049**（减小），最大分量 **14.9376 → 11.2030**（槽位 `freeboard[b=15,geo=0].ash.free.k7`），对总 merit² 贡献比例 **97.18% → 97.18%**（仍绝对主导）；对应自由格能量残差（归一，最大格 15）**0.67075 → 0.48706**（逐格值见 `o2_probe.json`）；k7/能量变化方向均为减小；
+  - 接受步仅作诊断，未写回初值；正式 `solve_case(..., nested_start=(state_raised, F₀.frozen, F₀.release))` 传入抬升后 F₀ 三元组。
+- **正式唯一一次 S16 复验（失败，硬止损）**：`NOT_CONVERGED`「雅可比不能求解：Singular matrix」，外层 `rounds=1`、内层 `iterations=3`，正式段 278.47 s（含首轮 F₁ 预计算 113.51 s）。
+  - iter1：merit 21.7071（气 0.2034/固 21.6820/能 1.02365/底 7.20782）；阻尼试探 i=0、1 因 O₂ 幂变量 `s<0` 拒绝，i=2（0.25）接受 → merit 16.2797；
+  - iter2：merit 16.2797（气 0.2502/固 16.2606/能 0.7490/底 7.20782）；i=0 因 `s<0` 拒绝，i=1（0.5）接受 → merit 9.3222；
+  - iter3：merit 9.3222（气 4.4545/固 8.1298/能 0.9835/底 7.20782，其中气相块由 0.250 明显回涨），**雅可比线性求解 Singular matrix**（`jacobian_ok=false`），无试探步，随即停止；
+  - 失败态残差（`analysis_o2floor.json` failure_diagnostics）：k7 自由相灰归一二范数 **8.0242**、最大分量 **5.6016**（`freeboard[b=15,geo=0].ash.free.k7`）、占 merit² **74.09%**；自由格能量残差最大格 15 **0.2350**（逐格 0–9 约 ±0.001–0.002，10–15 依次 -0.0177/+0.0295/-0.0619/+0.1287/-0.2210/+0.2350）；块范数气 4.4545、固 8.1298、能 0.9835；
+  - **首个阻断定位**：不是 O₂ 零边界（探针与 iter1/iter2 均可接受步），而是在第 3 次内层迭代进入气相残差回涨/床底及灰-能量耦合区后分组雅可比奇异、无法解出牛顿方向；当前不得在 T48 内再叠第二次补丁或重试（硬止损线）。
+- **终态核验与物理判读**：未收敛，`terminal_checks` 仅 `converged=false`；未产出五组物理诊断、共同物理控制体聚合、七项湿基对照或分流结论（`analysis_o2floor.json` 只有失败诊断，`analyze.py` 返回 1）。阶段 B 已通过的修复与 8+8 逐位回归保留不变。
+- **唯一下一步（硬止损交付）**：T48 内不再重试/补丁；若继续，应另立卡或授权分析第 3 次迭代雅可比奇异的成因（气相块回涨、k7 自由灰仍占 merit² 74%、床底残差 7.21 未降）及是否需 O₂ 下界以外的求解手段；本报告不给出 S16 物理对照或机制结论。
+
 ---
 
 ## 4. 阶段门与证据状态
@@ -180,9 +204,9 @@
 | 阶段 A 只读审计 | 已执行 | 本文 §1；9/9 输入哈希；几何/调用表 |
 | 阶段 B 修复 + 8+8 回归 | 已执行并通过 | 本文 §2；`ledger.json`；专项测试 14 passed |
 | 答案卷 | **2026-12-21 已明文批准**（追认阶段 B 先于批准的偏差，保留 A/B 成果） | `refs/hamel/answers/T48-feed-cell-alignment.md` §8；`docs/STATUS.md` |
-| ADR 0064 | 第 2 版 2026-12-21 已批准（`accepted`）并已执行首轮；第 3 版增补（§4.4 O₂ 初值下界+单步探针）2026-12-21 修订并提交审查（`proposed`） | `docs/adr/0064-s16-nested-initialization.md` §4.4、§8 |
+| ADR 0064 | 第 2 版已批准并执行首轮；第 4 版（按 Codex 5 项意见修订的 §4.4 O₂ 初值下界+F₁ 单步探针）**2026-12-21 已批准（`accepted`）**并已执行复验 | `docs/adr/0064-s16-nested-initialization.md` §4.4、§8 |
 | 阶段 C S16 映射/探查/求解 | **已执行：初始化通过，正式求解 1 次失败（DAMPING_FAILED）** | 本文 §3；`analysis.json`；`ledger.json` `stage_C` |
-| O₂ 初值下界受控复验 | **步骤 1 文档完成；ADR 增补待批准，求解未执行** | 本文 §3.5；`ledger.json` `o2_floor_reverification` |
+| O₂ 初值下界受控复验 | **已执行：F₁ 探针通过，正式复验 1 次 `NOT_CONVERGED`（雅可比奇异）止损；仅失败诊断** | 本文 §3.6；`analysis_o2floor.json`；`ledger.json` `o2_floor_reverification` |
 | 物理判读/验收对照 | **未执行（无收敛解，禁止物理判断）** | 任务卡 §5/§6；本文 §3.4 |
 
 ---
@@ -208,11 +232,11 @@
 
 | 检查 | 命令 | 结果 |
 |---|---|---|
-| 专项测试 | `.venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py` | **17 passed**，0 skipped |
-| 默认测试集 | `.venv/bin/python -m pytest -q` | **665 passed, 1 failed, 5 deselected**；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 无 `pdfplumber`（`ModuleNotFoundError: No module named 'pdfplumber'`），属环境缺件、与本卡无关；未安装依赖或改测试 |
+| 专项测试 | `.venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py` | **18 passed**，0 skipped |
+| 默认测试集 | `.venv/bin/python -m pytest -q` | **666 passed, 1 failed, 5 deselected**；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 无 `pdfplumber`（`ModuleNotFoundError: No module named 'pdfplumber'`），属环境缺件、与本卡无关；未安装依赖或改测试 |
 | 引用检查 | `.venv/bin/python tools/check_citations.py` | 退出码 **0**（无输出） |
 | 空白检查 | `git diff --check` | 退出码 0 |
-| 代码预算 | `bench.source_digest()` 行数/`git diff --numstat` | 首轮交付：`hamel/` 11,093 → **11,146**（全卡 `hamel/` 净增 **53**，≤60 停止线、总量 ≤11,400）；代码合计净增 **800**（hamel 53 + 测试 273 + `run_s16.py` 332 + `analyze.py` 142）。2026-12-21 扩权后上限调整为全卡 **900**、`run_s16.py` 上限放宽至 **420**（步骤 2 仅可增改 `run_s16.py` 与专项测试；`hamel/` 零新增） |
+| 代码预算 | `bench.source_digest()` 行数/`git diff --numstat` | 全卡最终：`hamel/` 11,093 → **11,146**（`hamel/` 净增 **53**，停止线 60，总量 ≤11,400）；代码合计净增 **897**（hamel 53 + 测试 290 + `run_s16.py` 393 + `analyze.py` 161，放宽后上限 900；`run_s16.py` ≤420、`analyze.py` ≤360）；`hamel/` 零新增 |
 | 其他禁区 | `git status` / `git diff --name-only` | `data/`、既有报告、已批准物理 ADR、`tools/` 零改动；仅四个允许的 `hamel/solver/` 文件、新测试、新答卷/ADR/本报告目录 |
 
 > 专项测试、默认测试、引用检查与 `git diff --check` 均已实际运行；唯一默认测试失败为既有 `pdfplumber` 环境缺件，已如实单列，不记为通过。
@@ -221,6 +245,6 @@
 
 ## 7. 唯一下一步建议
 
-阶段 A/B 修复与逐位回归保留；阶段 C 首轮按 ADR 0064 第 2 版执行后，**初始化通过、正式全炉求解 1 次在外层第 1 轮内层第 1 步以 `DAMPING_FAILED` 停止**，首个阻断已定位为 **O₂ 幂变量零/单侧边界初值**（父态 A 的零 O₂ 出流按 ADR 0064 §2 被逐相逐物种精确映射；延拓后 16 个精确零槽位 + 12 个极小正值 = 28 个 `<1e-24 mol/s` 槽位，首步 31/31 阻尼试探因 s<0 被拒）。
+阶段 A/B 修复与逐位回归保留；阶段 C 首轮（无 O₂ 下界）失败于 `DAMPING_FAILED`；ADR 0064 第 4 版获批后的 O₂ 初值下界受控复验：**F₁ 单步探针通过**（首个接受步 i=2，merit 21.7071→16.2797，k7 自由灰二范数 21.399→16.049、最大格能量残差 0.6708→0.4871，O₂ 边界拒绝 0），但**唯一一次正式 S16 复验在外层第 1 轮内层第 3 次迭代以 `NOT_CONVERGED`（雅可比奇异）止损失败**（iter1 21.707→iter2 16.280→iter3 9.322，气相块 0.250→4.455 回涨；失败态 k7 自由灰占 merit² 74.09%）。已用尽本次授权额度，T48 内不再重试、补跑、冷启动、延拓或叠第二次补丁。
 
-**唯一下一步**：等待目标所有者/审查批准 ADR 0064 第 4 版增补（§4.4 O₂ 初值下界与 F₁ 冻结态单步探针）。获批后按步骤 2 修改 `run_s16.py`、专项测试，并允许对 `analyze.py` 做路径参数与终态逐字段核验的最小修改；先过原始守恒门，再在独立初值副本上施加 `1e-24` 下界并记录 28 槽位抬升，零反馈刷新 F₀、按 driver 逻辑复现 F₁ 并通过冻结态单步探针后，执行至多 1 次正式 S16 复验（独立 180 min、预计算累计细目 ≤40、`.scratch/t48/s16_o2floor/` 留痕）；探针或求解任一失败即硬止损交付失败诊断。在获得合格数值解与终态数值门前不给出任何 S16 物理对照、验收或机制结论。
+**唯一下一步**：按硬止损交付 T48（阶段 B 修复与回归保留）；若继续 S16，需另立卡/授权诊断第 3 次迭代分组雅可比奇异与气相块回涨的成因，并评估 O₂ 下界之外是否还需要别的求解手段（如阻尼/步长策略或 k7 灰耦合重排）。未取得收敛解，不产出任何 S16 物理对照、验收或机制结论。

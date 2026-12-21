@@ -2566,11 +2566,11 @@
   "checks": {
     "tests_t48": {
       "command": ".venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py",
-      "result": "17 passed, 0 skipped"
+      "result": "18 passed, 0 skipped"
     },
     "default_tests": {
       "command": ".venv/bin/python -m pytest -q",
-      "result": "665 passed, 1 failed, 5 deselected",
+      "result": "666 passed, 1 failed, 5 deselected",
       "failure": "tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png; ModuleNotFoundError: pdfplumber (environment only)"
     },
     "citations": {
@@ -2593,12 +2593,12 @@
     "hamel_net_vs_base": 53,
     "hamel_stop_line": 60,
     "hamel_total_limit": 11400,
-    "tests_lines": 273,
-    "run_s16_lines": 332,
-    "analyze_lines": 142,
-    "total_code_net": 800,
-    "total_code_limit": 800,
-    "run_s16_max": 360,
+    "tests_lines": 290,
+    "run_s16_lines": 393,
+    "analyze_lines": 161,
+    "total_code_net": 897,
+    "total_code_limit": 900,
+    "run_s16_max": 420,
     "analyze_max": 360,
     "authorization_2026_12_21": {
       "total_code_cap": 900,
@@ -2611,7 +2611,7 @@
     }
   },
   "o2_floor_reverification": {
-    "status": "authorized_step1_docs_done_adr_pending_approval",
+    "status": "executed_probe_passed_formal_failed_singular_matrix_hard_stop",
     "authorized_by": "target owner",
     "authorization_date": "2026-12-21",
     "scope": "T48 branch only, no new card",
@@ -2658,13 +2658,19 @@
       ]
     },
     "step2": {
-      "status": "not_started_pending_adr_v4_approval",
-      "planned_files": [
+      "status": "executed_hard_stop",
+      "files_modified": [
         "reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py",
-        "tests/test_t48_feed_cell_alignment_gate.py",
-        "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py (minimal: paths params + tightened terminal gate)"
+        "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py",
+        "tests/test_t48_feed_cell_alignment_gate.py"
       ],
-      "single_step_probe": "mandatory before formal solve; records accepted step/probe pass, O2 limiting status, k7 ash residual direction, new obstacles"
+      "run_script_lines": 393,
+      "analyze_lines": 161,
+      "tests_lines": 290,
+      "total_code_net": 897,
+      "cap": 900,
+      "hamel_new_lines": 0,
+      "hamel_net_total": 53
     },
     "counts_since_authorization": {
       "formal_solves": 0,
@@ -2681,6 +2687,313 @@
       "cumulative_after_reverify_setup_and_round1": 6,
       "remaining_after_6_of_40": 34,
       "cap": 40
-    }
+    },
+    "adr_status": "accepted_v4_2026_12_21",
+    "approval_record": "target owner approved ADR 0064 v4 on 2026-12-21; step 2 released under 900-line total code cap and zero-new-hamel constraint",
+    "execution": {
+      "command_probe_and_solve": ".venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py --o2floor",
+      "command_analyze": ".venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/analyze.py --s16-dir .scratch/t48/s16_o2floor --out reports/t48-feed-cell-alignment-and-s16-grid-refinement/analysis_o2floor.json",
+      "evidence_dir": ".scratch/t48/s16_o2floor/",
+      "first_run_dir_preserved": ".scratch/t48/s16/",
+      "probe_reused_from_first_run": true,
+      "wall_clock_s": 488.877467,
+      "wall_clock_limit_s": 10800.0,
+      "precalc_used_total": 6,
+      "precalc_cap": 40,
+      "precalc_breakdown": {
+        "first_run_used": 2,
+        "raw_launch_gate": 1,
+        "f0_refresh": 1,
+        "probe_f1_reproduce": 1,
+        "formal_round1_f1": 1,
+        "cumulative": 6,
+        "remaining": 34
+      },
+      "raw_launch_gate": {
+        "passed": true,
+        "elapsed_s": 113.623786875,
+        "conservation": {
+          "bed_char_worst": 0.0,
+          "free_char_worst": 1.409485914761084e-16,
+          "free_ash_worst": 0.0,
+          "gas_worst": 0.0,
+          "free_gas_worst": 0.0
+        },
+        "pack_roundtrip_ok": true
+      },
+      "o2_lift": {
+        "count": 28,
+        "exact_zero": 16,
+        "tiny_positive": 12,
+        "total_lift_mol_s": 2.7999999999994596e-23,
+        "file": ".scratch/t48/s16_o2floor/o2_lift.json"
+      },
+      "f0_precalc": {
+        "elapsed_s": 114.02393662499999,
+        "cell_division": "16×0.075 m + 16×0.14375 m",
+        "bottom_residual_kg_s": -0.07191142178252441,
+        "fuel_feed_balance_index": 14,
+        "ash_balance": {
+          "target": 0.0004940914990569147,
+          "initial": 0.116,
+          "E0": 0.0001566042285692319,
+          "E1": 0.18497219895738357,
+          "E": 0.0004940914990555009,
+          "w": 0.0018260757214935699,
+          "stop": "root",
+          "evaluations": 4,
+          "E_half": 0.09256440159454293,
+          "linearity": 1.6923769165842797e-11,
+          "diagnostic_evaluations": 1,
+          "subsolve_iterations": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "available_ash_kg_s": 0.0004940914990569147
+        }
+      },
+      "probe_f1": {
+        "f1_precalc_elapsed_s": 112.65793249999999,
+        "cell_division": "16×0.075 m + 16×0.14375 m",
+        "n_unknown": 1038,
+        "slot_names_sha": "c08f3ea8b8f4bdccb44717aac6416bd31a484adda79e870b6f8871ce084def84",
+        "fuel_feed_balance_index": 14,
+        "secondary_balance_index": 13,
+        "masks": {
+          "hover_sum": 23,
+          "free_absent_sum": 0
+        },
+        "frozen_shapes": {
+          "bed_mass": [
+            16
+          ],
+          "class": 7
+        },
+        "passed": true,
+        "status": "PASS",
+        "start_merit": 21.707081780280937,
+        "accepted": {
+          "i": 2,
+          "step": 0.25,
+          "merit": 16.279720883779856
+        },
+        "trials": [
+          {
+            "i": 0,
+            "step": 1.0,
+            "status": "reject",
+            "reason": "feasible 不满足",
+            "merit": null,
+            "accepted": false
+          },
+          {
+            "i": 1,
+            "step": 0.5,
+            "status": "reject",
+            "reason": "feasible 不满足",
+            "merit": null,
+            "accepted": false
+          },
+          {
+            "i": 2,
+            "step": 0.25,
+            "status": "ok",
+            "reason": "",
+            "merit": 16.279720883779856,
+            "accepted": true
+          }
+        ],
+        "reject_reason_counts": {
+          "reject": 2
+        },
+        "o2_boundary_rejections_total": 0,
+        "start": {
+          "k7_free_ash_norm_l2": 21.398544436416405,
+          "k7_max_abs_component": 14.937602990710806,
+          "k7_max_abs_slot": "freeboard[b=15,geo=0].ash.free.k7",
+          "k7_merit_sq_share": 0.9717746841663254,
+          "cell_energy_norm": {
+            "max_abs": 0.6707475834192027,
+            "max_cell": 15,
+            "cells": {
+              "0": -0.003126620222308583,
+              "1": 0.003272492864808539,
+              "2": -0.0027577473225158518,
+              "3": 0.0027443713264327114,
+              "4": -0.002791586511782184,
+              "5": 0.0025473703489454374,
+              "6": -0.0032303199601252477,
+              "7": 0.002910947097525355,
+              "8": -0.0037648668089876177,
+              "9": 0.004141036633272549,
+              "10": -0.04699146014344924,
+              "11": 0.0785431246086335,
+              "12": -0.16691615414561875,
+              "13": 0.35606452444311887,
+              "14": -0.619445451696488,
+              "15": 0.6707475834192027
+            }
+          },
+          "max_abs_residual_slot": "freeboard[b=15,geo=0].ash.free.k7",
+          "max_abs_residual_norm": 14.937602990710806,
+          "merit_sq_total": 471.1973994158046,
+          "o2_boundary_rejections": 0
+        },
+        "accepted_obs": {
+          "k7_free_ash_norm_l2": 16.048763488318293,
+          "k7_max_abs_component": 11.202998205466816,
+          "k7_max_abs_slot": "freeboard[b=15,geo=0].ash.free.k7",
+          "k7_merit_sq_share": 0.9718276348682346,
+          "cell_energy_norm": {
+            "max_abs": 0.4870603605990098,
+            "max_cell": 15,
+            "cells": {
+              "0": -0.002246324447861952,
+              "1": 0.002366868977316658,
+              "2": -0.002192532923003985,
+              "3": 0.0021793303853544876,
+              "4": -0.0022279245332623523,
+              "5": 0.0020431162222551437,
+              "6": -0.002538275741417887,
+              "7": 0.0023096971751383603,
+              "8": -0.002825765728291457,
+              "9": 0.003127217612188805,
+              "10": -0.035205992574400956,
+              "11": 0.05872152229154625,
+              "12": -0.12434229054483897,
+              "13": 0.26323359545899117,
+              "14": -0.4541235228815058,
+              "15": 0.4870603605990098
+            }
+          },
+          "max_abs_residual_slot": "freeboard[b=15,geo=0].ash.free.k7",
+          "max_abs_residual_norm": 11.202998205466816,
+          "merit_sq_total": 265.0293120537779,
+          "o2_boundary_rejections": 0,
+          "k7_change": "reduce"
+        },
+        "jacobian_stats": {
+          "fallbacks": 0,
+          "groups": 102,
+          "separate": 0
+        },
+        "step_norm": 674.6741173175055,
+        "step_max": {
+          "slot": "freeboard[b=15,geo=0].temperature",
+          "value": 225.0715409245677
+        },
+        "f0_precalc_elapsed_s": 114.02393662499999,
+        "o2_lift": {
+          "count": 28,
+          "exact_zero": 16
+        }
+      },
+      "formal": {
+        "status": "NOT_CONVERGED",
+        "reason": "雅可比不能求解：Singular matrix",
+        "rounds": 1,
+        "iterations": 3,
+        "elapsed_s": 488.877467,
+        "formal_stage_elapsed_s": 278.474155499,
+        "precalc_calls": [
+          {
+            "n": 4,
+            "iteration": 1,
+            "consistency": false,
+            "elapsed_s": 113.50873795799998
+          }
+        ],
+        "probe_post_check": {
+          "masks_equal": true,
+          "fuel_index_equal": true,
+          "secondary_equal": true,
+          "slots_len": 1038
+        },
+        "failure_diagnostics": {
+          "k7_free_ash_norm_l2": 8.024198940815209,
+          "k7_max_abs_component": 5.601599984811566,
+          "k7_max_abs_slot": "freeboard[b=15,geo=0].ash.free.k7",
+          "k7_merit_sq_share": 0.7409075970350533,
+          "cell_energy_norm": {
+            "0": -0.001051711566734903,
+            "1": 0.001111290919804233,
+            "2": -0.0012403174914951461,
+            "3": 0.0012367343404753343,
+            "4": -0.0012850446598242447,
+            "5": 0.0011999262316034845,
+            "6": -0.0014356425918378793,
+            "7": 0.001350335277801473,
+            "8": -0.0014969727087213083,
+            "9": 0.00170824018785206,
+            "10": -0.017704909578418603,
+            "11": 0.029489545086980932,
+            "12": -0.06194008215505892,
+            "13": 0.12870104205160915,
+            "14": -0.22101400443186645,
+            "15": 0.23502527442921678
+          },
+          "block_norms": {
+            "gas": 4.454509416456437,
+            "solid": 8.129818507022248,
+            "energy": 0.983518652901296
+          }
+        },
+        "newton_history": [
+          {
+            "round": 1,
+            "iteration": 1,
+            "merit": 21.707081780280937,
+            "blocks": {
+              "gas": 0.20338202048401371,
+              "solid": 21.68197825099127,
+              "energy": 1.023647543390646,
+              "bottom": 7.207823122305416
+            },
+            "rejected_trials": 2,
+            "trials": 3
+          },
+          {
+            "round": 1,
+            "iteration": 2,
+            "merit": 16.279720883779856,
+            "blocks": {
+              "gas": 0.2501865437512391,
+              "solid": 16.260559407734785,
+              "energy": 0.7489502617874992,
+              "bottom": 7.207823122305416
+            },
+            "rejected_trials": 1,
+            "trials": 2
+          },
+          {
+            "round": 1,
+            "iteration": 3,
+            "merit": 9.322226774704921,
+            "blocks": {
+              "gas": 4.454509416456437,
+              "solid": 8.129818507022248,
+              "energy": 0.983518652901296,
+              "bottom": 7.207823122305416
+            },
+            "rejected_trials": 0,
+            "trials": 0
+          }
+        ]
+      },
+      "terminal_checks": {
+        "converged": false,
+        "nonnegative": null,
+        "balance_ok": null,
+        "heat_relative": null,
+        "ratios": {}
+      },
+      "analysis_output": "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analysis_o2floor.json",
+      "physical_results": null,
+      "physical_judgement_forbidden": true
+    },
+    "recommendation": "硬止损已触发：F1 探针通过但唯一一次正式 S16 复验在外层第1轮内层第3次迭代因雅可比奇异 NOT_CONVERGED；已用尽授权额度，不在 T48 内重试或补丁。若继续需另立卡/授权诊断第3次迭代分组雅可比奇异与气相块回涨；无收敛解，不产出物理对照或机制结论。"
   }
 }

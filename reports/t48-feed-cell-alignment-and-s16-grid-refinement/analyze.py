@@ -7,10 +7,10 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path: sys.path.insert(0, str(ROOT))
 from hamel.cases.assemble import assemble_case
-from hamel.kinetics.stoichiometry import reaction_stoichiometry
 from hamel.properties import char_specific_enthalpy_j_per_kg as ch_h, enthalpy_j_mol as hj, molar_mass_kg_mol as mm
 from hamel.properties.data import GAS_SPECIES
 from hamel.solver import driver
+from hamel.solver.newton import _normalize
 from hamel.solver.residual import evaluate_residual
 from hamel.solver.vector import unpack_state
 SNAP = {"A": ROOT / ".scratch/t31", "S16": ROOT / ".scratch/t48/s16"}
@@ -116,14 +116,35 @@ def decide(rec, sv, A, S16):
     changed = [n for n, row in sv.items() if row["S16_verdict"]["status"] != row["A_verdict"]["status"]]
     return {"category": "see_report", "H_W": H, "delta_q_W": delta_q, "delta_bed_top_water_mol_s": d_water, "changed_verdicts": changed, "big_response": bool(big)}
 
+def _strict_terminal(run):
+    ratios, bal = run.get("ratios"), run.get("balance")
+    hr = bal.get("heat_relative") if isinstance(bal, dict) else None
+    fc = (run.get("diagnostics") or {}).get("final_check")
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    ok = (run.get("status") == "CONVERGED" and isinstance(ratios, dict) and all(num(ratios.get(k)) and ratios[k] <= 1e-6 for k in ("gas", "solid", "energy"))
+          and isinstance(bal, dict) and bal.get("ok") is True and isinstance(bal.get("ratios"), dict) and all(num(bal["ratios"].get(k)) for k in ("C", "H", "O", "energy"))
+          and run.get("nonnegative") is True and num(hr) and abs(hr) <= 1e-4 and isinstance(fc, dict) and fc.get("ok") is True)
+    return bool(ok), {"ratios": ratios, "balance": bal, "nonnegative": run.get("nonnegative"), "heat_relative": hr}
 def main():
+    global OUT
+    if "--s16-dir" in sys.argv: SNAP["S16"] = Path(sys.argv[sys.argv.index("--s16-dir") + 1])
+    if "--out" in sys.argv: OUT = Path(sys.argv[sys.argv.index("--out") + 1])
     state = {}
     run = {}
     if (SNAP["S16"] / "run.json").is_file(): run = json.loads((SNAP["S16"] / "run.json").read_text(encoding="utf-8"))
     conv = bool(run and run.get("status") == "CONVERGED" and (SNAP["S16"] / "state.npz").is_file())
     base = {"converged": conv, "status": run.get("status", "NOT_RUN"), "reason": run.get("reason"), "numeric_passed": False}
     if not conv:
-        base["first_block"] = {"status": run.get("status", "NOT_RUN"), "reason": run.get("reason")}
+        fail = {"status": run.get("status", "NOT_RUN"), "reason": run.get("reason")}
+        if (SNAP["S16"] / "state.npz").is_file() and (SNAP["S16"] / "frozen.pkl").is_file():
+            f = pickle.loads((SNAP["S16"] / "frozen.pkl").read_bytes()); x = np.load(SNAP["S16"] / "state.npz")["x"]
+            refs = driver._references(assemble_case(str(ROOT / "data/cases/vtt_pressurized.json"), "1").physical); blocks = driver._blocks(f, *refs)
+            res = evaluate_residual(x, f); norm = _normalize(res.values, blocks); slots = res.slots; k7 = [q.index for q in slots if q.zone == "freeboard" and q.kind == "ash" and q.phase == "free" and q.size_class == 6]
+            kv = norm[k7]; total = float(np.sum(norm ** 2)); en = {q.balance_index: q.index for q in slots if q.zone == "freeboard" and q.kind == "temperature"}
+            fail["failure_diagnostics"] = {"k7_free_ash_norm_l2": float(np.linalg.norm(kv)), "k7_max_abs_component": float(np.max(np.abs(kv))), "k7_max_abs_slot": slots[k7[int(np.argmax(np.abs(kv)))]].name, "k7_merit_sq_share": float(np.sum(kv ** 2) / total) if total > 0.0 else 0.0, "cell_energy_norm": {str(c): float(norm[en[c]]) for c in sorted(en)}, "block_norms": {"gas": float(np.linalg.norm(norm[blocks.gas])), "solid": float(np.linalg.norm(norm[blocks.solid])), "energy": float(np.linalg.norm(norm[blocks.energy]))}}
+            rd = (run.get("diagnostics") or {}).get("rounds") or []
+            fail["newton_history"] = [{"round": r0.get("round"), "iteration": it.get("iteration"), "merit": it.get("merit"), "blocks": it.get("blocks"), "rejected_trials": sum(1 for t in it.get("trials", []) if not t.get("accepted")), "trials": len(it.get("trials", []))} for r0 in rd for it in (r0.get("newton") or [])]
+        base["first_block"] = fail
         OUT.write_text(json.dumps(base, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(json.dumps(base, ensure_ascii=False)); return 1
     assembly = assemble_case(str(ROOT / "data/cases/vtt_pressurized.json"), "1")
@@ -131,10 +152,8 @@ def main():
     resA = evaluate_residual(A_x, A_f, ledger=True); resS = evaluate_residual(S_x, S_f, ledger=True)
     A = diagnostics("A", A_f, A_s, resA, A_run, assembly.physical)
     S = diagnostics("S16", S_f, S_s, resS, S_run, assembly.physical)
-    sv = compare_baseline(A["metrics"], S["metrics"])
-    term = {"converged": True, "ratios": run.get("ratios"), "balance": run.get("balance"), "nonnegative": run.get("nonnegative"), "heat_relative": (run.get("balance") or {}).get("heat_relative")}
-    base.update({"numeric_passed": bool(term["ratios"] and term["nonnegative"] and term["balance"] and term["balance"].get("ok") and (term["heat_relative"] or 0.0) <= 1e-4), "terminal": term, "A": A, "S16": S, "seven": sv})
-    base["decision"] = decide(base, sv, A, S)
+    sv = compare_baseline(A["metrics"], S["metrics"]); ok, term_detail = _strict_terminal(run); term = {"converged": ok, **term_detail}
+    base.update({"numeric_passed": ok, "terminal": term, "A": A, "S16": S, "seven": sv}); base["decision"] = decide(base, sv, A, S)
     OUT.write_text(json.dumps(base, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
     print(json.dumps({"numeric_passed": base["numeric_passed"], "T_FRB": [A["metrics"]["T_FRB_K"], S["metrics"]["T_FRB_K"]], "X_C": [A["metrics"]["X_C"], S["metrics"]["X_C"]], "decision": base["decision"]}, ensure_ascii=False))
     return 0 if base["numeric_passed"] else 1

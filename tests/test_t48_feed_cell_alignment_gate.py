@@ -19,6 +19,7 @@ from hamel.solver.precalc import (
     PrecalcError, _bounds, _fuel_feed_balance_index, bed_downflow, bed_release_terms,
 )
 from hamel.solver.residual import _Context
+from hamel.solver.vector import pack_state, unpack_state, unknown_slots
 from hamel.solver.sensitivity import interface_balance_index
 from hamel.pyrolysis.release import feed_cell_index
 from test_assembly import make_frozen, make_state
@@ -271,3 +272,19 @@ def test_nested_start_and_restart_are_mutually_exclusive():
 def test_failure_state_forbids_physical_judgement():
     out = _stage_c("analyze.py").decide({"numeric_passed": False}, {}, {}, {})
     assert out["category"] == "blocked" and "未取得合格数值解" in out["recommendation"]
+
+
+def test_stage_c_o2_floor_probe_and_strict_terminal_gate():
+    run, analyze = _stage_c("run_s16.py"), _stage_c("analyze.py")
+    frozen = make_frozen(n_bed=16, n_free=16, n_class=7, fuel_feed_balance_index=14); state = make_state(frozen)
+    x = pack_state(state, frozen); slots = unknown_slots(frozen); o2 = [s for s in slots if s.kind == "gas_outflow" and s.species == "O2"]
+    for j, s in enumerate(o2): x[s.index] = 0.0 if j < 16 else (1e-30 if j < 28 else 1e-3)
+    st = unpack_state(x, frozen); raised, log = run._raise_o2(st, frozen)
+    assert log["count"] == 28 and log["exact_zero"] == 16 and all(e["slot"] and e["lift"] > 0.0 for e in log["slots"])
+    xr = pack_state(raised, frozen); assert all(xr[s.index] == 1e-24 for s in o2 if x[s.index] < 1e-24) and pack_state(st, frozen).tolist() == x.tolist()
+    assert run._pick_accept([{"accepted": False, "status": "reject", "reason": "s<0"}, {"accepted": True, "status": "ok", "merit": 1.0}], 2.0)[1] is True
+    assert run._pick_accept([{"accepted": False, "status": "reject", "reason": "s<0", "merit": None}], 2.0)[1] is False
+    good = {"status": "CONVERGED", "ratios": {"gas": 1e-7, "solid": 1e-7, "energy": 1e-7}, "balance": {"ok": True, "ratios": {"C": 1e-7, "H": 1e-7, "O": 1e-7, "energy": 1e-7}, "heat_relative": 1e-5}, "nonnegative": True, "diagnostics": {"final_check": {"ok": True}}}
+    assert analyze._strict_terminal(good)[0] is True
+    bad = dict(good); bad["balance"] = dict(good["balance"], heat_relative=None); assert analyze._strict_terminal(bad)[0] is False
+    src = PSPath(run.__file__).read_text(encoding="utf-8"); main_src = src[src.index("def main()"):]; assert main_src.index("_start_precalc(copy, mapped)") < main_src.index("_raise_o2(mapped") < main_src.index("_probe_f1(copy")
