@@ -2509,8 +2509,35 @@
         "projected": 0,
         "overshoot": 0.0
       },
-      "root_cause": "parent A freeboard O2 outflows have exact zeros (cells 1,2) and all bed bubble O2 outflows are zero; ADR 0064 mapping copies zeros; O2 power variable s>=0 rejects all 31 damping trials; no O2 initial lower bound authorized in ADR 0064",
-      "elapsed_formal_s": 43.74292649899999
+      "root_cause": "parent A O2 outflows: freeboard free 1,2 are exact 0 and free 0,3,4,5,7 are tiny positive (<1e-24; free 6 = 2.32e-15); bed bubble O2 outflows are bed 0-5 = 0, bed 6 = 2.693908e-36 mol/s, bed 7 = 1.350592e-9 mol/s (NOT all zero). Parent exact-zero slots total 8 (2 freeboard + 6 bed bubble); after x2 extension 16 exact-zero slots plus 12 tiny positive = 28 O2 outflow slots <1e-24 mol/s. ADR 0064 v2 mapping copies values; O2 power variable s>=0 rejects all 31 damping trials; no O2 initial lower bound authorized in v2.",
+      "elapsed_formal_s": 43.74292649899999,
+      "parent_o2_slots": {
+        "exact_zero_parent": 8,
+        "exact_zero_fine": 16,
+        "tiny_positive_fine": 12,
+        "total_below_1e24_fine": 28,
+        "bed_bubble_o2_parent_mol_s": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          2.6939080661428096e-36,
+          1.3505917894260848e-09
+        ],
+        "freeboard_o2_parent_mol_s": [
+          3.1812378772538896e-89,
+          0.0,
+          0.0,
+          2.2787475897748936e-92,
+          5.77187872653566e-92,
+          2.985823535024713e-59,
+          2.319862216869667e-15,
+          2.251672571114359e-84
+        ],
+        "correction_note": "Report/ledger earlier draft incorrectly said bed bubble O2 outflows were all zero; corrected 2026-12-21: bed 0-5=0, bed 6=2.693908e-36, bed 7=1.350592e-9."
+      }
     },
     "terminal_checks": {
       "executed": false,
@@ -2572,6 +2599,69 @@
     "total_code_net": 800,
     "total_code_limit": 800,
     "run_s16_max": 360,
-    "analyze_max": 360
+    "analyze_max": 360,
+    "authorization_2026_12_21": {
+      "total_code_cap": 900,
+      "run_s16_cap": 420,
+      "hamel_new_lines": 0,
+      "current_total_code_net": 800,
+      "current_run_s16_lines": 332,
+      "headroom_total": 100,
+      "headroom_run_s16": 88
+    }
+  },
+  "o2_floor_reverification": {
+    "status": "authorized_step1_docs_done_adr_pending_approval",
+    "authorized_by": "target owner",
+    "authorization_date": "2026-12-21",
+    "scope": "T48 branch only, no new card",
+    "only_variable": "max(n_O2, 1e-24) on all gas_outflow O2 slots < 1e-24 mol/s in an independent initial-state copy; expected 28 slots (16 exact zero + 12 tiny positive)",
+    "not_allowed": [
+      "modify hamel/",
+      "modify residual/domain/convergence gates",
+      "increase damping or Newton iteration limits",
+      "free_ash_state presolve",
+      "cold start fallback"
+    ],
+    "code_budget_relaxation": {
+      "total_card_code_net_cap": 900,
+      "run_s16_line_cap": 420,
+      "hamel_new_lines": 0,
+      "hamel_stop_line": 60
+    },
+    "solve_quota": {
+      "additional_formal_s16_solves": 1,
+      "independent_wall_limit_s": 10800.0,
+      "production_precalc_cumulative_cap": 40,
+      "prior_used_precalc": 2
+    },
+    "evidence": {
+      "preserve_first_run": ".scratch/t48/s16/",
+      "new_run_dir": ".scratch/t48/s16_o2floor/",
+      "report_section": "§3.5 + future §3.6 (step 2)"
+    },
+    "hard_stop": "single O2-floor re-verification chance; if single-step probe fails or solve fails (incl. k7 coarse ash residual), stop and deliver T48 without second patch/retry/continuation/cold start",
+    "step1": {
+      "adr": "docs/adr/0064-s16-nested-initialization.md",
+      "adr_status": "proposed (v3 supplement pending review approval)",
+      "report_factual_correction": "done per parent snapshot",
+      "status_updated": "docs/STATUS.md",
+      "state_modified": false,
+      "tests_modified": false
+    },
+    "step2": {
+      "status": "not_started_pending_adr_approval",
+      "planned_files": [
+        "reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py",
+        "tests/test_t48_feed_cell_alignment_gate.py"
+      ],
+      "single_step_probe": "mandatory before formal solve; records accepted step/probe pass, O2 limiting status, k7 ash residual direction, new obstacles"
+    },
+    "counts_since_authorization": {
+      "formal_solves": 0,
+      "production_precalc": 0,
+      "probes": 0,
+      "wall_s": 0.0
+    }
   }
 }
