@@ -168,6 +168,8 @@ def stable_equilibria(
     diameter_m: float,
     rho_p: float,
     phi_s: float,
+    *,
+    cell_speeds=None,
 ) -> tuple[StableEquilibrium, ...]:
     """稳定点只在界面：下格 ū_g > v_t、上格 ū_g < v_t；R* 为界面两侧各半格。
 
@@ -186,7 +188,7 @@ def stable_equilibria(
     speeds = [
         cell_mean_velocity(gas_velocity, index, float(edges[index]), float(edges[index + 1]))
         for index in range(count)
-    ]
+    ] if cell_speeds is None else list(cell_speeds)
     for index in range(count):
         if abs(speeds[index] - settling[index]) <= _NEUTRAL * settling[index]:
             raise FreeboardError(
@@ -303,6 +305,8 @@ def drift_windows(
     sphericities,
     class_window: ClassWindow,
     first_class: bool = False,
+    *,
+    cell_speeds=None,
 ) -> tuple[tuple[DriftWindow, ...], ...]:
     """逐（格，φ_p）的悬停窗口 [d′_lo, d′_hi]、下沿去向与出口因子。ADR 0051 第 2 项。
 
@@ -317,7 +321,7 @@ def drift_windows(
     speeds = [
         cell_mean_velocity(gas_velocity, index, float(edges[index]), float(edges[index + 1]))
         for index in range(count)
-    ]
+    ] if cell_speeds is None else list(cell_speeds)
     lower, upper = _positive("class_lower_m", class_window.lower_m), _positive("class_upper_m", class_window.upper_m)
     if upper <= lower:
         raise FreeboardError("粒级上边界必须高于下边界")
@@ -487,6 +491,8 @@ def trace_until_fate(
     equilibria: tuple[StableEquilibrium, ...] | None = None,
     scale: float = 1.0,
     region: str = DEFAULT_REGION,
+    *,
+    cell_speeds=None,
 ) -> TrajectoryFate:
     """逐格常系数解析推进到回落、带出，或穿过稳定界面时判为捕获。
 
@@ -504,9 +510,9 @@ def trace_until_fate(
     velocity = _finite("velocity_0", velocity_0)
     if not bounds[0] <= height <= bounds[-1]:
         raise FreeboardError("起步高度不在自由空间内")
-    speeds = tuple(cell_mean_velocity(gas_velocity, index, bounds[index], bounds[index + 1]) for index in range(count))
+    speeds = tuple(cell_mean_velocity(gas_velocity, index, bounds[index], bounds[index + 1]) for index in range(count)) if cell_speeds is None else tuple(cell_speeds)
     if equilibria is None:
-        equilibria = stable_equilibria(edges_m, gas_velocity, rho_g, mu_g, diameter_m, rho_p, phi_s)
+        equilibria = stable_equilibria(edges_m, gas_velocity, rho_g, mu_g, diameter_m, rho_p, phi_s, cell_speeds=speeds)
     interfaces = {item.cells[1]: item for item in equilibria}
     delta_h = scale * _positive("freeboard_delta_h_m", config.freeboard_delta_h_m)
     delta_u = scale * _positive("freeboard_delta_u_m_s", config.freeboard_delta_u_m_s)
@@ -533,7 +539,7 @@ def trace_until_fate(
     def coefficients(index: int, velocity_now: float) -> tuple[float, float, float]:
         return motion_coefficients(
             speeds[index], bool(velocity_now > speeds[index]), float(densities[index]), float(viscosities[index]),
-            diameter, density_p, phi_s,
+            diameter, density_p, phi_s, drag=groups[index],
         )
 
     def crossing_captures(face: int, velocity_now: float) -> StableEquilibrium | None:
@@ -750,6 +756,7 @@ def account_freeboard(
     """
     edges, densities, viscosities = _edges_and_gas(edges_m, rho_g, mu_g)
     count = edges.size - 1
+    cell_speeds = tuple(cell_mean_velocity(gas_velocity, index, float(edges[index]), float(edges[index + 1])) for index in range(count))
     speeds_in = np.asarray(ejection_speeds, dtype=float)
     shares = np.asarray(ejection_shares, dtype=float)
     if speeds_in.ndim != 1 or speeds_in.shape != shares.shape:
@@ -773,8 +780,8 @@ def account_freeboard(
     statistics: list[tuple] = []
     captured_phi: list[dict] = [{} for _ in range(count)]
     facets = tuple(dict.fromkeys(float(phi) for _d, phi, _w in entries))
-    windows = () if class_window is None else drift_windows(edges, gas_velocity, densities, viscosities, rho_p, facets, class_window, bool(first_class))
-    first = stable_equilibria(edges, gas_velocity, densities, viscosities, float(entries[0][0]), rho_p, float(entries[0][1]))
+    windows = () if class_window is None else drift_windows(edges, gas_velocity, densities, viscosities, rho_p, facets, class_window, bool(first_class), cell_speeds=cell_speeds)
+    first = stable_equilibria(edges, gas_velocity, densities, viscosities, float(entries[0][0]), rho_p, float(entries[0][1]), cell_speeds=cell_speeds)
     bisections = int(config.freeboard_boundary_bisections)  # 解释性选择：ADR 0058 第 1 项。
     diameters = tuple(dict.fromkeys(float(item[0]) for item in entries))
     phis = tuple(dict.fromkeys(float(item[1]) for item in entries))
@@ -796,7 +803,7 @@ def account_freeboard(
                 value = math.exp(float(x)) if diameter is None else float(diameter)
                 terminal = [terminal_settling_velocity(float(densities[c]), float(viscosities[c]), value, rho_p, phi) for c in range(count)]
                 nodes.append({"diameter": value, "terminal": terminal,
-                              "equilibria": stable_equilibria(edges, gas_velocity, densities, viscosities, value, rho_p, phi)})
+                              "equilibria": stable_equilibria(edges, gas_velocity, densities, viscosities, value, rho_p, phi, cell_speeds=cell_speeds)})
                 by_key[key] = len(nodes) - 1
             return by_key[key]
 
@@ -811,9 +818,9 @@ def account_freeboard(
                         height, speed = bed_surface, float(speeds_in[where])
                     else:
                         height = 0.5 * (edges[where] + edges[where + 1])
-                        speed = cell_mean_velocity(gas_velocity, where, edges[where], edges[where + 1]) - node["terminal"][where]
+                        speed = cell_speeds[where] - node["terminal"][where]
                     cache[key] = trace_until_fate(height, speed, edges, gas_velocity, densities, viscosities, node["diameter"], rho_p, phi,
-                                                  config, node["equilibria"], scale, region)
+                                                  config, node["equilibria"], scale, region, cell_speeds=cell_speeds)
                     # ADR 0050 第 5 项：段数与归宿时刻，只报告。
                     statistics.append((cache[key].segments, cache[key].time_s, node["diameter"], phi, "床面抛出" if kind == "bed" else f"格 {where} 中点"))
                 return cache[key]

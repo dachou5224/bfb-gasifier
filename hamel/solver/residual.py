@@ -16,11 +16,11 @@ from hamel.kinetics import (
 )
 from hamel.properties import (
     GAS_SPECIES, ash_specific_heat_j_per_kg_k, char_specific_enthalpy_j_per_kg,
-    chemical_potential_j_mol, density_kg_m3, enthalpy_j_mol, gas_constant_j_mol_k,
+    chemical_potential_j_mol, enthalpy_j_mol, gas_constant_j_mol_k,
     molar_mass_kg_mol, stefan_boltzmann_w_m2_k4,
 )
 from hamel.properties.data import atomic_weight, atoms
-from hamel.properties.transport import mixture_viscosity_pa_s
+from hamel.properties.transport import _cached_density_kg_m3, mixture_viscosity_pa_s
 from hamel.pyrolysis import heat_transfer_coefficient
 from hamel.solver.frozen import AssemblyError, FreeboardDomainError, FrozenQuantities, TrialNotEvaluable
 from hamel.solver.sensitivity import diameter_at, redirect_ledger, section_volume_m3, section_wall_m2
@@ -125,6 +125,7 @@ class _Context:
     def __init__(self, frozen, state, molar, masses, m_inert, ledger=False):
         self.frozen, self.state, self.molar = frozen, state, molar
         self.masses, self.m_inert = masses, m_inert
+        self.cache = {}
         self.ledger = [] if ledger else None
         self.gas_suspension = self.gas_bubble = self.gas_exchange = None
         n_bed, n_free, n_class = frozen.n_bed, frozen.n_freeboard, frozen.n_class
@@ -167,7 +168,7 @@ class _Context:
         """先算异相。悬停有效域在均相之前判定，避免水蒸气为零时 R8 先抛错。"""
         frozen, state = self.frozen, self.state
         for cell in range(frozen.n_bed):
-            y, c, fractions, mu, rho = _phase_point(state.bed_gas_mol_s[cell, 0], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell])
+            y, c, fractions, mu, rho = _phase_point(state.bed_gas_mol_s[cell, 0], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], self.cache)
             for klass in range(frozen.n_class):
                 gas, consumption, migration, _, _, _silent, _alpha = self._char_rate(
                     state.bed_char_kg[cell, klass], self._bed_ash_share[cell, klass], klass,
@@ -178,20 +179,20 @@ class _Context:
                 self.consumption_bed[cell, klass] = consumption
                 self.migration_bed[cell, klass] = migration
         for cell in range(frozen.n_freeboard):
-            y, c, fractions, mu, rho = _phase_point(state.freeboard_gas_mol_s[cell], state.freeboard_temperature_k[cell], frozen.freeboard_pressure_pa[cell])
+            y, c, fractions, mu, rho = _phase_point(state.freeboard_gas_mol_s[cell], state.freeboard_temperature_k[cell], frozen.freeboard_pressure_pa[cell], self.cache)
             for klass in range(frozen.n_class):
                 self._one_freeboard_state(cell, klass, False, y, c, fractions, mu, rho)
                 self._one_freeboard_state(cell, klass, True, y, c, fractions, mu, rho)
     def homogeneous(self) -> None:
         frozen, state = self.frozen, self.state
         for cell in range(frozen.n_bed):
-            y, c, fractions, _, _ = _phase_point(state.bed_gas_mol_s[cell, 0], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell])
+            y, c, fractions, _, _ = _phase_point(state.bed_gas_mol_s[cell, 0], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], self.cache)
             catalyst = float(state.bed_char_kg[cell].sum() + self.m_inert[cell])
             self._homogeneous(self.reaction_bed[cell, 0], "suspension", y, c, fractions, state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], frozen.v_suspension_m3[cell], self.m_inert[cell], catalyst, serio=False, corella=True, sink=self._sink("bed", cell, "suspension"))
-            y_b, c_b, fractions_b, _, _ = _phase_point(state.bed_gas_mol_s[cell, 1], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell])
+            y_b, c_b, fractions_b, _, _ = _phase_point(state.bed_gas_mol_s[cell, 1], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], self.cache)
             self._homogeneous(self.reaction_bed[cell, 1], "bubble", y_b, c_b, fractions_b, state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], frozen.v_bubble_m3[cell], 0.0, 0.0, serio=True, corella=False, sink=self._sink("bed", cell, "bubble"))
         for cell in range(frozen.n_freeboard):
-            y, c, fractions, _, _ = _phase_point(state.freeboard_gas_mol_s[cell], state.freeboard_temperature_k[cell], frozen.freeboard_pressure_pa[cell])
+            y, c, fractions, _, _ = _phase_point(state.freeboard_gas_mol_s[cell], state.freeboard_temperature_k[cell], frozen.freeboard_pressure_pa[cell], self.cache)
             ash = float(state.freeboard_ash_free_kg[cell].sum() + state.freeboard_ash_hover_kg[cell].sum())
             self._homogeneous(self.reaction_free[cell], "freeboard", y, c, fractions, state.freeboard_temperature_k[cell], frozen.freeboard_pressure_pa[cell], frozen.v_freeboard_m3[cell], ash, 0.0, serio=True, corella=False, sink=self._sink("freeboard", cell, "free"))
     def _one_freeboard_state(self, cell, klass, hover, y, c, fractions, mu, rho) -> None:
@@ -421,10 +422,10 @@ class _Context:
         return entering_free, entering_hover, ejection
     def _char_rate(self, m_char, m_ash, klass, temperature, pressure, velocity, y, c, fractions, mu, rho, migration_factor=None, sink=None):
         diameter = float(self.frozen.diameter_m[klass])
-        particle_k = _particle_k(diameter, temperature, pressure, velocity, c, fractions, mu, rho, self.frozen)
+        particle_k = _particle_k(diameter, temperature, pressure, velocity, c, fractions, mu, rho, self.frozen, self.cache)
         film = 0.5 * (temperature + particle_k)
-        mu_film = mixture_viscosity_pa_s(fractions, film, pressure)
-        rho_film = density_kg_m3(film, pressure, fractions)
+        mu_film = mixture_viscosity_pa_s(fractions, film, pressure, cache=self.cache)
+        rho_film = _cached_density_kg_m3(film, pressure, fractions, cache=self.cache)
         phi = mechanism_factor(diameter, particle_k)
         r1 = r1_combustion_rate(m_char, self.frozen.rho_p_kg_m3, diameter, diameter, particle_k, particle_k, particle_k, temperature, c[_INDEX["O2"]], pressure, velocity, mu_film, rho_film)
         # 式 (5.25)、(5.34) 的 T 不在 ADR 0022 C1 点名的式号里，调用方传入格子气温。R3 的合同同样取 cell 温度。
@@ -480,8 +481,8 @@ class _Context:
         frozen, state = self.frozen, self.state
         exchange = np.zeros_like(state.bed_gas_mol_s[:, 0])
         for cell in range(frozen.n_bed):
-            _, c_s, _, _, _ = _phase_point(state.bed_gas_mol_s[cell, 0], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell])
-            _, c_b, _, _, _ = _phase_point(state.bed_gas_mol_s[cell, 1], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell])
+            _, c_s, _, _, _ = _phase_point(state.bed_gas_mol_s[cell, 0], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], self.cache)
+            _, c_b, _, _, _ = _phase_point(state.bed_gas_mol_s[cell, 1], state.bed_temperature_k[cell], frozen.bed_pressure_pa[cell], self.cache)
             exchange[cell] = frozen.k_bd_per_s[cell] * frozen.v_bubble_exchange_m3[cell] * (c_s - c_b)
         return exchange
     def _free_outflow(self, cell: int, klass: int) -> float:
@@ -677,26 +678,26 @@ def bed_ash_by_class(m_inert, fine_share: float, n_class: int) -> np.ndarray:
     split[:, -1] += (1.0 - share) * np.asarray(m_inert, dtype=float)
     return split
 
-def _phase_point(flow_mol_s, temperature_k, pressure_pa):
+def _phase_point(flow_mol_s, temperature_k, pressure_pa, cache=None):
     total = float(np.sum(flow_mol_s))
     if total <= 0.0:
         raise TrialNotEvaluable("气相总摩尔流不是正数，浓度没有定义")
     fraction = np.asarray(flow_mol_s, dtype=float) / total
     concentration = fraction * pressure_pa / (gas_constant_j_mol_k() * temperature_k)
     named = {name: float(fraction[index]) for index, name in enumerate(GAS_SPECIES)}
-    film_mu = mixture_viscosity_pa_s(named, temperature_k, pressure_pa)
-    film_rho = density_kg_m3(temperature_k, pressure_pa, named)
+    film_mu = mixture_viscosity_pa_s(named, temperature_k, pressure_pa, cache=cache)
+    film_rho = _cached_density_kg_m3(temperature_k, pressure_pa, named, cache=cache)
     return fraction, concentration, named, film_mu, film_rho
 
-def _particle_k(diameter, temperature, pressure, velocity, concentration, fractions, mu, rho, frozen) -> float:
+def _particle_k(diameter, temperature, pressure, velocity, concentration, fractions, mu, rho, frozen, cache=None) -> float:
     """式 (5.22) 与式 (4.9) 对齐。d_c、T_c 与式 (5.23) 的 T 取颗粒温度。ADR 0022 C1；ADR 0017 第 20 项。"""
     del mu, rho
     guess = temperature
     for _ in range(frozen.coupling_max_iterations):
-        alpha, _biot = heat_transfer_coefficient(diameter, temperature, guess, pressure, fractions, velocity, 1.0)
+        alpha, _biot = heat_transfer_coefficient(diameter, temperature, guess, pressure, fractions, velocity, 1.0, cache=cache)
         film = 0.5 * (temperature + guess)
-        viscosity = mixture_viscosity_pa_s(fractions, film, pressure)
-        density = density_kg_m3(film, pressure, fractions)
+        viscosity = mixture_viscosity_pa_s(fractions, film, pressure, cache=cache)
+        density = _cached_density_kg_m3(film, pressure, fractions, cache=cache)
         phi = mechanism_factor(diameter, guess)
         enthalpy = _r1_enthalpy(phi, guess)
         updated = particle_temperature(

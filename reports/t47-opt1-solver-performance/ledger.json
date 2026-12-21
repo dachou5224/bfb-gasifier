@@ -1,0 +1,1719 @@
+{
+  "task": "T47",
+  "baseline": {
+    "meta": {
+      "mode": "baseline",
+      "baseline_commit": "c477d8cad98217ee2d19fe3012cb60722d38166f",
+      "source_sha": "beb6528170f25fe4066d1af29154fcff6f694649300ffa0e69ea1b8095a8a9ca",
+      "hamel_total_lines": 11036,
+      "run_order": [
+        "A",
+        "C"
+      ],
+      "task": "T47",
+      "script_sha": "b86db8a63c613b862f83e364d7f1796b68cf7bc17230c7f3a9c9f6cb0c518464",
+      "environment": {
+        "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+        "executable": "/Users/liuzhen/AI-projects/bfb-gasifier/.venv/bin/python",
+        "platform": "macOS-26.7.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "processor": "arm",
+        "node": "liuzhendeMacBook-Pro-3.local",
+        "cpu_count": 15,
+        "numpy": "1.23.5",
+        "scipy": "1.10.1",
+        "blas_config": "openblas64__info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nblas_ilp64_opt_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nopenblas64__lapack_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None), ('HAVE_LAPACKE', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nlapack_ilp64_opt_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None), ('HAVE_LAPACKE', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nSupported SIMD extensions in this NumPy install:\n    baseline = NEON,NEON_FP16,NEON_VFPV4,ASIMD\n    found = ASIMDHP\n    not found = ASIMDDP,ASIMDFHM",
+        "thread_env": {
+          "OPENBLAS_NUM_THREADS": null,
+          "OMP_NUM_THREADS": null,
+          "MKL_NUM_THREADS": null,
+          "VECLIB_MAXIMUM_THREADS": null,
+          "BLAS": null
+        }
+      },
+      "inputs": [
+        {
+          "path": "data/cases/vtt_pressurized.json",
+          "expected": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+          "actual": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t31/state.npz",
+          "expected": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+          "actual": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t31/frozen.pkl",
+          "expected": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+          "actual": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t31/run.json",
+          "expected": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+          "actual": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t35/1x/release.pkl",
+          "expected": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+          "actual": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/state.npz",
+          "expected": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+          "actual": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/frozen.pkl",
+          "expected": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+          "actual": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/run.json",
+          "expected": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+          "actual": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/release.pkl",
+          "expected": "731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792",
+          "actual": "731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792",
+          "status": "OK"
+        }
+      ]
+    },
+    "summary": {
+      "A": {
+        "unknown_count": 518,
+        "closure": "A",
+        "residual": {
+          "timing": {
+            "n": 20,
+            "samples_s": [
+              0.093168292,
+              0.09280370800000001,
+              0.09182604200000001,
+              0.096695917,
+              0.09203775,
+              0.091315292,
+              0.092272667,
+              0.092523833,
+              0.091293,
+              0.091571625,
+              0.092834625,
+              0.09231433300000001,
+              0.09246275000000001,
+              0.092594667,
+              0.092312084,
+              0.091360166,
+              0.092390625,
+              0.092277541,
+              0.091551833,
+              0.09216175
+            ],
+            "mean_s": 0.09238842500000001,
+            "median_s": 0.0922948125,
+            "min_s": 0.091293,
+            "max_s": 0.096695917
+          },
+          "common_fields_ok": true,
+          "digests": {
+            "plain": {
+              "type": "AssemblyResidual",
+              "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+              "canonical_bytes": 116647,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "ledger": {
+              "type": "AssemblyResidual",
+              "sha256": "3a7cf8161559cbadd37382fddf2fe7d26084902b3a16832110e491844cd96061",
+              "canonical_bytes": 223570,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "common": {
+              "type": "AssemblyResidual",
+              "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+              "canonical_bytes": 116647,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            }
+          }
+        },
+        "jacobian": {
+          "timing": {
+            "jacobian": {
+              "n": 3,
+              "samples_s": [
+                9.398127375000001,
+                9.410902666,
+                9.41137425
+              ],
+              "mean_s": 9.406801430333333,
+              "median_s": 9.410902666,
+              "min_s": 9.398127375000001,
+              "max_s": 9.41137425
+            },
+            "linear_step": {
+              "n": 3,
+              "samples_s": [
+                0.003314,
+                0.003336416,
+                0.003608083
+              ],
+              "mean_s": 0.003419499666666667,
+              "median_s": 0.003336416,
+              "min_s": 0.003314,
+              "max_s": 0.003608083
+            }
+          },
+          "info": {
+            "verification": {
+              "mismatch": 0,
+              "columns": 518,
+              "grouped_residual_calls": 102,
+              "per_column_residual_calls": 518,
+              "base_residual_calls": 1
+            },
+            "stats": {
+              "fallbacks": 0,
+              "groups": 102,
+              "separate": 0
+            },
+            "residual_calls": [
+              102,
+              102,
+              102
+            ],
+            "warmup_residual_calls": 102
+          },
+          "digests": {
+            "base_residual": {
+              "type": "ndarray",
+              "sha256": "299cf5a1d0246ea353b0b59bcf2853e3b6596b9bc85d7e74382ab648ef8ed97e",
+              "canonical_bytes": 4161,
+              "dtype": "float64",
+              "shape": [
+                518
+              ]
+            },
+            "grouped_matrix": {
+              "type": "ndarray",
+              "sha256": "1f2d2bd1551d01aaed4451fff109d722b87f78becbf52654cc9278c081aefc70",
+              "canonical_bytes": 2146616,
+              "dtype": "float64",
+              "shape": [
+                518,
+                518
+              ]
+            },
+            "stats": {
+              "type": "dict",
+              "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+              "canonical_bytes": 50
+            },
+            "linear_step": {
+              "type": "ndarray",
+              "sha256": "4d21ff913b80f026abc1d4f15564f1ea9b84419196f77d6aeb3f6b6516676aa0",
+              "canonical_bytes": 4161,
+              "dtype": "float64",
+              "shape": [
+                518
+              ]
+            }
+          }
+        },
+        "precalc": {
+          "status": "OK",
+          "timeout_s": 600.0,
+          "elapsed_s": 114.8209865,
+          "samples_s": [
+            114.8209865
+          ],
+          "breakdown_s": {
+            "_adaptive_bed": 20.155891500000003,
+            "_segregate": 69.537538917,
+            "_release": 5.596420083,
+            "update_fine_share": 19.28090625,
+            "other": 0.2502297500000026
+          },
+          "account_freeboard": {
+            "count": 7,
+            "sum_s": 69.534649543,
+            "by_class": [
+              {
+                "class": 1,
+                "diameter_m": 5.06e-05,
+                "elapsed_s": 9.287475584000001
+              },
+              {
+                "class": 2,
+                "diameter_m": 0.0001527,
+                "elapsed_s": 8.989292166
+              },
+              {
+                "class": 3,
+                "diameter_m": 0.0003466,
+                "elapsed_s": 35.633582417
+              },
+              {
+                "class": 4,
+                "diameter_m": 0.0005928,
+                "elapsed_s": 5.644120792000001
+              },
+              {
+                "class": 5,
+                "diameter_m": 0.0008385,
+                "elapsed_s": 3.292091375
+              },
+              {
+                "class": 6,
+                "diameter_m": 0.0013863,
+                "elapsed_s": 3.388351709
+              },
+              {
+                "class": 7,
+                "diameter_m": 0.0024885,
+                "elapsed_s": 3.2997355
+              }
+            ],
+            "nested_in": "_segregate"
+          },
+          "digests": {
+            "FrozenQuantities": {
+              "type": "FrozenQuantities",
+              "sha256": "b58ab7439ab9f187e0e75185a9a57faad995e1d6fcee2ae1759d86e0ec8f06b1",
+              "canonical_bytes": 16927,
+              "class_name": "hamel.solver.frozen.FrozenQuantities",
+              "field_count": 77
+            },
+            "bottom_residual_kg_s": {
+              "type": "float",
+              "sha256": "207404fdcb22feb0b25580c2aec0fa6580c695050e7e5ec51fa0b81096eb1de3",
+              "canonical_bytes": 9
+            },
+            "reported.reference_return_share": {
+              "type": "ndarray",
+              "sha256": "094509cba3462cd1122229246e0e785a40f962ebbbd349e05b3cd3703b8d1919",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.reference_elutriation_share": {
+              "type": "ndarray",
+              "sha256": "222a38e42f590b62363b96ed2e806bc6664efef15089e7ee52ba00d8ab5f7c51",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.trajectory": {
+              "type": "dict",
+              "sha256": "68624e6f86d2e7af52e0a67d2294461c1ceee5775b0327bf829a5a1a80b46e0e",
+              "canonical_bytes": 923
+            },
+            "reported.hover_drift": {
+              "type": "dict",
+              "sha256": "d7a672d256d4dbe4308afa73de7550557233422c404c2867824d1f8eff13d599",
+              "canonical_bytes": 58558
+            },
+            "reported.ash_balance": {
+              "type": "dict",
+              "sha256": "3be43dd0e6150c7479571cc386673b88e0ffe894aa7a4cd631318779d9742042",
+              "canonical_bytes": 284
+            }
+          }
+        }
+      },
+      "C": {
+        "unknown_count": 496,
+        "closure": "C",
+        "residual": {
+          "timing": {
+            "n": 20,
+            "samples_s": [
+              0.083232583,
+              0.085478334,
+              0.085228208,
+              0.083862667,
+              0.08370416600000001,
+              0.083993041,
+              0.084508042,
+              0.08387825,
+              0.08400558300000001,
+              0.084698667,
+              0.084057959,
+              0.082988792,
+              0.08379112500000001,
+              0.084300041,
+              0.083154375,
+              0.083573542,
+              0.083807291,
+              0.08426491700000001,
+              0.08339475,
+              0.084013583
+            ],
+            "mean_s": 0.08399679580000001,
+            "median_s": 0.0839356455,
+            "min_s": 0.082988792,
+            "max_s": 0.085478334
+          },
+          "common_fields_ok": true,
+          "digests": {
+            "plain": {
+              "type": "AssemblyResidual",
+              "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+              "canonical_bytes": 112269,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "ledger": {
+              "type": "AssemblyResidual",
+              "sha256": "efbd103071f4bcdf4feb611348dd02548f7a28f6237d735adcf88146f502dca6",
+              "canonical_bytes": 212658,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "common": {
+              "type": "AssemblyResidual",
+              "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+              "canonical_bytes": 112269,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            }
+          }
+        },
+        "jacobian": {
+          "timing": {
+            "jacobian": {
+              "n": 3,
+              "samples_s": [
+                8.852174375,
+                8.722518417,
+                8.722586125000001
+              ],
+              "mean_s": 8.765759639,
+              "median_s": 8.722586125000001,
+              "min_s": 8.722518417,
+              "max_s": 8.852174375
+            },
+            "linear_step": {
+              "n": 3,
+              "samples_s": [
+                0.003766834,
+                0.005023209000000001,
+                0.007557250000000001
+              ],
+              "mean_s": 0.005449097666666667,
+              "median_s": 0.005023209000000001,
+              "min_s": 0.003766834,
+              "max_s": 0.007557250000000001
+            }
+          },
+          "info": {
+            "verification": {
+              "mismatch": 0,
+              "columns": 496,
+              "grouped_residual_calls": 102,
+              "per_column_residual_calls": 496,
+              "base_residual_calls": 1
+            },
+            "stats": {
+              "fallbacks": 0,
+              "groups": 102,
+              "separate": 0
+            },
+            "residual_calls": [
+              102,
+              102,
+              102
+            ],
+            "warmup_residual_calls": 102
+          },
+          "digests": {
+            "base_residual": {
+              "type": "ndarray",
+              "sha256": "b0a66ea057cdafcee3af4c4be9208b6db52f0b392637d1760bcb96a56c2d64a2",
+              "canonical_bytes": 3985,
+              "dtype": "float64",
+              "shape": [
+                496
+              ]
+            },
+            "grouped_matrix": {
+              "type": "ndarray",
+              "sha256": "df5e564ad632b17d447ae0d2612de52ef0c7f869e261ab644fb78e54d858a2f5",
+              "canonical_bytes": 1968152,
+              "dtype": "float64",
+              "shape": [
+                496,
+                496
+              ]
+            },
+            "stats": {
+              "type": "dict",
+              "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+              "canonical_bytes": 50
+            },
+            "linear_step": {
+              "type": "ndarray",
+              "sha256": "2c89d84f654ee88b3487f408578a74ddf887cd4a7a21a07de5e4a5381f5082f0",
+              "canonical_bytes": 3985,
+              "dtype": "float64",
+              "shape": [
+                496
+              ]
+            }
+          }
+        },
+        "precalc": {
+          "status": "OK",
+          "timeout_s": 600.0,
+          "elapsed_s": 110.87272125000001,
+          "samples_s": [
+            110.87272125000001
+          ],
+          "breakdown_s": {
+            "_adaptive_bed": 20.085542833,
+            "_segregate": 69.690512792,
+            "_release": 5.6760174590000005,
+            "update_fine_share": 15.162056250000001,
+            "other": 0.2585919160000003
+          },
+          "account_freeboard": {
+            "count": 7,
+            "sum_s": 69.687689331,
+            "by_class": [
+              {
+                "class": 1,
+                "diameter_m": 5.06e-05,
+                "elapsed_s": 9.322673791
+              },
+              {
+                "class": 2,
+                "diameter_m": 0.0001527,
+                "elapsed_s": 8.989980625000001
+              },
+              {
+                "class": 3,
+                "diameter_m": 0.0003466,
+                "elapsed_s": 35.420434375
+              },
+              {
+                "class": 4,
+                "diameter_m": 0.0005928,
+                "elapsed_s": 5.864707083000001
+              },
+              {
+                "class": 5,
+                "diameter_m": 0.0008385,
+                "elapsed_s": 3.3298865
+              },
+              {
+                "class": 6,
+                "diameter_m": 0.0013863,
+                "elapsed_s": 3.4425014160000003
+              },
+              {
+                "class": 7,
+                "diameter_m": 0.0024885,
+                "elapsed_s": 3.317505541
+              }
+            ],
+            "nested_in": "_segregate"
+          },
+          "digests": {
+            "FrozenQuantities": {
+              "type": "FrozenQuantities",
+              "sha256": "95688b86da95ba95535b651fb108cd8cc79bbfbd0912fd14311d9b13e8c40e28",
+              "canonical_bytes": 16927,
+              "class_name": "hamel.solver.frozen.FrozenQuantities",
+              "field_count": 77
+            },
+            "bottom_residual_kg_s": {
+              "type": "float",
+              "sha256": "16c915b8bb8198e12d819723653920f4d7799a583e46e2960ae87dbf8de0fb55",
+              "canonical_bytes": 9
+            },
+            "reported.reference_return_share": {
+              "type": "ndarray",
+              "sha256": "613bad226fcc7c4aba050f452ce385b7173def5959de8a00b339a5626441b8b2",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.reference_elutriation_share": {
+              "type": "ndarray",
+              "sha256": "e3a86107d1775e7d26f3a1e501cc93ac546477714f8350c91782b347e5fd4726",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.trajectory": {
+              "type": "dict",
+              "sha256": "d81b1cc6f35605f0f662762cfd53e90508122851960e33ef5ea0b4cf8c186026",
+              "canonical_bytes": 923
+            },
+            "reported.hover_drift": {
+              "type": "dict",
+              "sha256": "f1e5f5a84ddb947b5f30297b3db708925aebf54dcaad7c5d99a4067d2e9548da",
+              "canonical_bytes": 58558
+            },
+            "reported.ash_balance": {
+              "type": "dict",
+              "sha256": "b6c27603ef028773c5ed36510dfcfa9b07be8d2bf52111f9c82bd9b85607ee0a",
+              "canonical_bytes": 284
+            }
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "meta": {
+      "mode": "compare",
+      "baseline_commit": "c477d8cad98217ee2d19fe3012cb60722d38166f",
+      "current_commit": "ba77010e69cca680918e98faa028c2db78ec699a",
+      "source_sha": "22be43155b869814829da96502082dbc85216d639a91235ea7d265796b641eab",
+      "hamel_total_lines": 11093,
+      "run_order": [
+        "A",
+        "C"
+      ],
+      "task": "T47",
+      "script_sha": "b86db8a63c613b862f83e364d7f1796b68cf7bc17230c7f3a9c9f6cb0c518464",
+      "environment": {
+        "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+        "executable": "/Users/liuzhen/AI-projects/bfb-gasifier/.venv/bin/python",
+        "platform": "macOS-26.7.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "processor": "arm",
+        "node": "liuzhendeMacBook-Pro-3.local",
+        "cpu_count": 15,
+        "numpy": "1.23.5",
+        "scipy": "1.10.1",
+        "blas_config": "openblas64__info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nblas_ilp64_opt_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nopenblas64__lapack_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None), ('HAVE_LAPACKE', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nlapack_ilp64_opt_info:\n    libraries = ['openblas64_', 'openblas64_']\n    library_dirs = ['/usr/local/lib']\n    language = c\n    define_macros = [('HAVE_CBLAS', None), ('BLAS_SYMBOL_SUFFIX', '64_'), ('HAVE_BLAS_ILP64', None), ('HAVE_LAPACKE', None)]\n    runtime_library_dirs = ['/usr/local/lib']\nSupported SIMD extensions in this NumPy install:\n    baseline = NEON,NEON_FP16,NEON_VFPV4,ASIMD\n    found = ASIMDHP\n    not found = ASIMDDP,ASIMDFHM",
+        "thread_env": {
+          "OPENBLAS_NUM_THREADS": null,
+          "OMP_NUM_THREADS": null,
+          "MKL_NUM_THREADS": null,
+          "VECLIB_MAXIMUM_THREADS": null,
+          "BLAS": null
+        }
+      },
+      "inputs": [
+        {
+          "path": "data/cases/vtt_pressurized.json",
+          "expected": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+          "actual": "0cf281c96dcc9c1a1ed886c1ffbe34fc0949eeee09ed3fbcecad64492d5ce852",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t31/state.npz",
+          "expected": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+          "actual": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t31/frozen.pkl",
+          "expected": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+          "actual": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t31/run.json",
+          "expected": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+          "actual": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t35/1x/release.pkl",
+          "expected": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+          "actual": "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/state.npz",
+          "expected": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+          "actual": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/frozen.pkl",
+          "expected": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+          "actual": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/run.json",
+          "expected": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+          "actual": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b",
+          "status": "OK"
+        },
+        {
+          "path": ".scratch/t40-hotstart/release.pkl",
+          "expected": "731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792",
+          "actual": "731bf4bd0c8fd0a53afe1ba92ba33a3c326cc2a8088fac04b3fd8fc3cd57e792",
+          "status": "OK"
+        }
+      ]
+    },
+    "summary": {
+      "A": {
+        "unknown_count": 518,
+        "closure": "A",
+        "residual": {
+          "timing": {
+            "n": 20,
+            "samples_s": [
+              0.013361959000000001,
+              0.013554,
+              0.013461792,
+              0.013565250000000001,
+              0.013370417,
+              0.013180583000000001,
+              0.013365958,
+              0.013303791,
+              0.013426291000000002,
+              0.013352959000000001,
+              0.01360675,
+              0.013506959,
+              0.013699542,
+              0.013339667000000001,
+              0.013422000000000002,
+              0.013305792,
+              0.013456542,
+              0.013399042000000002,
+              0.013272500000000001,
+              0.013161667
+            ],
+            "mean_s": 0.01340567305,
+            "median_s": 0.013384729500000001,
+            "min_s": 0.013161667,
+            "max_s": 0.013699542
+          },
+          "common_fields_ok": true,
+          "digests": {
+            "plain": {
+              "type": "AssemblyResidual",
+              "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+              "canonical_bytes": 116647,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "ledger": {
+              "type": "AssemblyResidual",
+              "sha256": "3a7cf8161559cbadd37382fddf2fe7d26084902b3a16832110e491844cd96061",
+              "canonical_bytes": 223570,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "common": {
+              "type": "AssemblyResidual",
+              "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+              "canonical_bytes": 116647,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            }
+          }
+        },
+        "jacobian": {
+          "timing": {
+            "jacobian": {
+              "n": 3,
+              "samples_s": [
+                1.3924175840000002,
+                1.3981709580000001,
+                1.389425084
+              ],
+              "mean_s": 1.3933378753333334,
+              "median_s": 1.3924175840000002,
+              "min_s": 1.389425084,
+              "max_s": 1.3981709580000001
+            },
+            "linear_step": {
+              "n": 3,
+              "samples_s": [
+                0.007610584,
+                0.014611333,
+                0.001396833
+              ],
+              "mean_s": 0.007872916666666667,
+              "median_s": 0.007610584,
+              "min_s": 0.001396833,
+              "max_s": 0.014611333
+            }
+          },
+          "info": {
+            "verification": {
+              "mismatch": 0,
+              "columns": 518,
+              "grouped_residual_calls": 102,
+              "per_column_residual_calls": 518,
+              "base_residual_calls": 1
+            },
+            "stats": {
+              "fallbacks": 0,
+              "groups": 102,
+              "separate": 0
+            },
+            "residual_calls": [
+              102,
+              102,
+              102
+            ],
+            "warmup_residual_calls": 102
+          },
+          "digests": {
+            "base_residual": {
+              "type": "ndarray",
+              "sha256": "299cf5a1d0246ea353b0b59bcf2853e3b6596b9bc85d7e74382ab648ef8ed97e",
+              "canonical_bytes": 4161,
+              "dtype": "float64",
+              "shape": [
+                518
+              ]
+            },
+            "grouped_matrix": {
+              "type": "ndarray",
+              "sha256": "1f2d2bd1551d01aaed4451fff109d722b87f78becbf52654cc9278c081aefc70",
+              "canonical_bytes": 2146616,
+              "dtype": "float64",
+              "shape": [
+                518,
+                518
+              ]
+            },
+            "stats": {
+              "type": "dict",
+              "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+              "canonical_bytes": 50
+            },
+            "linear_step": {
+              "type": "ndarray",
+              "sha256": "4d21ff913b80f026abc1d4f15564f1ea9b84419196f77d6aeb3f6b6516676aa0",
+              "canonical_bytes": 4161,
+              "dtype": "float64",
+              "shape": [
+                518
+              ]
+            }
+          }
+        },
+        "precalc": {
+          "status": "OK",
+          "timeout_s": 600.0,
+          "elapsed_s": 47.322213875,
+          "samples_s": [
+            47.322213875
+          ],
+          "breakdown_s": {
+            "_adaptive_bed": 20.669024834000002,
+            "_segregate": 20.456818958000003,
+            "_release": 3.0061909580000004,
+            "update_fine_share": 2.9146875000000003,
+            "other": 0.2754916250000008
+          },
+          "account_freeboard": {
+            "count": 7,
+            "sum_s": 20.453955000000008,
+            "by_class": [
+              {
+                "class": 1,
+                "diameter_m": 5.06e-05,
+                "elapsed_s": 2.9541165
+              },
+              {
+                "class": 2,
+                "diameter_m": 0.0001527,
+                "elapsed_s": 2.74305125
+              },
+              {
+                "class": 3,
+                "diameter_m": 0.0003466,
+                "elapsed_s": 10.664747250000001
+              },
+              {
+                "class": 4,
+                "diameter_m": 0.0005928,
+                "elapsed_s": 1.511072334
+              },
+              {
+                "class": 5,
+                "diameter_m": 0.0008385,
+                "elapsed_s": 0.85184325
+              },
+              {
+                "class": 6,
+                "diameter_m": 0.0013863,
+                "elapsed_s": 0.8711819160000001
+              },
+              {
+                "class": 7,
+                "diameter_m": 0.0024885,
+                "elapsed_s": 0.8579425
+              }
+            ],
+            "nested_in": "_segregate"
+          },
+          "digests": {
+            "FrozenQuantities": {
+              "type": "FrozenQuantities",
+              "sha256": "b58ab7439ab9f187e0e75185a9a57faad995e1d6fcee2ae1759d86e0ec8f06b1",
+              "canonical_bytes": 16927,
+              "class_name": "hamel.solver.frozen.FrozenQuantities",
+              "field_count": 77
+            },
+            "bottom_residual_kg_s": {
+              "type": "float",
+              "sha256": "207404fdcb22feb0b25580c2aec0fa6580c695050e7e5ec51fa0b81096eb1de3",
+              "canonical_bytes": 9
+            },
+            "reported.reference_return_share": {
+              "type": "ndarray",
+              "sha256": "094509cba3462cd1122229246e0e785a40f962ebbbd349e05b3cd3703b8d1919",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.reference_elutriation_share": {
+              "type": "ndarray",
+              "sha256": "222a38e42f590b62363b96ed2e806bc6664efef15089e7ee52ba00d8ab5f7c51",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.trajectory": {
+              "type": "dict",
+              "sha256": "68624e6f86d2e7af52e0a67d2294461c1ceee5775b0327bf829a5a1a80b46e0e",
+              "canonical_bytes": 923
+            },
+            "reported.hover_drift": {
+              "type": "dict",
+              "sha256": "d7a672d256d4dbe4308afa73de7550557233422c404c2867824d1f8eff13d599",
+              "canonical_bytes": 58558
+            },
+            "reported.ash_balance": {
+              "type": "dict",
+              "sha256": "3be43dd0e6150c7479571cc386673b88e0ffe894aa7a4cd631318779d9742042",
+              "canonical_bytes": 284
+            }
+          }
+        }
+      },
+      "C": {
+        "unknown_count": 496,
+        "closure": "C",
+        "residual": {
+          "timing": {
+            "n": 20,
+            "samples_s": [
+              0.014351708000000001,
+              0.016416917,
+              0.01574675,
+              0.015918833,
+              0.012767167000000001,
+              0.015515709,
+              0.016048791,
+              0.01354725,
+              0.015998541,
+              0.016027542000000002,
+              0.015923416,
+              0.01485675,
+              0.013026833000000002,
+              0.012943875,
+              0.012845375000000001,
+              0.012782208000000001,
+              0.012697875,
+              0.012674041,
+              0.012659542000000001,
+              0.012622584000000001
+            ],
+            "mean_s": 0.014268585350000001,
+            "median_s": 0.013949479,
+            "min_s": 0.012622584000000001,
+            "max_s": 0.016416917
+          },
+          "common_fields_ok": true,
+          "digests": {
+            "plain": {
+              "type": "AssemblyResidual",
+              "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+              "canonical_bytes": 112269,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "ledger": {
+              "type": "AssemblyResidual",
+              "sha256": "efbd103071f4bcdf4feb611348dd02548f7a28f6237d735adcf88146f502dca6",
+              "canonical_bytes": 212658,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            },
+            "common": {
+              "type": "AssemblyResidual",
+              "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+              "canonical_bytes": 112269,
+              "class_name": "hamel.solver.residual.AssemblyResidual",
+              "field_count": 28
+            }
+          }
+        },
+        "jacobian": {
+          "timing": {
+            "jacobian": {
+              "n": 3,
+              "samples_s": [
+                1.373069542,
+                1.37037875,
+                1.3648249170000002
+              ],
+              "mean_s": 1.369424403,
+              "median_s": 1.37037875,
+              "min_s": 1.3648249170000002,
+              "max_s": 1.373069542
+            },
+            "linear_step": {
+              "n": 3,
+              "samples_s": [
+                0.002259458,
+                0.005279417000000001,
+                0.002739542
+              ],
+              "mean_s": 0.0034261390000000004,
+              "median_s": 0.002739542,
+              "min_s": 0.002259458,
+              "max_s": 0.005279417000000001
+            }
+          },
+          "info": {
+            "verification": {
+              "mismatch": 0,
+              "columns": 496,
+              "grouped_residual_calls": 102,
+              "per_column_residual_calls": 496,
+              "base_residual_calls": 1
+            },
+            "stats": {
+              "fallbacks": 0,
+              "groups": 102,
+              "separate": 0
+            },
+            "residual_calls": [
+              102,
+              102,
+              102
+            ],
+            "warmup_residual_calls": 102
+          },
+          "digests": {
+            "base_residual": {
+              "type": "ndarray",
+              "sha256": "b0a66ea057cdafcee3af4c4be9208b6db52f0b392637d1760bcb96a56c2d64a2",
+              "canonical_bytes": 3985,
+              "dtype": "float64",
+              "shape": [
+                496
+              ]
+            },
+            "grouped_matrix": {
+              "type": "ndarray",
+              "sha256": "df5e564ad632b17d447ae0d2612de52ef0c7f869e261ab644fb78e54d858a2f5",
+              "canonical_bytes": 1968152,
+              "dtype": "float64",
+              "shape": [
+                496,
+                496
+              ]
+            },
+            "stats": {
+              "type": "dict",
+              "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+              "canonical_bytes": 50
+            },
+            "linear_step": {
+              "type": "ndarray",
+              "sha256": "2c89d84f654ee88b3487f408578a74ddf887cd4a7a21a07de5e4a5381f5082f0",
+              "canonical_bytes": 3985,
+              "dtype": "float64",
+              "shape": [
+                496
+              ]
+            }
+          }
+        },
+        "precalc": {
+          "status": "OK",
+          "timeout_s": 600.0,
+          "elapsed_s": 47.550071667000005,
+          "samples_s": [
+            47.550071667000005
+          ],
+          "breakdown_s": {
+            "_adaptive_bed": 20.812983708,
+            "_segregate": 20.933149459000003,
+            "_release": 3.059951458,
+            "update_fine_share": 2.458720458,
+            "other": 0.2852665839999986
+          },
+          "account_freeboard": {
+            "count": 7,
+            "sum_s": 20.930310541000004,
+            "by_class": [
+              {
+                "class": 1,
+                "diameter_m": 5.06e-05,
+                "elapsed_s": 3.0305877910000003
+              },
+              {
+                "class": 2,
+                "diameter_m": 0.0001527,
+                "elapsed_s": 2.8065100000000003
+              },
+              {
+                "class": 3,
+                "diameter_m": 0.0003466,
+                "elapsed_s": 10.791700583
+              },
+              {
+                "class": 4,
+                "diameter_m": 0.0005928,
+                "elapsed_s": 1.6178022920000001
+              },
+              {
+                "class": 5,
+                "diameter_m": 0.0008385,
+                "elapsed_s": 0.8907134160000001
+              },
+              {
+                "class": 6,
+                "diameter_m": 0.0013863,
+                "elapsed_s": 0.9014432920000001
+              },
+              {
+                "class": 7,
+                "diameter_m": 0.0024885,
+                "elapsed_s": 0.8915531670000001
+              }
+            ],
+            "nested_in": "_segregate"
+          },
+          "digests": {
+            "FrozenQuantities": {
+              "type": "FrozenQuantities",
+              "sha256": "95688b86da95ba95535b651fb108cd8cc79bbfbd0912fd14311d9b13e8c40e28",
+              "canonical_bytes": 16927,
+              "class_name": "hamel.solver.frozen.FrozenQuantities",
+              "field_count": 77
+            },
+            "bottom_residual_kg_s": {
+              "type": "float",
+              "sha256": "16c915b8bb8198e12d819723653920f4d7799a583e46e2960ae87dbf8de0fb55",
+              "canonical_bytes": 9
+            },
+            "reported.reference_return_share": {
+              "type": "ndarray",
+              "sha256": "613bad226fcc7c4aba050f452ce385b7173def5959de8a00b339a5626441b8b2",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.reference_elutriation_share": {
+              "type": "ndarray",
+              "sha256": "e3a86107d1775e7d26f3a1e501cc93ac546477714f8350c91782b347e5fd4726",
+              "canonical_bytes": 69,
+              "dtype": "float64",
+              "shape": [
+                7
+              ]
+            },
+            "reported.trajectory": {
+              "type": "dict",
+              "sha256": "d81b1cc6f35605f0f662762cfd53e90508122851960e33ef5ea0b4cf8c186026",
+              "canonical_bytes": 923
+            },
+            "reported.hover_drift": {
+              "type": "dict",
+              "sha256": "f1e5f5a84ddb947b5f30297b3db708925aebf54dcaad7c5d99a4067d2e9548da",
+              "canonical_bytes": 58558
+            },
+            "reported.ash_balance": {
+              "type": "dict",
+              "sha256": "b6c27603ef028773c5ed36510dfcfa9b07be8d2bf52111f9c82bd9b85607ee0a",
+              "canonical_bytes": 284
+            }
+          }
+        }
+      }
+    }
+  },
+  "gates": {
+    "bitwise": {
+      "A": {
+        "residual.plain": {
+          "ok": true,
+          "baseline": {
+            "type": "AssemblyResidual",
+            "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+            "canonical_bytes": 116647,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "after": {
+            "type": "AssemblyResidual",
+            "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+            "canonical_bytes": 116647,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "diff": null
+        },
+        "residual.ledger": {
+          "ok": true,
+          "baseline": {
+            "type": "AssemblyResidual",
+            "sha256": "3a7cf8161559cbadd37382fddf2fe7d26084902b3a16832110e491844cd96061",
+            "canonical_bytes": 223570,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "after": {
+            "type": "AssemblyResidual",
+            "sha256": "3a7cf8161559cbadd37382fddf2fe7d26084902b3a16832110e491844cd96061",
+            "canonical_bytes": 223570,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "diff": null
+        },
+        "residual.common": {
+          "ok": true,
+          "baseline": {
+            "type": "AssemblyResidual",
+            "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+            "canonical_bytes": 116647,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "after": {
+            "type": "AssemblyResidual",
+            "sha256": "3ff23ffa415bf2c562c175132500c6d2ecbfb1ecd0a49b1cb4267943f7a781a5",
+            "canonical_bytes": 116647,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "diff": null
+        },
+        "jacobian.base_residual": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "299cf5a1d0246ea353b0b59bcf2853e3b6596b9bc85d7e74382ab648ef8ed97e",
+            "canonical_bytes": 4161,
+            "dtype": "float64",
+            "shape": [
+              518
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "299cf5a1d0246ea353b0b59bcf2853e3b6596b9bc85d7e74382ab648ef8ed97e",
+            "canonical_bytes": 4161,
+            "dtype": "float64",
+            "shape": [
+              518
+            ]
+          },
+          "diff": null
+        },
+        "jacobian.grouped_matrix": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "1f2d2bd1551d01aaed4451fff109d722b87f78becbf52654cc9278c081aefc70",
+            "canonical_bytes": 2146616,
+            "dtype": "float64",
+            "shape": [
+              518,
+              518
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "1f2d2bd1551d01aaed4451fff109d722b87f78becbf52654cc9278c081aefc70",
+            "canonical_bytes": 2146616,
+            "dtype": "float64",
+            "shape": [
+              518,
+              518
+            ]
+          },
+          "diff": null
+        },
+        "jacobian.stats": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+            "canonical_bytes": 50
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+            "canonical_bytes": 50
+          },
+          "diff": null
+        },
+        "jacobian.linear_step": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "4d21ff913b80f026abc1d4f15564f1ea9b84419196f77d6aeb3f6b6516676aa0",
+            "canonical_bytes": 4161,
+            "dtype": "float64",
+            "shape": [
+              518
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "4d21ff913b80f026abc1d4f15564f1ea9b84419196f77d6aeb3f6b6516676aa0",
+            "canonical_bytes": 4161,
+            "dtype": "float64",
+            "shape": [
+              518
+            ]
+          },
+          "diff": null
+        },
+        "precalc.FrozenQuantities": {
+          "ok": true,
+          "baseline": {
+            "type": "FrozenQuantities",
+            "sha256": "b58ab7439ab9f187e0e75185a9a57faad995e1d6fcee2ae1759d86e0ec8f06b1",
+            "canonical_bytes": 16927,
+            "class_name": "hamel.solver.frozen.FrozenQuantities",
+            "field_count": 77
+          },
+          "after": {
+            "type": "FrozenQuantities",
+            "sha256": "b58ab7439ab9f187e0e75185a9a57faad995e1d6fcee2ae1759d86e0ec8f06b1",
+            "canonical_bytes": 16927,
+            "class_name": "hamel.solver.frozen.FrozenQuantities",
+            "field_count": 77
+          },
+          "diff": null
+        },
+        "precalc.bottom_residual_kg_s": {
+          "ok": true,
+          "baseline": {
+            "type": "float",
+            "sha256": "207404fdcb22feb0b25580c2aec0fa6580c695050e7e5ec51fa0b81096eb1de3",
+            "canonical_bytes": 9
+          },
+          "after": {
+            "type": "float",
+            "sha256": "207404fdcb22feb0b25580c2aec0fa6580c695050e7e5ec51fa0b81096eb1de3",
+            "canonical_bytes": 9
+          },
+          "diff": null
+        },
+        "precalc.reported.reference_return_share": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "094509cba3462cd1122229246e0e785a40f962ebbbd349e05b3cd3703b8d1919",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "094509cba3462cd1122229246e0e785a40f962ebbbd349e05b3cd3703b8d1919",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "diff": null
+        },
+        "precalc.reported.reference_elutriation_share": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "222a38e42f590b62363b96ed2e806bc6664efef15089e7ee52ba00d8ab5f7c51",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "222a38e42f590b62363b96ed2e806bc6664efef15089e7ee52ba00d8ab5f7c51",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "diff": null
+        },
+        "precalc.reported.trajectory": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "68624e6f86d2e7af52e0a67d2294461c1ceee5775b0327bf829a5a1a80b46e0e",
+            "canonical_bytes": 923
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "68624e6f86d2e7af52e0a67d2294461c1ceee5775b0327bf829a5a1a80b46e0e",
+            "canonical_bytes": 923
+          },
+          "diff": null
+        },
+        "precalc.reported.hover_drift": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "d7a672d256d4dbe4308afa73de7550557233422c404c2867824d1f8eff13d599",
+            "canonical_bytes": 58558
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "d7a672d256d4dbe4308afa73de7550557233422c404c2867824d1f8eff13d599",
+            "canonical_bytes": 58558
+          },
+          "diff": null
+        },
+        "precalc.reported.ash_balance": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "3be43dd0e6150c7479571cc386673b88e0ffe894aa7a4cd631318779d9742042",
+            "canonical_bytes": 284
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "3be43dd0e6150c7479571cc386673b88e0ffe894aa7a4cd631318779d9742042",
+            "canonical_bytes": 284
+          },
+          "diff": null
+        },
+        "residual.common_fields_check": {
+          "ok": true,
+          "baseline": true,
+          "after": true
+        }
+      },
+      "C": {
+        "residual.plain": {
+          "ok": true,
+          "baseline": {
+            "type": "AssemblyResidual",
+            "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+            "canonical_bytes": 112269,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "after": {
+            "type": "AssemblyResidual",
+            "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+            "canonical_bytes": 112269,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "diff": null
+        },
+        "residual.ledger": {
+          "ok": true,
+          "baseline": {
+            "type": "AssemblyResidual",
+            "sha256": "efbd103071f4bcdf4feb611348dd02548f7a28f6237d735adcf88146f502dca6",
+            "canonical_bytes": 212658,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "after": {
+            "type": "AssemblyResidual",
+            "sha256": "efbd103071f4bcdf4feb611348dd02548f7a28f6237d735adcf88146f502dca6",
+            "canonical_bytes": 212658,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "diff": null
+        },
+        "residual.common": {
+          "ok": true,
+          "baseline": {
+            "type": "AssemblyResidual",
+            "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+            "canonical_bytes": 112269,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "after": {
+            "type": "AssemblyResidual",
+            "sha256": "fb802cf9bd7c60383a711ab456bf1a3a70b0b536d8cfc17fe7d6098b9df85052",
+            "canonical_bytes": 112269,
+            "class_name": "hamel.solver.residual.AssemblyResidual",
+            "field_count": 28
+          },
+          "diff": null
+        },
+        "jacobian.base_residual": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "b0a66ea057cdafcee3af4c4be9208b6db52f0b392637d1760bcb96a56c2d64a2",
+            "canonical_bytes": 3985,
+            "dtype": "float64",
+            "shape": [
+              496
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "b0a66ea057cdafcee3af4c4be9208b6db52f0b392637d1760bcb96a56c2d64a2",
+            "canonical_bytes": 3985,
+            "dtype": "float64",
+            "shape": [
+              496
+            ]
+          },
+          "diff": null
+        },
+        "jacobian.grouped_matrix": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "df5e564ad632b17d447ae0d2612de52ef0c7f869e261ab644fb78e54d858a2f5",
+            "canonical_bytes": 1968152,
+            "dtype": "float64",
+            "shape": [
+              496,
+              496
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "df5e564ad632b17d447ae0d2612de52ef0c7f869e261ab644fb78e54d858a2f5",
+            "canonical_bytes": 1968152,
+            "dtype": "float64",
+            "shape": [
+              496,
+              496
+            ]
+          },
+          "diff": null
+        },
+        "jacobian.stats": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+            "canonical_bytes": 50
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "b1013d45b3b43aa0439581296b734b554cacb9ccdc3c40fc69039eb6be899e5b",
+            "canonical_bytes": 50
+          },
+          "diff": null
+        },
+        "jacobian.linear_step": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "2c89d84f654ee88b3487f408578a74ddf887cd4a7a21a07de5e4a5381f5082f0",
+            "canonical_bytes": 3985,
+            "dtype": "float64",
+            "shape": [
+              496
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "2c89d84f654ee88b3487f408578a74ddf887cd4a7a21a07de5e4a5381f5082f0",
+            "canonical_bytes": 3985,
+            "dtype": "float64",
+            "shape": [
+              496
+            ]
+          },
+          "diff": null
+        },
+        "precalc.FrozenQuantities": {
+          "ok": true,
+          "baseline": {
+            "type": "FrozenQuantities",
+            "sha256": "95688b86da95ba95535b651fb108cd8cc79bbfbd0912fd14311d9b13e8c40e28",
+            "canonical_bytes": 16927,
+            "class_name": "hamel.solver.frozen.FrozenQuantities",
+            "field_count": 77
+          },
+          "after": {
+            "type": "FrozenQuantities",
+            "sha256": "95688b86da95ba95535b651fb108cd8cc79bbfbd0912fd14311d9b13e8c40e28",
+            "canonical_bytes": 16927,
+            "class_name": "hamel.solver.frozen.FrozenQuantities",
+            "field_count": 77
+          },
+          "diff": null
+        },
+        "precalc.bottom_residual_kg_s": {
+          "ok": true,
+          "baseline": {
+            "type": "float",
+            "sha256": "16c915b8bb8198e12d819723653920f4d7799a583e46e2960ae87dbf8de0fb55",
+            "canonical_bytes": 9
+          },
+          "after": {
+            "type": "float",
+            "sha256": "16c915b8bb8198e12d819723653920f4d7799a583e46e2960ae87dbf8de0fb55",
+            "canonical_bytes": 9
+          },
+          "diff": null
+        },
+        "precalc.reported.reference_return_share": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "613bad226fcc7c4aba050f452ce385b7173def5959de8a00b339a5626441b8b2",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "613bad226fcc7c4aba050f452ce385b7173def5959de8a00b339a5626441b8b2",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "diff": null
+        },
+        "precalc.reported.reference_elutriation_share": {
+          "ok": true,
+          "baseline": {
+            "type": "ndarray",
+            "sha256": "e3a86107d1775e7d26f3a1e501cc93ac546477714f8350c91782b347e5fd4726",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "after": {
+            "type": "ndarray",
+            "sha256": "e3a86107d1775e7d26f3a1e501cc93ac546477714f8350c91782b347e5fd4726",
+            "canonical_bytes": 69,
+            "dtype": "float64",
+            "shape": [
+              7
+            ]
+          },
+          "diff": null
+        },
+        "precalc.reported.trajectory": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "d81b1cc6f35605f0f662762cfd53e90508122851960e33ef5ea0b4cf8c186026",
+            "canonical_bytes": 923
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "d81b1cc6f35605f0f662762cfd53e90508122851960e33ef5ea0b4cf8c186026",
+            "canonical_bytes": 923
+          },
+          "diff": null
+        },
+        "precalc.reported.hover_drift": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "f1e5f5a84ddb947b5f30297b3db708925aebf54dcaad7c5d99a4067d2e9548da",
+            "canonical_bytes": 58558
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "f1e5f5a84ddb947b5f30297b3db708925aebf54dcaad7c5d99a4067d2e9548da",
+            "canonical_bytes": 58558
+          },
+          "diff": null
+        },
+        "precalc.reported.ash_balance": {
+          "ok": true,
+          "baseline": {
+            "type": "dict",
+            "sha256": "b6c27603ef028773c5ed36510dfcfa9b07be8d2bf52111f9c82bd9b85607ee0a",
+            "canonical_bytes": 284
+          },
+          "after": {
+            "type": "dict",
+            "sha256": "b6c27603ef028773c5ed36510dfcfa9b07be8d2bf52111f9c82bd9b85607ee0a",
+            "canonical_bytes": 284
+          },
+          "diff": null
+        },
+        "residual.common_fields_check": {
+          "ok": true,
+          "baseline": true,
+          "after": true
+        }
+      }
+    },
+    "performance": {
+      "A": {
+        "median_before_s": 0.0922948125,
+        "median_after_s": 0.013384729500000001,
+        "speedup": 6.895530649311964,
+        "threshold": 3.0,
+        "ok": true,
+        "jacobian_speedup": 6.758678412380635,
+        "linear_step_speedup": 0.43839158729474637,
+        "precalc_speedup": 2.426365486688676
+      },
+      "C": {
+        "median_before_s": 0.0839356455,
+        "median_after_s": 0.013949479,
+        "speedup": 6.017116875834574,
+        "threshold": 3.0,
+        "ok": true,
+        "jacobian_speedup": 6.365091493866204,
+        "linear_step_speedup": 1.8335944475390413,
+        "precalc_speedup": 2.3317046087008584
+      }
+    },
+    "overall_ok": true
+  }
+}

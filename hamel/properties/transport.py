@@ -11,7 +11,7 @@ from hamel.properties.data import (
     molar_mass_g_mol,
     transport_species,
 )
-from hamel.properties.thermo import heat_capacity_volume_j_mol_k
+from hamel.properties.thermo import density_kg_m3 as _thermo_density_kg_m3, heat_capacity_volume_j_mol_k
 
 # 式 (9-3.8)、(9-3.9)：η 为 μP，M 为 g/mol，σ 为 Å。1 μP = 1e-7 Pa·s。
 _CE_PREFACTOR = 26.69e-7
@@ -23,6 +23,17 @@ def _positive(name: str, value: float) -> float:
     if not math.isfinite(number) or number <= 0:
         raise PropertyError(f"{name} 必须为正")
     return number
+
+
+def _cached_density_kg_m3(temperature_k: float, pressure_pa: float, mole_fractions: dict[str, float], *, cache=None) -> float:
+    if cache is None:
+        return _thermo_density_kg_m3(temperature_k, pressure_pa, mole_fractions)
+    key = ("density_kg_m3", temperature_k, pressure_pa, tuple(mole_fractions.items()))
+    if key in cache:
+        return cache[key]
+    value = _thermo_density_kg_m3(temperature_k, pressure_pa, mole_fractions)
+    cache[key] = value
+    return value
 
 
 def collision_integral(reduced_temperature: float) -> float:
@@ -70,14 +81,20 @@ def _require_reduced_pressure(name: str, pressure_pa: float) -> None:
         raise PropertyRangeError(f"{name} 的对比压力不小于 2")
 
 
-def viscosity_pa_s(name: str, temperature_k: float, pressure_pa: float) -> float:
+def viscosity_pa_s(name: str, temperature_k: float, pressure_pa: float, *, cache=None) -> float:
     """Chapman–Enskog 式 (9-3.9) 加式 (9-4.3)。 Source: Poling Eq.(9-3.9), PDF 459"""
     temperature = _positive("temperature_k", temperature_k)
     pressure = _positive("pressure_pa", pressure_pa)
     _require_reduced_pressure(name, pressure)
+    key = ("viscosity_pa_s", name, temperature, pressure)
+    if cache is not None and key in cache:
+        return cache[key]
     sigma, epsilon = lennard_jones(name)
     omega = collision_integral(temperature / epsilon)
-    return _CE_PREFACTOR * math.sqrt(molar_mass_g_mol(name) * temperature) / (sigma**2 * omega)
+    value = _CE_PREFACTOR * math.sqrt(molar_mass_g_mol(name) * temperature) / (sigma**2 * omega)
+    if cache is not None:
+        cache[key] = value
+    return value
 def _wilke_phi(mu_i: float, mu_j: float, mass_i: float, mass_j: float) -> float:
     """式 (9-5.14)。"""
     return (1.0 + math.sqrt(mu_i / mu_j) * (mass_j / mass_i) ** 0.25) ** 2 / math.sqrt(
@@ -86,13 +103,16 @@ def _wilke_phi(mu_i: float, mu_j: float, mass_i: float, mass_j: float) -> float:
 
 
 def mixture_viscosity_pa_s(
-    mole_fractions: dict[str, float], temperature_k: float, pressure_pa: float,
+    mole_fractions: dict[str, float], temperature_k: float, pressure_pa: float, *, cache=None,
 ) -> float:
     """Wilke 式 (9-5.13)。 Source: Poling Eq.(9-5.13), PDF 476"""
     names = [name for name, fraction in mole_fractions.items() if fraction > 0]
     if not names:
         raise PropertyError("混合物没有正的摩尔分数")
-    viscosity = {name: viscosity_pa_s(name, temperature_k, pressure_pa) for name in names}
+    key = ("mixture_viscosity_pa_s", tuple(mole_fractions.items()), temperature_k, pressure_pa)
+    if cache is not None and key in cache:
+        return cache[key]
+    viscosity = {name: viscosity_pa_s(name, temperature_k, pressure_pa, cache=cache) for name in names}
     mass = {name: molar_mass_g_mol(name) for name in names}
     total = 0.0
     for name in names:
@@ -102,6 +122,8 @@ def mixture_viscosity_pa_s(
                 viscosity[name], viscosity[other], mass[name], mass[other],
             )
         total += mole_fractions[name] * viscosity[name] / denominator
+    if cache is not None:
+        cache[key] = total
     return total
 
 
@@ -128,13 +150,16 @@ def chung_conductivity_w_m_k(
     return 3.75 * psi * viscosity * gas_constant / mass
 
 
-def thermal_conductivity_w_m_k(name: str, temperature_k: float, pressure_pa: float) -> float:
+def thermal_conductivity_w_m_k(name: str, temperature_k: float, pressure_pa: float, *, cache=None) -> float:
     """纯气体导热系数。粘度用 Chapman–Enskog，C_v = C_p − R。 Source: Poling Eq.(10-3.14), PDF 565"""
     from hamel.properties.thermo import gas_constant_j_mol_k
     temperature = _positive("temperature_k", temperature_k)
     record = transport_species(name)
-    viscosity = viscosity_pa_s(name, temperature, pressure_pa)
-    return chung_conductivity_w_m_k(
+    key = ("thermal_conductivity_w_m_k", name, temperature, pressure_pa)
+    if cache is not None and key in cache:
+        return cache[key]
+    viscosity = viscosity_pa_s(name, temperature, pressure_pa, cache=cache)
+    value = chung_conductivity_w_m_k(
         viscosity,
         molar_mass_g_mol(name) * 1e-3,
         heat_capacity_volume_j_mol_k(name, temperature),
@@ -142,9 +167,14 @@ def thermal_conductivity_w_m_k(name: str, temperature_k: float, pressure_pa: flo
         temperature / float(record["tc_K"]),
         gas_constant_j_mol_k(),
     )
-def _translational_ratio(name_i: str, name_j: str, temperature_k: float) -> float:
+    if cache is not None:
+        cache[key] = value
+    return value
+def _translational_ratio(name_i: str, name_j: str, temperature_k: float, *, table=None) -> float:
     """式 (10-6.5)。Γ 用式 (10-3.9)。"""
     def gamma_times_factor(name: str) -> tuple[float, float]:
+        if table is not None and name in table:
+            return table[name]
         record = transport_species(name)
         critical_temperature = float(record["tc_K"])
         gamma = 210.0 * (
@@ -152,6 +182,8 @@ def _translational_ratio(name_i: str, name_j: str, temperature_k: float) -> floa
         ) ** (1.0 / 6.0)
         reduced = temperature_k / critical_temperature
         factor = math.exp(0.0464 * reduced) - math.exp(-0.2412 * reduced)
+        if table is not None:
+            table[name] = (gamma, factor)
         return gamma, factor
     gamma_i, factor_i = gamma_times_factor(name_i)
     gamma_j, factor_j = gamma_times_factor(name_j)
@@ -159,27 +191,33 @@ def _translational_ratio(name_i: str, name_j: str, temperature_k: float) -> floa
 
 
 def mixture_thermal_conductivity_w_m_k(
-    mole_fractions: dict[str, float], temperature_k: float, pressure_pa: float,
+    mole_fractions: dict[str, float], temperature_k: float, pressure_pa: float, *, cache=None,
 ) -> float:
     """Wassiljewa 式 (10-6.1)，A_ij 用式 (10-6.2)、(10-6.5)，ε = 1。解释性选择：ADR 0021 第 3 项。 Source: Poling Eq.(10-6.1), PDF 583"""
     temperature = _positive("temperature_k", temperature_k)
     names = [name for name, fraction in mole_fractions.items() if fraction > 0]
     if not names:
         raise PropertyError("混合物没有正的摩尔分数")
+    key = ("mixture_thermal_conductivity_w_m_k", tuple(mole_fractions.items()), temperature, pressure_pa)
+    if cache is not None and key in cache:
+        return cache[key]
     conductivity = {
-        name: thermal_conductivity_w_m_k(name, temperature, pressure_pa) for name in names
+        name: thermal_conductivity_w_m_k(name, temperature, pressure_pa, cache=cache) for name in names
     }
     mass = {name: molar_mass_g_mol(name) for name in names}
     total = 0.0
+    table = {}
     for name in names:
         denominator = 0.0
         for other in names:
-            ratio = _translational_ratio(name, other, temperature)
+            ratio = _translational_ratio(name, other, temperature, table=table)
             interaction = (
                 1.0 + math.sqrt(ratio) * (mass[name] / mass[other]) ** 0.25
             ) ** 2 / math.sqrt(8.0 * (1.0 + mass[name] / mass[other]))
             denominator += mole_fractions[other] * interaction
         total += mole_fractions[name] * conductivity[name] / denominator
+    if cache is not None:
+        cache[key] = total
     return total
 
 

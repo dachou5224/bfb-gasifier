@@ -11,10 +11,10 @@ from hamel.cases.config import SolverConfig
 from hamel.kinetics.arrhenius import arrhenius_rate_constant_array
 from hamel.properties.data import gas_constant_j_mol_k, molar_mass_kg_mol, standard_pressure_pa
 from hamel.properties.thermo import (
-    chemical_potential_j_mol, density_kg_m3, enthalpy_j_mol, heat_capacity_j_mol_k,
+    chemical_potential_j_mol, enthalpy_j_mol, heat_capacity_j_mol_k,
     vaporization_enthalpy_j_mol,
 )
-from hamel.properties.transport import mixture_thermal_conductivity_w_m_k, mixture_viscosity_pa_s
+from hamel.properties.transport import _cached_density_kg_m3, mixture_thermal_conductivity_w_m_k, mixture_viscosity_pa_s
 
 class PyrolysisError(ValueError):
     """热解输入或积分不能按式 (4.1)–(4.12) 继续。"""
@@ -109,7 +109,10 @@ def corrected_vaporization_j_kg(moisture_mass_fraction: float, evaporation_k: fl
     return latent + sensible_water + sensible_solid / dry_basis, dry_basis
 
 
-def _mixture_heat_capacity_j_kg_k(mole_fractions: dict[str, float], temperature_k: float) -> float:
+def _mixture_heat_capacity_j_kg_k(mole_fractions: dict[str, float], temperature_k: float, *, cache=None) -> float:
+    key = ("mixture_heat_capacity_j_kg_k", tuple(mole_fractions.items()), temperature_k)
+    if cache is not None and key in cache:
+        return cache[key]
     total = mass = 0.0
     for name, fraction in mole_fractions.items():
         share = float(fraction)
@@ -120,10 +123,13 @@ def _mixture_heat_capacity_j_kg_k(mole_fractions: dict[str, float], temperature_
     if total <= 0.0:
         raise PyrolysisError("气体摩尔分数之和必须为正")
     capacity = sum(float(fraction) * heat_capacity_j_mol_k(name, temperature_k) for name, fraction in mole_fractions.items() if fraction)
-    return capacity / mass
+    value = capacity / mass
+    if cache is not None:
+        cache[key] = value
+    return value
 
 
-def heat_transfer_coefficient(diameter_m: float, temperature_k: float, surface_k: float, pressure_pa: float, mole_fractions: dict[str, float], relative_velocity_m_s: float, solid_conductivity: float) -> tuple[float, float]:
+def heat_transfer_coefficient(diameter_m: float, temperature_k: float, surface_k: float, pressure_pa: float, mole_fractions: dict[str, float], relative_velocity_m_s: float, solid_conductivity: float, *, cache=None) -> tuple[float, float]:
     """Nu 用式 (4.9)，Bi 用式 (4.8)。Re = u_r d/ν，Pr = c_p μ/λ，物性取膜温。
 
     u_r 与气体组成由调用方传入。解释性选择：ADR 0017 第 20 项。
@@ -136,10 +142,10 @@ def heat_transfer_coefficient(diameter_m: float, temperature_k: float, surface_k
         raise PyrolysisError("相对速度为负时雷诺数的平方根没有实值")
     film = 0.5 * (_positive("temperature_k", temperature_k) + _positive("surface_k", surface_k))
     pressure = _positive("pressure_pa", pressure_pa)
-    viscosity = mixture_viscosity_pa_s(mole_fractions, film, pressure)
-    conductivity = mixture_thermal_conductivity_w_m_k(mole_fractions, film, pressure)
-    prandtl = _mixture_heat_capacity_j_kg_k(mole_fractions, film) * viscosity / conductivity
-    reynolds = density_kg_m3(film, pressure, mole_fractions) * velocity * diameter / viscosity
+    viscosity = mixture_viscosity_pa_s(mole_fractions, film, pressure, cache=cache)
+    conductivity = mixture_thermal_conductivity_w_m_k(mole_fractions, film, pressure, cache=cache)
+    prandtl = _mixture_heat_capacity_j_kg_k(mole_fractions, film, cache=cache) * viscosity / conductivity
+    reynolds = _cached_density_kg_m3(film, pressure, mole_fractions, cache=cache) * velocity * diameter / viscosity
     nusselt = 2.0 + 1.2 * math.sqrt(reynolds) * prandtl ** (1.0 / 3.0)
     alpha = nusselt * conductivity / diameter
     return alpha, alpha * (0.5 * diameter) / _positive("solid_conductivity", solid_conductivity)
