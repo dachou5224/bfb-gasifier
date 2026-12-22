@@ -22,7 +22,7 @@ from hamel.solver.sensitivity import redirect_feedback
 from hamel.solver.vector import ReactorState, jacobian_layout, pack_state, unknown_slots, unpack_state
 from tools import campaign, driver_report
 SCRATCH = ROOT / ".scratch/t48"
-OUT = SCRATCH / ("s16_o2floor" if "--o2floor" in sys.argv else "s16")
+OUT = SCRATCH / ("s16_coldstart" if "--cold-start" in sys.argv else ("s16_o2floor" if "--o2floor" in sys.argv else "s16"))
 CASE = ROOT / "data/cases/vtt_pressurized.json"
 SRC = ROOT / ".scratch/t35/1x"
 RELEASE = ROOT / ".scratch/t40-hotstart/release.pkl"
@@ -259,7 +259,7 @@ def main() -> int:
         try: prior += float(json.loads(path.read_text(encoding="utf-8")).get("elapsed_s", 0.0))
         except Exception: pass
     core_started = time.monotonic(); remaining = max(0.1, LIMIT - prior); deadline = core_started + remaining
-    prior_precalc = 2 if "--o2floor" in sys.argv else 0
+    prior_precalc = 6 if "--cold-start" in sys.argv else (2 if "--o2floor" in sys.argv else 0)
     evidence = {"status": "ENUM", "started_mono": core_started, "limit_s": LIMIT, "prior_elapsed_s": prior, "stages": {}, "formal_runs": 0, "production_precalc": 0, "first_run_precalc_used": prior_precalc}
     def expire(signum, frame): raise _Timeout()
     old_sig = signal.signal(signal.SIGALRM, expire)
@@ -271,6 +271,42 @@ def main() -> int:
             first = SCRATCH / "s16" / "stage_c_run.json"
             _require(first.is_file() and json.loads(first.read_text(encoding="utf-8")).get("s16_case_sha256") == _sha(copy), "首轮证据缺失或 S16 副本哈希不一致")
             _require((SCRATCH / "s16" / "probe.json").is_file(), "首轮探查文件缺失")
+        if "--cold-start" in sys.argv:
+            first = SCRATCH / "s16" / "stage_c_run.json"
+            _require(first.is_file() and json.loads(first.read_text(encoding="utf-8")).get("s16_case_sha256") == _sha(copy), "首轮证据缺失或 S16 副本哈希不一致")
+            fine = _load(copy, "1", SolverConfig())
+            _require(fine.n_bed == 16 and fine.n_free == 16 and _fuel_feed_balance_index(fine) == 14, "S16 冷启动网格或进料格不符")
+            calls = []; original_precalc = driver.precalculate
+            def counted(*args, **kwargs):
+                evidence["production_precalc"] += 1
+                if evidence["production_precalc"] > MAX_PRECALC: raise PrecalcError("PRECALC_LIMIT")
+                st = time.monotonic(); out = original_precalc(*args, **kwargs)
+                calls.append({"n": evidence["production_precalc"], "iteration": kwargs.get("iteration"), "consistency": kwargs.get("consistency"), "elapsed_s": time.monotonic() - st})
+                evidence["precalc_calls"] = calls
+                _write("progress.json", {"production_precalc": evidence["production_precalc"], "formal_runs": evidence["formal_runs"], "remaining_s": max(0.0, deadline - time.monotonic())})
+                return out
+            driver.precalculate = counted; evidence["formal_runs"] = 1
+            try:
+                result = driver.solve_case(str(copy), "1", adiabatic=False, deadline=lambda: time.monotonic() >= deadline, config=SolverConfig(), artifact_dir=str(OUT), restart=None, nested_start=None)
+            except (driver.SolveTimeout, PrecalcError, _Timeout) as exc:
+                result = driver.SolveResult("TIMEOUT" if isinstance(exc, _Timeout) else "PRECALC_STOP", str(exc))
+            finally:
+                driver.precalculate = original_precalc
+            record = driver_report.convert({
+                "name": "S16", "change": "cell 数加倍（16+16，ADR 0039 §2）；默认标准冷启动一次求解", "source": "ADR 0064 §4.5（目标所有者批准）",
+                "status": result.status, "reason": result.reason, "rounds": result.rounds, "iterations": result.iterations,
+                "elapsed_s": time.monotonic() - core_started, "ratios": result.ratios, "balance": result.balance,
+                "nonnegative": result.nonnegative, "measurements": result.measurements, "diagnostics": result.diagnostics})
+            _write("run.json", record)
+            initial = (result.diagnostics or {}).get("initial") or {}
+            evidence.update({"status": result.status, "cold_start": True, "reason": result.reason, "rounds": result.rounds, "iterations": result.iterations,
+                             "initial": {"loops": len(initial.get("loops") or []), "note": initial.get("note"), "phi_init": initial.get("phi_init"), "phi": initial.get("phi")},
+                             "measurements": result.measurements, "balance": result.balance, "ratios": result.ratios,
+                             "terminal_checks": {"converged": result.status == "CONVERGED", "nonnegative": result.nonnegative, "balance_ok": (result.balance or {}).get("ok"), "heat_relative": (result.balance or {}).get("heat_relative"), "ratios": result.ratios},
+                             "elapsed_s": time.monotonic() - core_started, "cumulative_precalc": 6 + evidence["production_precalc"],
+                             "stages": {"formal": {"precalc_calls": calls, "rounds": len((result.diagnostics or {}).get("rounds", []) or [])}}})
+            print(json.dumps({"status": evidence["status"], "reason": result.reason, "rounds": result.rounds, "iterations": result.iterations, "elapsed_s": evidence["elapsed_s"], "production_precalc": evidence["production_precalc"]}, ensure_ascii=False))
+            return 0 if result.status == "CONVERGED" else 1
         parent, parent_frozen, parent_release = _load_parent()
         fine = _load(copy, "1", SolverConfig())
         _require(_fuel_feed_balance_index(fine) == 14, "S16 fuel_feed_balance_index 不是 14")

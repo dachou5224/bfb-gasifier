@@ -2565,8 +2565,8 @@
   },
   "checks": {
     "tests_t48": {
-      "command": ".venv/bin/python -m pytest -q tests/test_t48_feed_cell_alignment_gate.py",
-      "result": "18 passed, 0 skipped"
+      "command": ".venv/bin/python -m pytest -q -rs tests/test_t48_feed_cell_alignment_gate.py",
+      "result": "19 passed, 0 skipped"
     },
     "default_tests": {
       "command": ".venv/bin/python -m pytest -q",
@@ -2593,12 +2593,12 @@
     "hamel_net_vs_base": 53,
     "hamel_stop_line": 60,
     "hamel_total_limit": 11400,
-    "tests_lines": 290,
-    "run_s16_lines": 393,
+    "tests_lines": 297,
+    "run_s16_lines": 429,
     "analyze_lines": 161,
-    "total_code_net": 897,
-    "total_code_limit": 900,
-    "run_s16_max": 420,
+    "total_code_net": 940,
+    "total_code_limit": 960,
+    "run_s16_max": 440,
     "analyze_max": 360,
     "authorization_2026_12_21": {
       "total_code_cap": 900,
@@ -2608,7 +2608,8 @@
       "current_run_s16_lines": 332,
       "headroom_total": 100,
       "headroom_run_s16": 88
-    }
+    },
+    "cold_start_2026_12_22": true
   },
   "o2_floor_reverification": {
     "status": "executed_probe_passed_formal_failed_singular_matrix_hard_stop",
@@ -2995,5 +2996,164 @@
       "physical_judgement_forbidden": true
     },
     "recommendation": "硬止损已触发：F1 探针通过但唯一一次正式 S16 复验在外层第1轮内层第3次迭代因雅可比奇异 NOT_CONVERGED；已用尽授权额度，不在 T48 内重试或补丁。若继续需另立卡/授权诊断第3次迭代分组雅可比奇异与气相块回涨；无收敛解，不产出物理对照或机制结论。"
+  },
+  "cold_start_reverification": {
+    "status": "executed_failed_singular_jacobian_hard_stop",
+    "authorization": "target owner 2026-12-22: terminate nested hot-start route; one standard cold-start S16 solve under default path",
+    "adr_section": "ADR 0064 §4.5",
+    "command": "caffeinate -i .venv/bin/python reports/t48-feed-cell-alignment-and-s16-grid-refinement/run_s16.py --cold-start",
+    "config": {
+      "nested_start": null,
+      "restart": null,
+      "solver_config": "default SolverConfig()",
+      "phi_init": 0.3,
+      "phi": 1.0,
+      "gate_from": 3,
+      "switch_at": 2
+    },
+    "hamel_diff_vs_63f0377": "zero (git diff origin/main...HEAD -- hamel/ identical to 63f0377, 5 files +53 net)",
+    "code_budget": {
+      "total_code_net": 940,
+      "cap": 960,
+      "run_s16_lines": 429,
+      "run_s16_cap": 440,
+      "analyze_lines": 161,
+      "analyze_delta": 0,
+      "tests_lines": 297,
+      "hamel_net": 53
+    },
+    "budget": {
+      "wall_s": 712.49933775,
+      "wall_limit_s": 10800.0,
+      "production_precalc": 5,
+      "run_precalc_cap": 40,
+      "phase_c_cumulative_precalc": 11,
+      "phase_c_precalc_cap": 46,
+      "formal_solve_calls": 1,
+      "max_formal_solves": 1
+    },
+    "evidence_dir": ".scratch/t48/s16_coldstart/",
+    "history_preserved": [
+      ".scratch/t48/s16/",
+      ".scratch/t48/s16_o2floor/",
+      "analysis.json",
+      "analysis_o2floor.json"
+    ],
+    "initial": {
+      "loops": 4,
+      "note": "",
+      "phi_init": 0.3,
+      "phi": 1.0,
+      "solid_residuals": [
+        3.679989337731592e-07,
+        4.2044918498877797e-10,
+        1.3035768944720055e-10,
+        1.644825561349368e-08
+      ]
+    },
+    "precalc_calls": [
+      {
+        "n": 1,
+        "iteration": 1,
+        "consistency": false,
+        "elapsed_s": 95.671869667
+      },
+      {
+        "n": 2,
+        "iteration": 1,
+        "consistency": false,
+        "elapsed_s": 108.89841875000002
+      },
+      {
+        "n": 3,
+        "iteration": 1,
+        "consistency": false,
+        "elapsed_s": 108.311268041
+      },
+      {
+        "n": 4,
+        "iteration": 1,
+        "consistency": false,
+        "elapsed_s": 108.229773083
+      },
+      {
+        "n": 5,
+        "iteration": 1,
+        "consistency": false,
+        "elapsed_s": 107.83550654199996
+      }
+    ],
+    "result": {
+      "status": "NOT_CONVERGED",
+      "reason": "雅可比不能求解：Singular matrix（切换前）",
+      "rounds": 1,
+      "iterations": 1,
+      "elapsed_s": 712.49933775,
+      "failure_diagnostics": {
+        "k7_free_ash_norm_l2": 5.43797352473381e-05,
+        "k7_max_abs_component": 4.7730638371607e-05,
+        "k7_max_abs_slot": "freeboard[b=15,geo=0].ash.free.k7",
+        "k7_merit_sq_share": 2.5747128822016048e-08,
+        "cell_energy_norm": {
+          "0": -0.0038360522639529484,
+          "1": -0.0037712980448258745,
+          "2": -0.003766274130513528,
+          "3": -0.003761506586678406,
+          "4": -0.003756476644524096,
+          "5": -0.003755628988900446,
+          "6": -0.0037463405844514485,
+          "7": -0.003741776872455345,
+          "8": -0.0037464620191735953,
+          "9": -0.0037468087306753595,
+          "10": -0.0037510255622349143,
+          "11": -0.0036816185012868295,
+          "12": -0.0035911740754085513,
+          "13": 0.10068254936087082,
+          "14": -0.003412588901538748,
+          "15": -0.002378271491365809
+        },
+        "block_norms": {
+          "gas": 0.2843930768821296,
+          "solid": 0.0011534253592355814,
+          "energy": 0.18431779148434144
+        }
+      },
+      "newton_history": [
+        {
+          "round": 1,
+          "iteration": 1,
+          "merit": 0.33890087168109995,
+          "blocks": {
+            "gas": 0.2843930768821296,
+            "solid": 0.0011534253592355814,
+            "energy": 0.18431779148434144,
+            "bottom": 0.00022879004973081157
+          },
+          "rejected_trials": 0,
+          "trials": 0
+        }
+      ],
+      "failure_npz": {
+        "J_shape": [
+          1032,
+          1032
+        ],
+        "cond": 1.336212492269657e+31,
+        "rank_at_1e-12": 946,
+        "min_singular_value": 7.788069435460458e-24,
+        "max_singular_value": 104065156.70325759
+      }
+    },
+    "terminal_checks": {
+      "converged": false,
+      "nonnegative": null,
+      "balance_ok": null,
+      "heat_relative": null,
+      "ratios": {}
+    },
+    "analysis_output": "reports/t48-feed-cell-alignment-and-s16-grid-refinement/analysis_coldstart.json",
+    "physical_results": null,
+    "physical_judgement_forbidden": true,
+    "recommendation": "硬止损已触发（冷启动外层第 1 轮 φ_init=0.3 切换前第 1 次内层迭代奇异雅可比）；T48 内不再重试或补丁，不产出 S16 物理对照/验收/机制结论；若继续须另立卡定位秩亏列来源。"
   }
 }

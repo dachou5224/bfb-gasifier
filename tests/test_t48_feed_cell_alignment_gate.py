@@ -288,3 +288,10 @@ def test_stage_c_o2_floor_probe_and_strict_terminal_gate():
     assert analyze._strict_terminal(good)[0] is True
     bad = dict(good); bad["balance"] = dict(good["balance"], heat_relative=None); assert analyze._strict_terminal(bad)[0] is False
     src = PSPath(run.__file__).read_text(encoding="utf-8"); main_src = src[src.index("def main()"):]; assert main_src.index("_start_precalc(copy, mapped)") < main_src.index("_raise_o2(mapped") < main_src.index("_probe_f1(copy")
+
+
+def test_stage_c_cold_start_entry_boundaries():
+    src = PSPath(_stage_c("run_s16.py").__file__).read_text(encoding="utf-8"); main_src = src[src.index("def main()"):]
+    cold = main_src[main_src.index('if "--cold-start" in sys.argv:'):]
+    assert "nested_start=None" in cold and "restart=None" in cold and "SolverConfig()" in cold
+    assert ".scratch" not in cold and "s16_coldstart" in src and "MAX_PRECALC" in cold
