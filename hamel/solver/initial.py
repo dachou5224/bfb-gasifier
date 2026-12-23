@@ -303,8 +303,11 @@ def construct(initial, precalc, m_dot_ref: float, *, gate: float = 1.0e-6, toler
             reached = True
             break
     note = "" if reached else f"交替 {int(max_loops)} 次后相对变化仍未全部小于 {tolerance:g}"
-    # 交替结束后用最后同轮冻结源一次性重建气相初值；只替换状态的气相数组。求解手段：ADR 0065。
-    bed_gas, free_gas = cold_start_gas(result.frozen)
+    # 交替结束后以平衡气相基底与最后同轮冻结源一次性重建气相初值；只替换状态的气相数组。
+    # 求解手段：ADR 0065 v2（平衡基底 + 内部释放输运下界）。
+    bed_gas, free_gas = cold_start_gas(
+        result.state.bed_gas_mol_s, result.state.freeboard_gas_mol_s, result.frozen,
+    )
     result.state.bed_gas_mol_s = bed_gas
     result.state.freeboard_gas_mol_s = free_gas
     # 交替结束时的第 3 层检查在 solve_solids 内完成（ADR 0054 第 2 项第 3 层）。

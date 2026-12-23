@@ -571,24 +571,15 @@ def _initial_inventory(case, flow, masses, share, fractions, temperature, notes,
     state.bed_gas_mol_s[:, 1, :] = flow.bed_mol_s * (1.0 - share)
     state.freeboard_gas_mol_s = flow.free_mol_s.copy()
     return state
-def cold_start_gas(frozen):
-    """冷启动气相初值：边界与逐格释放的无反应输运预测，13 物种同一规则。求解手段：ADR 0065。
-
-    床区自底向上累加释放与一次风并按 feed_to_suspension 分相；床顶合流后自由空间自底向上累加释放与二次风。
-    """
+def _release_cumulative(frozen):
+    """纯内部释放的无反应输运累计（不含一次风/二次风边界）。求解手段：ADR 0065 v2。"""
     species, n_bed, n_free = len(GAS_SPECIES), int(frozen.n_bed), int(frozen.n_freeboard)
     share = float(frozen.feed_to_suspension)
-    index = frozen.secondary_balance_index
-    if not 0.0 < share < 1.0:
+    if not np.isfinite(share) or not 0.0 < share < 1.0:
         raise PrecalcError(f"feed_to_suspension={share} 不在 (0, 1) 内")
-    if isinstance(index, bool) or not isinstance(index, (int, np.integer)) or not 0 <= int(index) < n_free:
-        raise PrecalcError(f"二次风格下标无效：{index}")
-    named = (("primary_feed_mol_s", frozen.primary_feed_mol_s, (species,)),
-             ("secondary_feed_mol_s", frozen.secondary_feed_mol_s, (species,)),
-             ("pyro_bed_mol_s", frozen.pyro_bed_mol_s, (n_bed, species)),
-             ("pyro_freeboard_mol_s", frozen.pyro_freeboard_mol_s, (n_free, species)))
     values = {}
-    for name, value, shape in named:
+    for name, value, shape in (("pyro_bed_mol_s", frozen.pyro_bed_mol_s, (n_bed, species)),
+                               ("pyro_freeboard_mol_s", frozen.pyro_freeboard_mol_s, (n_free, species))):
         array = np.asarray(value, dtype=float)
         if array.shape != shape or not np.isfinite(array).all() or np.any(array < 0.0):
             raise PrecalcError(f"{name} 必须是非负有限数组，形状 {shape}")
@@ -597,20 +588,34 @@ def cold_start_gas(frozen):
     carried = np.zeros((2, species))
     for cell in range(n_bed - 1, -1, -1):
         local = values["pyro_bed_mol_s"][cell]
-        if cell == n_bed - 1:
-            local = local + values["primary_feed_mol_s"]
         carried[0] += share * local
         carried[1] += (1.0 - share) * local
         bed[cell] = carried
     free = np.zeros((n_free, species))
     carry = bed[0, 0] + bed[0, 1]
     for cell in range(n_free - 1, -1, -1):
-        local = values["pyro_freeboard_mol_s"][cell]
-        if cell == int(index):
-            local = local + values["secondary_feed_mol_s"]
-        carry = carry + local
+        carry = carry + values["pyro_freeboard_mol_s"][cell]
         free[cell] = carry
     return bed, free
+
+
+def cold_start_gas(base_bed, base_free, frozen):
+    """平衡基底 + 内部释放输运下界的冷启动气相初值；13 物种同一规则。求解手段：ADR 0065 v2。"""
+    species, n_bed, n_free = len(GAS_SPECIES), int(frozen.n_bed), int(frozen.n_freeboard)
+    base_bed = np.asarray(base_bed, dtype=float)
+    base_free = np.asarray(base_free, dtype=float)
+    if base_bed.shape != (n_bed, 2, species) or base_free.shape != (n_free, species):
+        raise PrecalcError(f"平衡基底形状应为 {(n_bed, 2, species)} 与 {(n_free, species)}")
+    for name, array in (("base_bed", base_bed), ("base_free", base_free)):
+        if not np.isfinite(array).all() or np.any(array < 0.0):
+            raise PrecalcError(f"{name} 必须非负有限")
+    q_bed, q_free = _release_cumulative(frozen)
+    share = float(frozen.feed_to_suspension)
+    total = base_bed.sum(axis=1)
+    eq_bed = np.empty_like(base_bed)
+    eq_bed[:, 0, :] = total * share
+    eq_bed[:, 1, :] = total * (1.0 - share)
+    return np.maximum(eq_bed, q_bed), np.maximum(base_free, q_free)
 def _ash_fraction(case, x_char: float) -> float:
     """w_A,0 = x_A / (x_A + x_Koks,B·(1−x_w−x_A))。ADR 0017 第 9 项。"""
     moisture = float(case.physical.moisture_mass_fraction)
