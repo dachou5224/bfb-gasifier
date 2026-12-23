@@ -32933,9 +32933,12 @@
    "production_lines_this_change": 7
   },
   "D1": {
+   "precalc_calls": 2,
    "A": {
     "status": "CONVERGED",
     "closure": "A",
+    "residual_plain_bitwise": true,
+    "residual_ledger_bitwise": true,
     "measurements_bitwise": {
      "CO": true,
      "CO2": true,
@@ -32945,18 +32948,22 @@
      "T_FRB_K": true,
      "X_C": true
     },
+    "precalc_old_fields_bitwise": true,
+    "precalc_old_field_diffs": [],
+    "fuel_feed_balance_index": 7,
+    "boundary_vs_saved_frozen": {
+     "primary_feed_mol_s": true,
+     "secondary_feed_mol_s": true,
+     "primary_temperature_k": true,
+     "secondary_temperature_k": true,
+     "fuel_feed_kg_s": true,
+     "fuel_feed_temperature_k": true,
+     "k_w_w_m2_k": true,
+     "wall_kw_bed_ratio": true
+    },
+    "precalc_vs_saved_frozen_max_abs": 7.527045653432651e-11,
+    "bottom_residual_bitwise": true,
     "residual_finite": true,
-    "frozen_roundtrip_bitwise": true,
-    "ratios_replay": {
-     "gas": 2.0203230380580937e-07,
-     "solid": 9.730255704422228e-07,
-     "energy": 4.091150206045431e-08
-    },
-    "ratios_saved": {
-     "gas": 2.0203230380580937e-07,
-     "solid": 9.730255704422228e-07,
-     "energy": 4.091150206045431e-08
-    },
     "sha": {
      "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
      "state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
@@ -32966,6 +32973,8 @@
    "C": {
     "status": "CONVERGED",
     "closure": "C",
+    "residual_plain_bitwise": true,
+    "residual_ledger_bitwise": true,
     "measurements_bitwise": {
      "CO": true,
      "CO2": true,
@@ -32975,25 +32984,37 @@
      "T_FRB_K": true,
      "X_C": true
     },
+    "precalc_old_fields_bitwise": true,
+    "precalc_old_field_diffs": [],
+    "fuel_feed_balance_index": 7,
+    "boundary_vs_saved_frozen": {
+     "primary_feed_mol_s": true,
+     "secondary_feed_mol_s": true,
+     "primary_temperature_k": true,
+     "secondary_temperature_k": true,
+     "fuel_feed_kg_s": true,
+     "fuel_feed_temperature_k": true,
+     "k_w_w_m2_k": true,
+     "wall_kw_bed_ratio": true
+    },
+    "precalc_vs_saved_frozen_max_abs": 4.652067620014577e-11,
+    "bottom_residual_bitwise": true,
     "residual_finite": true,
-    "frozen_roundtrip_bitwise": true,
-    "ratios_replay": {
-     "gas": 5.782676925989995e-08,
-     "solid": 3.133492723103227e-07,
-     "energy": 7.066737814790835e-09
-    },
-    "ratios_saved": {
-     "gas": 5.782676925989995e-08,
-     "solid": 3.133492723103227e-07,
-     "energy": 7.066737814790835e-09
-    },
     "sha": {
      "frozen.pkl": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
      "state.npz": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
      "run.json": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b"
     }
    },
-   "passed": true
+   "passed": true,
+   "pytest": {
+    "command": "pytest -q",
+    "passed": 675,
+    "failed": 1,
+    "failed_test": "tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png",
+    "reason": "本机 .venv 缺 pdfplumber",
+    "gate": "任务卡 §9.5 环境门禁例外，不是全部通过"
+   }
   },
   "D2": {
    "stage": "d2",
@@ -33083,44 +33104,92 @@
     "temperature_profile": {
      "freeboard_max_abs": 6.075746341593913e-06,
      "bed_max_abs": 4.742106511912425e-05,
+     "freeboard_peak_index": [
+      6,
+      6
+     ],
+     "bed_peak_index": [
+      7,
+      7
+     ],
      "peak_index_same": true,
+     "bed_peak_index_same": true,
      "ok": true
     },
     "key_flows": {
      "freeboard_exit_mol_s": {
       "max_abs_delta": 4.965931998945905e-09,
+      "max_tol_ratio": 0.0015691708390336945,
       "ok": true
      },
      "bed_top_suspension_mol_s": {
       "max_abs_delta": 1.818015182841748e-08,
+      "max_tol_ratio": 0.001593426419594656,
       "ok": true
      },
      "bed_top_bubble_mol_s": {
       "max_abs_delta": 1.2987733888358832e-08,
+      "max_tol_ratio": 0.0025367285848462576,
       "ok": true
      },
      "primary_feed_mol_s": {
       "max_abs_delta": 0.0,
+      "max_tol_ratio": 0.0,
       "ok": true
      },
      "secondary_feed_mol_s": {
       "max_abs_delta": 0.0,
-      "ok": true
-     },
-     "bed_char_up_kg_s": {
-      "max_abs_delta": 1.2211908748116507e-08,
-      "ok": true
-     },
-     "bed_char_down_kg_s": {
-      "max_abs_delta": 1.033802746186474e-08,
+      "max_tol_ratio": 0.0,
       "ok": true
      },
      "drain_kg_s": {
       "max_abs_delta": 0.0,
+      "max_tol_ratio": 0.0,
+      "ok": true
+     },
+     "bed_solid_up_kg_s": {
+      "max_abs_delta": 7.643800092882458e-08,
+      "max_tol_ratio": 0.0014174509833341756,
+      "ok": true
+     },
+     "bed_solid_down_kg_s": {
+      "max_abs_delta": 8.768301584805016e-08,
+      "max_tol_ratio": 0.0016460316620315863,
+      "ok": true
+     },
+     "bed_char_up_kg_s": {
+      "max_abs_delta": 1.2211908748116507e-08,
+      "max_tol_ratio": 0.0020512070762373495,
+      "ok": true
+     },
+     "bed_char_down_kg_s": {
+      "max_abs_delta": 1.033802746186474e-08,
+      "max_tol_ratio": 0.0017345340610217777,
+      "ok": true
+     },
+     "bed_ash_up_kg_s": {
+      "max_abs_delta": 8.700037712472408e-08,
+      "max_tol_ratio": 0.017374116495716616,
+      "ok": true
+     },
+     "bed_ash_down_kg_s": {
+      "max_abs_delta": 9.76443755851264e-08,
+      "max_tol_ratio": 0.01704312845958917,
+      "ok": true
+     },
+     "char_elutriation_kg_s": {
+      "max_abs_delta": 9.63112452528718e-10,
+      "max_tol_ratio": 0.014387075475505677,
+      "ok": true
+     },
+     "ash_elutriation_kg_s": {
+      "max_abs_delta": 5.39500435319841e-10,
+      "max_tol_ratio": 0.03967415594803762,
       "ok": true
      }
     }
-   }
+   },
+   "repeatability_note": "只读复算已保存 state.npz/frozen.pkl，未重跑 D2 求解"
   },
   "D3": {
    "stage": "d3",
@@ -33146,28 +33215,59 @@
    "passed": false
   },
   "D3_failure_diagnosis": {
-   "classification": "外层反馈阶段雅可比奇异（第 4 轮第 2 次内层迭代）；首轮 246 步收敛、φ 切换轮收敛",
+   "classification": "外层反馈后的牛顿全局化问题：第 4 轮第 1 步固相主导的总 merit 下降掩盖气相恶化，全步被接受后第 2 步雅可比奇异",
+   "jacobian_shape": [
+    1034,
+    1034
+   ],
+   "rank_default": 968,
+   "rank_1e-12": 946,
+   "rank_1e-14": 980,
+   "rank_note": "默认判据为 np.linalg.matrix_rank；1e-12 与 1e-14 为相对最大奇异值的阈值。第 4 轮活动槽 1034，首轮为 1032",
    "zero_columns": [
     "bed[b=15,geo=0].gas_outflow.bubble.H2",
     "bed[b=15,geo=0].gas_outflow.bubble.C6H6",
     "bed[b=15,geo=0].gas_outflow.bubble.C10H8"
    ],
    "zero_rows": 0,
-   "rank_raw": 958,
+   "round4_step1": {
+    "alpha": 1.0,
+    "merit_before": 1.924129735656832,
+    "merit_after": 1.0578813868580783,
+    "gas_before": 0.031978388792616365,
+    "gas_after": 1.0569068364085559,
+    "solid_before": 1.922120287166316,
+    "solid_after": 0.004990205936260536,
+    "energy_before": 0.08189153773579531,
+    "energy_after": 0.04512278424857264,
+    "max_dy": -98.8099355987149,
+    "C6H6_before_mol_s": 8.270850563410336e-11,
+    "C6H6_after_mol_s": 1.0114406089114729e-53,
+    "O2_mol_s": 0.3162497863051768,
+    "primary_O2_mol_s": 0.1348115760982719
+   },
    "bed15_bubble": {
     "O2_mol_s": 0.3162497863051768,
     "H2_mol_s": 6.59139606202702e-24,
     "C6H6_mol_s": 1.0114406089114729e-53,
     "C10H8_mol_s": 7.275316952978446e-53
-   }
+   },
+   "fd_physical_perturbation_mol_s": {
+    "H2": 5.2425909396583814e-30,
+    "C6H6": 1.8391280478409694e-59,
+    "C10H8": 1.3014986124626773e-58
+   },
+   "residual_changed_rows": 0
   },
   "D4": "未执行：D3 未通过数值门",
   "formal_runs": 2,
-  "card_net_lines": 1397,
-  "card_cap": 1450
+  "card_net_lines": 1433,
+  "card_cap": 1450,
+  "d1_regression_precalc": 2,
+  "production_precalc_formal": 30
  },
  "formal_runs": 2,
- "production_precalc_new": 0,
+ "production_precalc_new": 30,
  "stage_C2": {
   "status": "executed_C2_delivered_awaiting_review",
   "approved_commit": "8842aaf",
@@ -41253,5 +41353,6 @@
     "c2-spatial-residual.svg"
    ]
   }
- }
+ },
+ "production_precalc_note": "顶层为全卡正式求解预计算总数 30 次（阶段 D2 22 + D3 8）。阶段 A–C2 为 0。本次 D1 只读回归另调用 precalculate 2 次，不计入正式求解额度。"
 }

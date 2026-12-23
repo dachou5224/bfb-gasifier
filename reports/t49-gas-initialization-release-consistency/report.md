@@ -5,8 +5,8 @@
 | 任务卡 | [`docs/tasks/T49-gas-initialization-release-consistency.md`](../../docs/tasks/T49-gas-initialization-release-consistency.md)（PR #222） |
 | 执行分支 / 起点 | `task/T49-gas-initialization-release-consistency`；基线 `origin/main` `72d9a4f86fec4ac2bf4b2ef9e3de41a34b768641`（含 T48 交付 `9b6fccd`） |
 | 日期 | 2026-12-23 |
-| 执行阶段 | **阶段 A（只读审计，`22cf8fc`）审查通过；原文答卷批准；ADR 0065 v1 批准 → v1 实现/回放熔断（`344aed4`）→ ADR 0065 v2 批准；阶段 B v2（实现与合成测试）完成；阶段 C v2（冻结快照隔离回放 P0/P1）已执行并在 P1 内层 `nu_max=200` 未收敛处熔断；阶段 C2（`8842aaf` 批准）C2-1 600 步冻结回放在第 246 步收敛、第 200 步复现门 bitwise 通过，C2-2/3/4 离线只读审计完成，停在 C2 交付门；阶段 D 未解锁、未执行**（正式全炉求解 0 次、新增生产预计算 0 次、未提交 PR） |
-| 交付文件 | [`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md)、[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)（v2 accepted）、`hamel/solver/{precalc,initial}.py`、`tests/test_t49_cold_start_gas.py`、本目录 `run_t49.py`（审计/回放入口）、`c2_replay.py`、`c2_analyze.py`、`c2-plan.md`、`c2-*.svg`、`ledger.json`、`report.md` |
+| 执行阶段 | **阶段 A–C2 已完成并经审查；阶段 D 已执行并停在终审交付门**：D1 8+8 A/C 只读回归通过；D2 8+8 A 标准冷启动 `CONVERGED` 且 T31 A 重复性通过；D3 S16 A 标准冷启动在第 4 轮雅可比奇异熔断，D4 未执行。正式全炉求解 2 次（D2、D3 各 1 次），正式生产预计算 30 次（D2 22 + D3 8）；未提交 PR |
+| 交付文件 | [`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md)、[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)（v2 accepted）、[`docs/adr/0066-cold-start-first-round-iteration-limit.md`](../../docs/adr/0066-cold-start-first-round-iteration-limit.md)（accepted）、`hamel/solver/{precalc,initial}.py`、`hamel/cases/config.py`、`hamel/solver/driver.py`、`tests/test_t49_cold_start_gas.py`、`tests/test_t49_cold_start_nu_max.py`、本目录 `run_t49.py`、`d_formal.py`、`c2_replay.py`、`c2_analyze.py`、`c2-plan.md`、`c2-*.svg`、`ledger.json`、`report.md` |
 
 ## 0. 结论摘要
 
@@ -97,7 +97,7 @@
 
 - 原文答卷 [`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md) 已批准；内容链接 T18/T33/T48/T25b/T36/A0055/T16，按六问列出初值来源、释放沿高度、分相、边界等原文空白，区分原文、既有解释与 ADR 0065 数值选择。
 - ADR 0065 v2 已批准（`status: accepted`）：[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)。修订记录含：v1 规则与阶段 C `iterations=0` 熔断根因（全床 11–15% 未反应 O₂ 触发 `_particle_k` 16 次固定点上限）；v2 批准规则（\(N_{\mathrm{eq}}\) + 纯内部释放 \(Q_{\mathrm{cum}}\) + 逐槽 max）、自洽性质、两个反例、更新时点、零源/O₂/Ar、失败判据、滞后登记与回归容限。保留 ADR 0045 第 1/5 项、ADR 0054 变换/三层规则/外层、ADR 0056、ADR 0009/0014/0015/0017/0039/0053/0055、ADR 0064 止损。
-- 阶段门：阶段 A 审查通过（`22cf8fc`）；ADR 0065 v1 与 v2 已批准；阶段 B/C 本轮授权；阶段 D 未解锁、未执行。`run_t49.py --mode formal` 直接拒绝（退出码 2）；`--mode replay` 不调用 `solve_case`/`precalculate`。
+- 阶段门（历史，阶段 C 当时）：阶段 A 审查通过（`22cf8fc`）；ADR 0065 v1 与 v2 已批准；阶段 B/C 本轮授权。阶段 D 的执行结果见 §7 与 §11。
 
 ---
 
@@ -108,7 +108,8 @@
 caffeinate -i .venv/bin/python reports/t49-gas-initialization-release-consistency/run_t49.py
 # 阶段 C v2 冻结快照隔离回放 P0/P1（不跑 precalculate、不调用 solve_case；v2 快照写 .scratch/t49/v2_*）
 caffeinate -i .venv/bin/python reports/t49-gas-initialization-release-consistency/run_t49.py --mode replay
-# 阶段 D formal 未解锁，拒绝执行
+# 阶段 D 正式入口（须显式 --stage；D2/D3 各至多 1 次，本次证据补齐不再调用）
+caffeinate -i .venv/bin/python reports/t49-gas-initialization-release-consistency/run_t49.py --mode formal --stage d1
 
 # 专项测试与全仓检查
 caffeinate -i .venv/bin/python -m pytest -q tests/test_t49_cold_start_gas.py
@@ -122,8 +123,8 @@ git diff --check origin/main...HEAD
 |---|---|
 | 阶段 A 审计墙钟 | 约 1.5 s（哈希、残差/释放/冻结核对、624 槽建账、SVD） |
 | 阶段 C v2 回放墙钟 | **681.99 s**：P0 原状态复现 20.66 s、P0 新初值完整雅可比核查 ~25.0 s、P1 200 次内层 635.55 s；与阶段 A 合计 << 审计与冻结回放 60 min 预算 |
-| 正式求解次数 | **0**（阶段 D 未解锁；8+8 A 与 S16 A 各至多 1 次未使用；`solve_case` 未调用） |
-| 新增生产预计算 | **0**（回放只读 `frozen.pkl`/`release.pkl`/`state.npz`，不调用 `precalculate`） |
+| 正式求解次数 | 阶段 A–C2 为 **0**。阶段 D 为 **2**（D2、D3 各 1 次），见 §11 |
+| 新增生产预计算 | 阶段 A–C2 为 **0**。阶段 D 正式求解为 **30**（D2 22 + D3 8）。本次 D1 只读回归另调用 `precalculate` 2 次，不计入正式求解额度 |
 | 代码预算（全卡相对 `origin/main`） | 净增 **695 / 800 行**（余量 105）：`hamel/` **11,146 → 11,179（+33 行；`precalc.py` +26、`initial.py` +7）**；`tests/test_t49_cold_start_gas.py` +170；`tests/test_initial_state.py` −28；`reports/t49.../run_t49.py` 520（精简约 101 行）。`hamel/` 总量 11,179 ≤11,400，净增 33 ≤100，停止线 ≤200。未改 `newton.py`、`driver.py`、`residual.py`、`frozen.py`、`vector.py`、`data/`/默认网格 |
 | 专项测试 | `pytest -q tests/test_t49_cold_start_gas.py tests/test_initial_state.py` → **18 passed**（v2 合成测试 3 项 + 既有 15 项）；默认集无本地快照依赖、不跑全炉 |
 | 全量 `pytest -q` | **668 passed, 1 failed, 5 deselected**（38.42 s）；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 缺 `pdfplumber`（`ModuleNotFoundError`），属环境缺件、与本卡无关，未安装依赖或改测试 |
@@ -141,10 +142,11 @@ git diff --check origin/main...HEAD
 | 原文答卷 / ADR 0065 | **已批准**（v1 → v2 accepted） | `refs/hamel/answers/T49-gas-initialization.md`；`docs/adr/0065...md` |
 | 阶段 B v2 实现与合成测试 | **已完成** | §8；`hamel/solver/{precalc,initial}.py`；`tests/test_t49_cold_start_gas.py` 18 passed |
 | 阶段 C v2 隔离回放（P0/P1） | **已执行；P0 原奇异复现通过、新初值残差可评价且雅可比满秩；P1 未收敛（`nu_max=200`）熔断** | §9；`ledger.json stage_C`；`.scratch/t49/v2_*`；v1 历史 `stage_C_v1` + `.scratch/t49/p1_*` |
-| 阶段 D 8+8 回归与 S16 标准冷启动 | **未开始**（阶段 C 熔断、阶段 D 未解锁） | — |
-| 正式求解 | **0 次** | — |
+| 阶段 C2 冻结回放与离线审计 | **已完成并经复审**（第 1 条 + 第 8 条） | §10；`ledger.json stage_C2` |
+| 阶段 D 8+8 回归与 S16 标准冷启动 | **已执行，停在终审交付门**：D1、D2 通过；D3 第 4 轮雅可比奇异熔断；D4 未执行 | §11；`ledger.json stage_D`；`.scratch/t49/d1|d2|d3/` |
+| 正式求解 | **2 次**（D2、D3 各 1 次） | §11.5 |
 
-下一步：按任务卡与审查指令停在阶段 C 熔断处，不修改 `newton.py`/残差/容差/初值规则、不换规则重试、不进入阶段 D；等待审查对 P1 内层 200 次未收敛的裁定（`merit` 0.336→0.0934，停滞区步长 2^-12–2^-14、末段床底 H2O/H2/O2 残差主导，无 O₂/H₂/焦油归零或雅可比奇异）。本分支仅提交阶段 B/C v2 交付与诊断，不提交 PR。
+下一步：停在 T49 终审交付门，等待独立复审。拟结卡口径：冷启动气相初值与首轮迭代上限改善成功，8+8 基准回归与冷启动通过；S16 完整耦合留待后续任务转向牛顿全局化研究。不提交 PR，不追加求解补丁或额度。
 
 ---
 
@@ -408,7 +410,7 @@ T40 数据源锁定 `.scratch/t40/run.json`：第 1 轮内层收敛，第 2 轮 
 
 - 代码：C2 新增 `run_t49.py` +4 行、`c2_replay.py` 195 行、`c2_analyze.py` 268 行（Codex 审查修订后），合计 **467 行 ≤ 500**（目标所有者 2026-12-23 明文批准由 450 放宽至 500）；全卡相对 `origin/main` 代码净增 **1162 行 ≤ 1195**；`hamel/` 净增 0（仍为 +33）；未新增 `tools/` 入口，无外部依赖（图为脚本直接写出的 SVG）。
 - 墙钟：C2-1 774.4 s ≤ 45 min；C2-2/3/4 首次分析 15.2 s，前次审查修复后重跑 25.8 s，Codex 审查修订后重跑 25.6 s，均 ≤ 15 min；两次修订都只重跑离线分析，未重跑 C2-1，`.scratch/t49/c2/` 快照与 `gate_200.json` 未改动。
-- 结果地位：C2 收敛态只用于诊断，未写入任何正式 `state.npz`；阶段 D 未解锁；未提交 PR。
+- 结果地位（C2 交付当时）：C2 收敛态只用于诊断，未写入任何正式 `state.npz`；当时阶段 D 尚未批准。阶段 D 的执行结果见 §11。
 
 ---
 
@@ -422,33 +424,36 @@ T40 数据源锁定 `.scratch/t40/run.json`：第 1 轮内层收敛，第 2 轮 
 - `hamel/solver/driver.py`：`solve_aligned` 新增 `first_config=None`，仅第 1 轮且不为 `None` 时使用；`solve_case` 仅在 `source is None` 时传入 `replace(config, nu_max=config.cold_start_first_nu_max)`。`newton.py`、`initial.py` 未改。
 - 生产代码改动：`config.py` +5、`driver.py` +6/−4，合计净增 7 行（≤30）；`hamel/` 全卡累计净增 40 行（≤100）。
 - 专项测试 `tests/test_t49_cold_start_nu_max.py` 7 项通过：默认值与非法值校验；`first_config` 只作用于第 1 轮；不传 `first_config` 时行为不变；`solve_solids` 固相初值牛顿上限 200；`solve_case` 仅标准冷启动传入首轮配置，`restart` 与 `nested_start` 不传。`tests/test_hamel_skeleton.py` 的求解器字段登记表补入 `cold_start_first_nu_max` 并断言默认值 300（+2 行）。
-- 入口：`run_t49.py --mode formal --stage d1|d2|d3`，不带 `--stage` 时拒绝执行；运行脚本 `d_formal.py`（101 行）。
+- 入口：`run_t49.py --mode formal --stage d1|d2|d3`，不带 `--stage` 时拒绝执行；运行脚本 `d_formal.py`（137 行）。
 
 ### 11.2 D1 · 8+8 基准回归与门禁
 
-- 快照重放（`.scratch/t49/d1/regression.json`）：T31 A（`.scratch/t31/`，闭合 A）与 T40 C（`.scratch/t40-hotstart/`，闭合 C，`CONVERGED`）的收敛态与冻结量重新评价，七项测量量与 `run.json` 记录逐位一致，残差有限，冻结量 pickle 往返逐位一致。**通过**。
-- 全量 `pytest -q`：675 passed，1 failed（既有的 `test_cli_skip_render_does_not_rewrite_png`，环境缺 `pdfplumber`）。
-- `check_citations` 通过；`drift_check` 确认求解器字段 34→35（新增 `cold_start_first_nu_max`），未触发 `config_without_adr`；净增代码在批准上限 1450 行内。触发项仍为工作树未提交与工况指标两周未变。
+- 快照重放（`.scratch/t49/d1/regression.json`，本次只读重跑 `--stage d1`，未调用 `solve_case`）：T31 A（`.scratch/t31/`，闭合 A）与 T40 C（`.scratch/t40-hotstart/`，闭合 C）均为 `CONVERGED`。
+- 残差：已保存收敛态上，`ledger=False` 与 `ledger=True` 的残差向量均与 T48 阶段 B 基准 `.scratch/t48/stage_b_baseline.pkl` 逐位一致；七项测量量与各自 `run.json` 逐位一致。
+- 预计算：各做 1 次只读 `precalculate`（T48 同输入口径：已保存收敛态、对应 `release.pkl`、`consistency=False`、`iteration=1`）。除历史快照未写入的 `fuel_feed_balance_index`（本次输出为 7）外，其余旧冻结字段与 T48 基准逐位一致，`bottom_residual_kg_s` 逐位一致。进料、一次风、二次风、壁面传热系数与床壁比相对已保存 `frozen.pkl` 逐位一致。相对已保存一致性冻结量，释放相关字段最大绝对差 A 为 7.53×10⁻¹¹、C 为 4.65×10⁻¹¹；已保存 `frozen.pkl` 是一致性复核产物，与这次同输入重放不是同一调用，边界量仍逐位一致。**通过**。
+- 全量 `pytest -q`：675 passed，1 failed。失败项为 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因是本机 `.venv` 缺 `pdfplumber`。按任务卡 §9.5，这是**环境门禁例外**，不是全部通过。
+- `check_citations` 通过；`drift_check` 确认求解器字段新增 `cold_start_first_nu_max`，未触发 `config_without_adr`。
 
 ### 11.3 D2 · 8+8 A 标准冷启动（1 次）
 
 - `CONVERGED`，15 轮、256 次内层迭代，1575.3 s（上限 5400 s），生产预计算 22 次（上限 40）。第 1 轮内层 **182 步**收敛（上限 300），首步 merit 0.331982；第 2 轮 23 步、第 3 轮 28 步（上限 200）。
 - 终态门：三块比值 1.99×10⁻⁷ / 8.92×10⁻⁷ / 5.03×10⁻⁸，元素与能量平衡 `ok`，壁面散热 21700.0 W（相对差 0），`nonnegative` 通过，`final_check` 通过。**通过**。
-- ADR 0065 §6 重复性（对 T31 A）：七项偏差最大为 `T_FRB_K` 7.7×10⁻⁷ K、`X_C` 1.6×10⁻⁷ 百分点、组分摩尔分数 ≤2.7×10⁻⁹；温度剖面自由空间最大差 6.1×10⁻⁶ K、床区 4.7×10⁻⁵ K，峰值位置不变；关键流量最大差 1.8×10⁻⁸ mol/s。**全部在容限内**。
+- ADR 0065 §6 重复性（对 T31 A，只读复算已保存 `.scratch/t49/d2/{state.npz,frozen.pkl}`，未重跑 D2）：七项偏差最大为 `T_FRB_K` 7.7×10⁻⁷ K、`X_C` 1.6×10⁻⁷ 百分点、组分摩尔分数 ≤2.7×10⁻⁹。温度剖面自由空间最大差 6.1×10⁻⁶ K、床区 4.7×10⁻⁵ K；自由空间峰值格同为下标 6，床区峰值格同为下标 7。关键流量均在容限内，占允许误差上限的最大比例为：自由空间出口 0.00157，床顶悬浮相 0.00159，床顶气泡相 0.00254，一次风与二次风 0，排灰 0，床区上行固体 0.00142，下行固体 0.00165，上行焦炭 0.00205，下行焦炭 0.00173，上行灰 0.0174，下行灰 0.0170，焦炭带出 0.0144，灰带出 0.0397。**全部在容限内**。
 - 记录问题：首次写出 `run.json` 时 `nonnegative` 为 `numpy.bool_`，被序列化成 `1.0`，导致终态门脚本误判为未通过。已修正 `d_formal.py` 的序列化，并按保存值把该字段还原为 `true` 后重新判定；求解没有重跑。
 
 ### 11.4 D3 · S16 A 标准冷启动（1 次）· 失败，熔断停止
 
 - 工况 `.scratch/t48/s16_case.json`，SHA-256 `95c3ce55…` 核对一致；未使用 `restart`、`nested_start` 或 C2 终态。
 - 结果：**`NOT_CONVERGED`，`雅可比不能求解：Singular matrix`**，停在外层第 4 轮第 2 次内层迭代；共 4 轮、298 次迭代，1993.8 s（上限 7200 s），生产预计算 8 次。
-- 逐轮：第 1 轮（φ_init=0.3）内层 **246 步**收敛，首步 merit 0.334408，与 C2 冻结回放的 246 步一致；第 2 轮（φ 切回 1.0）21 步收敛；第 3 轮 29 步收敛；第 4 轮第 1 步 merit 1.924、接受 1 个试探，第 2 步雅可比奇异，`trials=0`。
-- 失败分类：**外层反馈阶段的雅可比奇异**，不是首轮内层上限问题（首轮已收敛），也不是 φ 切换当轮失败（第 2 轮已收敛）。
-- 奇异结构（`.scratch/t49/d3/failure.npz`）：零行 0，**零列 3**：`bed[b=15,geo=0].gas_outflow.bubble.H2`（x 6.59×10⁻²⁴）、`bed[b=15,geo=0].gas_outflow.bubble.C6H6`（1.01×10⁻⁵³）、`bed[b=15,geo=0].gas_outflow.bubble.C10H8`（7.28×10⁻⁵³）；原始雅可比秩 958/1032。床底气泡相 O₂ 为 0.3162 mol/s，H₂、C₆H₆、C₁₀H₈ 在该相已降至 10⁻²⁴ 以下。按 ADR 0054，起点为正的出流取对数变换；这些槽在第 4 轮已接近零，差分扰动在残差中不可分辨，列为零。这是失败诊断，不是物理结论。
+- 逐轮：第 1 轮（φ_init=0.3）内层 **246 步**收敛，首步 merit 0.334408，与 C2 冻结回放的 246 步一致；第 2 轮（φ 切回 1.0）21 步收敛；第 3 轮 29 步收敛；第 4 轮第 2 步雅可比奇异，`trials=0`。
+- 第 4 轮第 1 步（`.scratch/t49/d3/run.json`）：接受步长 `α = 1.0`，无回溯。固相归一残差由 1.92212 降至 0.00499（−99.74%），能量由 0.08189 降至 0.04512（−44.9%），总 merit 由 1.92413 降至 1.05788（−45.0%）。气相归一残差由 0.03198 增至 1.05691（放大 33 倍）。最大对数增量 `Δy = −98.81`，对应 `bed 15` 气泡相 `C6H6` 由 8.27×10⁻¹¹ 降至 1.01×10⁻⁵³ mol/s。同格气泡相 `O2` 为 0.31625 mol/s，相当于一次风总 O₂ 输入 0.13481 mol/s 的 2.35 倍。
+- 失败分类：**外层反馈后的牛顿全局化问题**。固相主导的总 merit 下降掩盖了气相严重恶化，全牛顿步被接受，第 2 步进入有限差分失明区。不是首轮内层上限问题（首轮已收敛），也不是 φ 切换当轮失败（第 2 轮已收敛）。
+- 奇异结构（`.scratch/t49/d3/failure.npz`，矩阵 **1034×1034**；第 4 轮固相活动槽比首轮 1032 多 2 槽）：零行 0，**零列 3**，这是最直接的奇异证据。三列是 `bed[b=15,geo=0].gas_outflow.bubble.H2`（6.59×10⁻²⁴ mol/s）、`C6H6`（1.01×10⁻⁵³ mol/s）、`C10H8`（7.28×10⁻⁵³ mol/s）。`np.linalg.matrix_rank` 默认判据秩 **968/1034**；相对最大奇异值，`1e-12` 阈值秩 **946/1034**，`1e-14` 阈值秩 **980/1034**。三变量仍为正，未发生浮点下溢；现行对数差分步长为 `√ε·max(|y|, s_y)`，对应物理扰动分别约 5.24×10⁻³⁰、1.84×10⁻⁵⁹、1.30×10⁻⁵⁸ mol/s，残差变化行数为 0。这是失败诊断，不是物理结论。
 - 路径峰值：第 3 轮床层峰值 985.79 °C，超过 950 °C 检查线；因求解未收敛，该值只作路径记录。
 - 按门禁停止：未进入 D4，未追加延拓、补丁或重试，不从失败态给出物理结论。
 
 ### 11.5 预算与证据
 
-- 全卡 Python 净增（相对 `origin/main`）：`hamel/` +40、测试 `test_t49_cold_start_gas.py` 170、`test_initial_state.py` −28、`test_t49_cold_start_nu_max.py` 新增、`test_t49_cold_start_nu_max.py` 119、`test_hamel_skeleton.py` +2、报告脚本 `run_t49.py` 530、`c2_replay.py` 195、`c2_analyze.py` 268、`d_formal.py` 101；合计净增 **1,397 行**（上限 1,450）。C2 脚本 467 行（≤500）。
+- 全卡 Python 净增（相对 `origin/main`）：`hamel/` +40、测试 `test_t49_cold_start_gas.py` 170、`test_initial_state.py` −28、`test_t49_cold_start_nu_max.py` 119、`test_hamel_skeleton.py` +2、报告脚本 `run_t49.py` 530、`c2_replay.py` 195、`c2_analyze.py` 268、`d_formal.py` 137；合计净增 **1,433 行**（上限 1,450）。C2 脚本 467 行（≤500）。本次未改 `hamel/` 与 `tests/`。
 - `.scratch/t48/`、`.scratch/t49/` 既有阶段 A/B/C/C2 证据未覆盖；D1/D2/D3 输出分别写入 `.scratch/t49/d1/`、`d2/`、`d3/`。
 - 正式求解 2 次（D2、D3 各 1 次）；未提交 PR。

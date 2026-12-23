@@ -3,6 +3,7 @@
 终态门与物理诊断复用 T48 `analyze.py` 的口径；输出只写 `.scratch/t49/d1|d2|d3/`，不覆盖历史证据。"""
 from __future__ import annotations
 import hashlib, json, math, pickle, sys, time
+from dataclasses import fields, replace
 from pathlib import Path
 import numpy as np
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]
@@ -12,32 +13,59 @@ import analyze as t48
 from hamel.cases.assemble import assemble_case
 from hamel.cases.config import SolverConfig
 from hamel.solver import driver
-from hamel.solver.residual import evaluate_residual
+from hamel.solver.precalc import precalculate
+from hamel.solver.residual import bed_ash_by_class, evaluate_residual
+from hamel.solver.sensitivity import redirect_feedback
 from hamel.solver.vector import unpack_state
 CASE = ROOT / "data/cases/vtt_pressurized.json"; S16 = ROOT / ".scratch/t48/s16_case.json"
 BASE = {"A": ROOT / ".scratch/t31", "C": ROOT / ".scratch/t40-hotstart"}
+RELEASE = {"A": ROOT / ".scratch/t35/1x/release.pkl", "C": ROOT / ".scratch/t40-hotstart/release.pkl"}
+T48REF = ROOT / ".scratch/t48/stage_b_baseline.pkl"
 OUT = {"d1": ROOT / ".scratch/t49/d1", "d2": ROOT / ".scratch/t49/d2", "d3": ROOT / ".scratch/t49/d3"}
 LIMIT = {"d2": 90 * 60.0, "d3": 120 * 60.0}; PRECALC_MAX = 40
+BOUND = ("primary_feed_mol_s", "secondary_feed_mol_s", "primary_temperature_k", "secondary_temperature_k", "fuel_feed_kg_s", "fuel_feed_temperature_k", "k_w_w_m2_k", "wall_kw_bed_ratio")
 sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def dump(path, payload): Path(path).write_text(json.dumps(payload, ensure_ascii=False, indent=1, default=lambda v: v.tolist() if isinstance(v, np.ndarray) else bool(v) if isinstance(v, np.bool_) else float(v)) + "\n", encoding="utf-8")
+def same(a, b):
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray): return bool(np.array_equal(np.asarray(a), np.asarray(b)))
+    if isinstance(a, dict) and isinstance(b, dict): return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)): return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return a == b
 
 def d1():
-    """同输入重放：保存的收敛态 + 冻结量重新评价残差与测量量，须与 run.json 记录逐位一致；冻结量自身再 pickle 往返逐位一致。"""
-    OUT["d1"].mkdir(parents=True, exist_ok=True); physical = assemble_case(str(CASE), "1").physical; report = {}
+    """同输入重放：普通/账本残差对 T48 基准逐位；单次只读预计算对 T48 旧字段与已保存边界；测量量对 run.json。"""
+    OUT["d1"].mkdir(parents=True, exist_ok=True); physical = assemble_case(str(CASE), "1").physical
+    base = pickle.loads(T48REF.read_bytes()); report = {"precalc_calls": 0}
     for key, folder in BASE.items():
         frozen = pickle.loads((folder / "frozen.pkl").read_bytes()); x = np.load(folder / "state.npz")["x"]; run = json.loads((folder / "run.json").read_text())
-        res = evaluate_residual(x, frozen); state = unpack_state(x, frozen)
+        state = unpack_state(x, frozen); plain = evaluate_residual(x, frozen, ledger=False); led = evaluate_residual(x, frozen, ledger=True)
         meas = driver._measurements(state, physical, np.full(frozen.n_freeboard, frozen.freeboard_height_m))
-        same_meas = {k: (meas[k] == run["measurements"][k]) for k in run["measurements"]}
-        refs = driver._references(physical); blocks = driver._blocks(frozen, *refs)
-        ratios = driver.block_ratios(res.values, blocks) if hasattr(driver, "block_ratios") else None
-        report[key] = {"status": run.get("status"), "closure": frozen.hover_closure, "measurements_bitwise": same_meas, "residual_finite": bool(np.isfinite(res.values).all()),
-                       "frozen_roundtrip_bitwise": pickle.loads(pickle.dumps(frozen)).__dict__.keys() == frozen.__dict__.keys() and all(
-                           (np.array_equal(getattr(frozen, k), getattr(pickle.loads(pickle.dumps(frozen)), k)) if isinstance(getattr(frozen, k), np.ndarray) else getattr(frozen, k) == getattr(pickle.loads(pickle.dumps(frozen)), k)) for k in frozen.__dict__),
-                       "ratios_replay": ratios, "ratios_saved": run.get("ratios"), "sha": {n: sha(folder / n) for n in ("frozen.pkl", "state.npz", "run.json")}}
-    report["passed"] = all(r["status"] == "CONVERGED" and all(r["measurements_bitwise"].values()) and r["residual_finite"] and r["frozen_roundtrip_bitwise"] for r in report.values() if isinstance(r, dict))
-    dump(OUT["d1"] / "regression.json", report); print(json.dumps({k: (v if k == "passed" else {"closure": v["closure"], "meas_ok": all(v["measurements_bitwise"].values()), "frozen_ok": v["frozen_roundtrip_bitwise"]}) for k, v in report.items()}, ensure_ascii=False))
+        reaction, redirect = driver.solid_feedback(state, frozen); bed_return, _, fuel_out = redirect_feedback(frozen.hover_closure, redirect)
+        pre = precalculate(str(CASE), "1", state, reaction_solid_kg_s=reaction, previous_drain_kg_s=float(frozen.drain_ash_kg_s + np.sum(frozen.drain_char_kg_s)),
+                           previous_fuel_return_kg_s=float(np.sum(frozen.fuel_down_free_kg_s[-1])), previous_release=pickle.loads(RELEASE[key].read_bytes()),
+                           adiabatic=False, iteration=1, consistency=False, solver=replace(SolverConfig(), hover_closure=key),
+                           redirected_return_kg_s=bed_return, redirected_fuel_out_kg_s=fuel_out, previous_fine_share=float(frozen.bed_ash_fine_share), fly_ash_fraction=1.0)
+        report["precalc_calls"] += 1; ref = base[key]["precalc"]["frozen"]
+        old_bad = [f.name for f in fields(ref) if f.name != "fuel_feed_balance_index" and not same(getattr(ref, f.name), getattr(pre.frozen, f.name))]
+        saved_delta = max(float(np.max(np.abs(np.asarray(getattr(frozen, f.name), float) - np.asarray(getattr(pre.frozen, f.name), float)))) for f in fields(frozen) if isinstance(getattr(frozen, f.name), np.ndarray) and np.shape(getattr(frozen, f.name)) == np.shape(getattr(pre.frozen, f.name)))
+        report[key] = {"status": run.get("status"), "closure": frozen.hover_closure,
+                       "residual_plain_bitwise": bool(np.array_equal(plain.values, base[key]["residual_plain"].values)),
+                       "residual_ledger_bitwise": bool(np.array_equal(led.values, base[key]["residual_ledger"].values)) and led.ledger is not None,
+                       "measurements_bitwise": {k: meas[k] == run["measurements"][k] for k in run["measurements"]},
+                       "precalc_old_fields_bitwise": not old_bad, "precalc_old_field_diffs": old_bad,
+                       "fuel_feed_balance_index": pre.frozen.fuel_feed_balance_index,
+                       "boundary_vs_saved_frozen": {n: same(getattr(frozen, n), getattr(pre.frozen, n)) for n in BOUND},
+                       "precalc_vs_saved_frozen_max_abs": saved_delta,
+                       "bottom_residual_bitwise": pre.bottom_residual_kg_s == base[key]["precalc"]["bottom_residual_kg_s"],
+                       "residual_finite": bool(np.isfinite(plain.values).all() and np.isfinite(led.values).all()),
+                       "sha": {n: sha(folder / n) for n in ("frozen.pkl", "state.npz", "run.json")}}
+    report["passed"] = all(r["status"] == "CONVERGED" and r["residual_plain_bitwise"] and r["residual_ledger_bitwise"] and all(r["measurements_bitwise"].values()) and r["precalc_old_fields_bitwise"] and r["fuel_feed_balance_index"] == 7 and all(r["boundary_vs_saved_frozen"].values()) and r["bottom_residual_bitwise"] and r["residual_finite"] for r in report.values() if isinstance(r, dict))
+    dump(OUT["d1"] / "regression.json", report); print(json.dumps({k: (v if k in ("passed", "precalc_calls") else {"plain": v["residual_plain_bitwise"], "ledger": v["residual_ledger_bitwise"], "precalc": v["precalc_old_fields_bitwise"], "boundary": all(v["boundary_vs_saved_frozen"].values()), "saved_max_abs": v["precalc_vs_saved_frozen_max_abs"]}) for k, v in report.items()}, ensure_ascii=False))
     return 0 if report["passed"] else 1
+
+def _flow(a, b, floor):
+    a, b = np.asarray(a, float), np.asarray(b, float); tol = np.maximum(1e-4 * np.abs(a), floor); delta = np.abs(b - a)
+    return {"max_abs_delta": float(np.max(delta)), "max_tol_ratio": float(np.max(delta / tol)), "ok": bool(np.all(delta <= tol))}
 
 def compare_t31(folder):
     """ADR 0065 §6 重复性容限：D2 终态对 T31 A 的七项、温度剖面与关键流量。"""
@@ -46,16 +74,24 @@ def compare_t31(folder):
     mT = driver._measurements(sT, assemble_case(str(CASE), "1").physical, np.full(fT.n_freeboard, fT.freeboard_height_m)); mD = driver._measurements(sD, assemble_case(str(CASE), "1").physical, np.full(fD.n_freeboard, fD.freeboard_height_m))
     seven = {k: {"T31": mT[k], "D2": mD[k], "delta": mD[k] - mT[k], "ok": abs(mD[k] - mT[k]) <= (0.01 if k == "T_FRB_K" else 1e-4 if k == "X_C" else 1e-5)} for k in mT}
     temp = {"freeboard_max_abs": float(np.max(np.abs(sD.freeboard_temperature_k - sT.freeboard_temperature_k))), "bed_max_abs": float(np.max(np.abs(sD.bed_temperature_k - sT.bed_temperature_k))),
-            "peak_index_same": int(np.argmax(sD.freeboard_temperature_k)) == int(np.argmax(sT.freeboard_temperature_k))}
-    temp["ok"] = temp["freeboard_max_abs"] <= 0.05 and temp["bed_max_abs"] <= 0.05 and temp["peak_index_same"]
-    flows = {}
-    pairs = {"freeboard_exit_mol_s": (sT.freeboard_gas_mol_s[0], sD.freeboard_gas_mol_s[0], 1e-10, 1.0), "bed_top_suspension_mol_s": (sT.bed_gas_mol_s[0, 0], sD.bed_gas_mol_s[0, 0], 1e-10, 1.0),
-             "bed_top_bubble_mol_s": (sT.bed_gas_mol_s[0, 1], sD.bed_gas_mol_s[0, 1], 1e-10, 1.0), "primary_feed_mol_s": (fT.primary_feed_mol_s, fD.primary_feed_mol_s, 1e-10, 1.0),
-             "secondary_feed_mol_s": (fT.secondary_feed_mol_s, fD.secondary_feed_mol_s, 1e-10, 1.0), "bed_char_up_kg_s": (fT.k_auf_per_s[:, None] * sT.bed_char_kg, fD.k_auf_per_s[:, None] * sD.bed_char_kg, 1e-12, 0.0),
-             "bed_char_down_kg_s": (fT.m_dot_ab_kg_s[:, None] * sT.bed_char_kg / fT.geometric_mass_kg[:, None], fD.m_dot_ab_kg_s[:, None] * sD.bed_char_kg / fD.geometric_mass_kg[:, None], 1e-12, 0.0),
-             "drain_kg_s": (np.concatenate([[fT.drain_ash_kg_s], fT.drain_char_kg_s]), np.concatenate([[fD.drain_ash_kg_s], fD.drain_char_kg_s]), 1e-12, 0.0)}
-    for name, (a, b, floor, _) in pairs.items():
-        a, b = np.asarray(a, float), np.asarray(b, float); tol = np.maximum(1e-4 * np.abs(a), floor); flows[name] = {"max_abs_delta": float(np.max(np.abs(b - a))), "ok": bool(np.all(np.abs(b - a) <= tol))}
+            "freeboard_peak_index": [int(np.argmax(sT.freeboard_temperature_k)), int(np.argmax(sD.freeboard_temperature_k))],
+            "bed_peak_index": [int(np.argmax(sT.bed_temperature_k)), int(np.argmax(sD.bed_temperature_k))]}
+    temp["peak_index_same"] = temp["freeboard_peak_index"][0] == temp["freeboard_peak_index"][1]
+    temp["bed_peak_index_same"] = temp["bed_peak_index"][0] == temp["bed_peak_index"][1]
+    temp["ok"] = temp["freeboard_max_abs"] <= 0.05 and temp["bed_max_abs"] <= 0.05 and temp["peak_index_same"] and temp["bed_peak_index_same"]
+    def solids(state, frozen):
+        ash = bed_ash_by_class(frozen.geometric_mass_kg - state.bed_char_kg.sum(axis=1) - frozen.fuel_bed_kg.sum(axis=1), frozen.bed_ash_fine_share, frozen.n_class)
+        return {"bed_solid_up_kg_s": frozen.k_auf_per_s * frozen.geometric_mass_kg, "bed_solid_down_kg_s": frozen.m_dot_ab_kg_s,
+                "bed_char_up_kg_s": frozen.k_auf_per_s[:, None] * state.bed_char_kg, "bed_char_down_kg_s": frozen.m_dot_ab_kg_s[:, None] * state.bed_char_kg / frozen.geometric_mass_kg[:, None],
+                "bed_ash_up_kg_s": frozen.k_auf_per_s[:, None] * ash, "bed_ash_down_kg_s": frozen.m_dot_ab_kg_s[:, None] * ash / frozen.geometric_mass_kg[:, None],
+                "char_elutriation_kg_s": (frozen.a_free_per_s[0] + frozen.a_hover_per_s[0]) * state.freeboard_char_free_kg[0],
+                "ash_elutriation_kg_s": (frozen.a_free_per_s[0] + frozen.a_hover_per_s[0]) * state.freeboard_ash_free_kg[0]}
+    sTm, sDm = solids(sT, fT), solids(sD, fD)
+    pairs = {"freeboard_exit_mol_s": (sT.freeboard_gas_mol_s[0], sD.freeboard_gas_mol_s[0], 1e-10), "bed_top_suspension_mol_s": (sT.bed_gas_mol_s[0, 0], sD.bed_gas_mol_s[0, 0], 1e-10),
+             "bed_top_bubble_mol_s": (sT.bed_gas_mol_s[0, 1], sD.bed_gas_mol_s[0, 1], 1e-10), "primary_feed_mol_s": (fT.primary_feed_mol_s, fD.primary_feed_mol_s, 1e-10),
+             "secondary_feed_mol_s": (fT.secondary_feed_mol_s, fD.secondary_feed_mol_s, 1e-10), "drain_kg_s": (np.concatenate([[fT.drain_ash_kg_s], fT.drain_char_kg_s]), np.concatenate([[fD.drain_ash_kg_s], fD.drain_char_kg_s]), 1e-12)}
+    pairs.update({name: (sTm[name], sDm[name], 1e-12) for name in sTm})
+    flows = {name: _flow(a, b, floor) for name, (a, b, floor) in pairs.items()}
     ok = all(v["ok"] for v in seven.values()) and temp["ok"] and all(v["ok"] for v in flows.values())
     return {"passed": ok, "seven": seven, "temperature_profile": temp, "key_flows": flows}
 
