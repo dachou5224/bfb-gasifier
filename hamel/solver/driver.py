@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import pickle
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -54,7 +54,7 @@ class SolveResult:
     x: np.ndarray | None = None
 
 
-def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline=None, journal=None, gate_from=2, switch_at=None) -> SolveResult:
+def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline=None, journal=None, gate_from=2, switch_at=None, first_config=None) -> SolveResult:
     """refresh(x, round, consistency) 给出本轮起点。x 为 None 时是第一次。
     (a) 比较相邻两轮结束时的监测量。(b) 用最终单元解重算预计算，再查内层门。
     """
@@ -79,7 +79,7 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
                 opened.x, lambda trial, opened=opened: evaluate(trial, opened), scales,
                 lambda residual, blocks=blocks: inner_met(residual, blocks, config.residual_tolerance),
                 rule.trial, lambda residual, blocks=blocks: normalized_merit(residual, blocks),
-                config, deadline, journal, blocks, layout, verify,
+                config if round_index > 1 or first_config is None else first_config, deadline, journal, blocks, layout, verify,
                 rule.transform, rule.final, project=round_index >= 3,
             )
         except SolveTimeout:
@@ -306,8 +306,10 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
             _ash_relative(state, result.frozen, residual),
         )
 
+    # 仅标准冷启动第 1 轮用 cold_start_first_nu_max；restart/nested_start 不传。ADR 0066。
+    first = None if source is not None else replace(config, nu_max=config.cold_start_first_nu_max)
     outcome = solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline, journal,
-                            gate_from=3 if switching else 2, switch_at=2 if switching else None)
+                            gate_from=3 if switching else 2, switch_at=2 if switching else None, first_config=first)
     outcome.diagnostics["initial"] = {**(holder.get("initial") or {}), "phi_init": phi_init, "phi": case_phi}
     if nested_start is not None:
         outcome.diagnostics["nested_initial"] = {

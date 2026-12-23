@@ -473,10 +473,16 @@ def _replay():
 def main():
     parser = argparse.ArgumentParser(description="T49 可复现入口（默认只读审计）")
     parser.add_argument("--mode", choices=("audit", "replay", "c2-replay", "formal"), default="audit")
+    parser.add_argument("--stage", choices=("d1", "d2", "d3"), default=None)
     args = parser.parse_args()
     if args.mode == "formal":
-        print("阶段 D 尚未解锁：本轮仅批准阶段 B、C、C2，formal 拒绝执行。", file=sys.stderr)
-        raise SystemExit(2)
+        # 阶段 D 已于 2026-12-23 批准（ADR 0066）；仍须显式 --stage，默认不启动全炉。
+        if args.stage is None:
+            print("formal 须显式指定 --stage d1|d2|d3；D2/D3 各至多 1 次。", file=sys.stderr)
+            raise SystemExit(2)
+        if str(HERE) not in sys.path: sys.path.insert(0, str(HERE))
+        import d_formal
+        raise SystemExit(d_formal.d1() if args.stage == "d1" else d_formal.solve(args.stage))
     if args.mode == "c2-replay":
         if str(HERE) not in sys.path: sys.path.insert(0, str(HERE))
         from c2_replay import run_replay

@@ -409,3 +409,46 @@ T40 数据源锁定 `.scratch/t40/run.json`：第 1 轮内层收敛，第 2 轮 
 - 代码：C2 新增 `run_t49.py` +4 行、`c2_replay.py` 195 行、`c2_analyze.py` 268 行（Codex 审查修订后），合计 **467 行 ≤ 500**（目标所有者 2026-12-23 明文批准由 450 放宽至 500）；全卡相对 `origin/main` 代码净增 **1162 行 ≤ 1195**；`hamel/` 净增 0（仍为 +33）；未新增 `tools/` 入口，无外部依赖（图为脚本直接写出的 SVG）。
 - 墙钟：C2-1 774.4 s ≤ 45 min；C2-2/3/4 首次分析 15.2 s，前次审查修复后重跑 25.8 s，Codex 审查修订后重跑 25.6 s，均 ≤ 15 min；两次修订都只重跑离线分析，未重跑 C2-1，`.scratch/t49/c2/` 快照与 `gate_200.json` 未改动。
 - 结果地位：C2 收敛态只用于诊断，未写入任何正式 `state.npz`；阶段 D 未解锁；未提交 PR。
+
+---
+
+## 11. 阶段 D · 首轮上限实施与正式冷启动（2026-12-23 批准，停在阶段 D 交付门）
+
+授权：目标所有者 2026-12-23 批准 `95f8343` 中的 ADR 0066、任务卡 §9 与预算扩充（全卡 Python 净增上限 1,450 行）。ADR 0066 转 `accepted`，§9 转 `approved`，STATUS 按 `T49 净增代码上限 1450 行（派发前批准）` 登记。
+
+### 11.1 实现与测试
+
+- `hamel/cases/config.py`：`SolverConfig` 新增 `cold_start_first_nu_max: int = 300`，`__post_init__` 校验为正整数（排除 `bool`）；`nu_max` 默认仍为 200。
+- `hamel/solver/driver.py`：`solve_aligned` 新增 `first_config=None`，仅第 1 轮且不为 `None` 时使用；`solve_case` 仅在 `source is None` 时传入 `replace(config, nu_max=config.cold_start_first_nu_max)`。`newton.py`、`initial.py` 未改。
+- 生产代码改动：`config.py` +5、`driver.py` +6/−4，合计净增 7 行（≤30）；`hamel/` 全卡累计净增 40 行（≤100）。
+- 专项测试 `tests/test_t49_cold_start_nu_max.py` 7 项通过：默认值与非法值校验；`first_config` 只作用于第 1 轮；不传 `first_config` 时行为不变；`solve_solids` 固相初值牛顿上限 200；`solve_case` 仅标准冷启动传入首轮配置，`restart` 与 `nested_start` 不传。`tests/test_hamel_skeleton.py` 的求解器字段登记表补入 `cold_start_first_nu_max` 并断言默认值 300（+2 行）。
+- 入口：`run_t49.py --mode formal --stage d1|d2|d3`，不带 `--stage` 时拒绝执行；运行脚本 `d_formal.py`（101 行）。
+
+### 11.2 D1 · 8+8 基准回归与门禁
+
+- 快照重放（`.scratch/t49/d1/regression.json`）：T31 A（`.scratch/t31/`，闭合 A）与 T40 C（`.scratch/t40-hotstart/`，闭合 C，`CONVERGED`）的收敛态与冻结量重新评价，七项测量量与 `run.json` 记录逐位一致，残差有限，冻结量 pickle 往返逐位一致。**通过**。
+- 全量 `pytest -q`：675 passed，1 failed（既有的 `test_cli_skip_render_does_not_rewrite_png`，环境缺 `pdfplumber`）。
+- `check_citations` 通过；`drift_check` 确认求解器字段 34→35（新增 `cold_start_first_nu_max`），未触发 `config_without_adr`；净增代码在批准上限 1450 行内。触发项仍为工作树未提交与工况指标两周未变。
+
+### 11.3 D2 · 8+8 A 标准冷启动（1 次）
+
+- `CONVERGED`，15 轮、256 次内层迭代，1575.3 s（上限 5400 s），生产预计算 22 次（上限 40）。第 1 轮内层 **182 步**收敛（上限 300），首步 merit 0.331982；第 2 轮 23 步、第 3 轮 28 步（上限 200）。
+- 终态门：三块比值 1.99×10⁻⁷ / 8.92×10⁻⁷ / 5.03×10⁻⁸，元素与能量平衡 `ok`，壁面散热 21700.0 W（相对差 0），`nonnegative` 通过，`final_check` 通过。**通过**。
+- ADR 0065 §6 重复性（对 T31 A）：七项偏差最大为 `T_FRB_K` 7.7×10⁻⁷ K、`X_C` 1.6×10⁻⁷ 百分点、组分摩尔分数 ≤2.7×10⁻⁹；温度剖面自由空间最大差 6.1×10⁻⁶ K、床区 4.7×10⁻⁵ K，峰值位置不变；关键流量最大差 1.8×10⁻⁸ mol/s。**全部在容限内**。
+- 记录问题：首次写出 `run.json` 时 `nonnegative` 为 `numpy.bool_`，被序列化成 `1.0`，导致终态门脚本误判为未通过。已修正 `d_formal.py` 的序列化，并按保存值把该字段还原为 `true` 后重新判定；求解没有重跑。
+
+### 11.4 D3 · S16 A 标准冷启动（1 次）· 失败，熔断停止
+
+- 工况 `.scratch/t48/s16_case.json`，SHA-256 `95c3ce55…` 核对一致；未使用 `restart`、`nested_start` 或 C2 终态。
+- 结果：**`NOT_CONVERGED`，`雅可比不能求解：Singular matrix`**，停在外层第 4 轮第 2 次内层迭代；共 4 轮、298 次迭代，1993.8 s（上限 7200 s），生产预计算 8 次。
+- 逐轮：第 1 轮（φ_init=0.3）内层 **246 步**收敛，首步 merit 0.334408，与 C2 冻结回放的 246 步一致；第 2 轮（φ 切回 1.0）21 步收敛；第 3 轮 29 步收敛；第 4 轮第 1 步 merit 1.924、接受 1 个试探，第 2 步雅可比奇异，`trials=0`。
+- 失败分类：**外层反馈阶段的雅可比奇异**，不是首轮内层上限问题（首轮已收敛），也不是 φ 切换当轮失败（第 2 轮已收敛）。
+- 奇异结构（`.scratch/t49/d3/failure.npz`）：零行 0，**零列 3**：`bed[b=15,geo=0].gas_outflow.bubble.H2`（x 6.59×10⁻²⁴）、`bed[b=15,geo=0].gas_outflow.bubble.C6H6`（1.01×10⁻⁵³）、`bed[b=15,geo=0].gas_outflow.bubble.C10H8`（7.28×10⁻⁵³）；原始雅可比秩 958/1032。床底气泡相 O₂ 为 0.3162 mol/s，H₂、C₆H₆、C₁₀H₈ 在该相已降至 10⁻²⁴ 以下。按 ADR 0054，起点为正的出流取对数变换；这些槽在第 4 轮已接近零，差分扰动在残差中不可分辨，列为零。这是失败诊断，不是物理结论。
+- 路径峰值：第 3 轮床层峰值 985.79 °C，超过 950 °C 检查线；因求解未收敛，该值只作路径记录。
+- 按门禁停止：未进入 D4，未追加延拓、补丁或重试，不从失败态给出物理结论。
+
+### 11.5 预算与证据
+
+- 全卡 Python 净增（相对 `origin/main`）：`hamel/` +40、测试 `test_t49_cold_start_gas.py` 170、`test_initial_state.py` −28、`test_t49_cold_start_nu_max.py` 新增、`test_t49_cold_start_nu_max.py` 119、`test_hamel_skeleton.py` +2、报告脚本 `run_t49.py` 530、`c2_replay.py` 195、`c2_analyze.py` 268、`d_formal.py` 101；合计净增 **1,397 行**（上限 1,450）。C2 脚本 467 行（≤500）。
+- `.scratch/t48/`、`.scratch/t49/` 既有阶段 A/B/C/C2 证据未覆盖；D1/D2/D3 输出分别写入 `.scratch/t49/d1/`、`d2/`、`d3/`。
+- 正式求解 2 次（D2、D3 各 1 次）；未提交 PR。

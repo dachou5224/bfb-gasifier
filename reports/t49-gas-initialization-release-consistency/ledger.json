@@ -32924,9 +32924,249 @@
   }
  },
  "stage_D": {
-  "status": "not_started_phase_D_not_unlocked"
+  "status": "executed_D3_failed_stop",
+  "approval": "2026-12-23 目标所有者批准 95f8343（ADR 0066、任务卡 §9、上限 1450 行）",
+  "implementation": {
+   "config": "SolverConfig.cold_start_first_nu_max=300，nu_max 默认 200 不变",
+   "driver": "solve_aligned(first_config) 仅第 1 轮；solve_case 仅 source is None 传入",
+   "hamel_net_lines_card": 40,
+   "production_lines_this_change": 7
+  },
+  "D1": {
+   "A": {
+    "status": "CONVERGED",
+    "closure": "A",
+    "measurements_bitwise": {
+     "CO": true,
+     "CO2": true,
+     "H2": true,
+     "CH4": true,
+     "H2O": true,
+     "T_FRB_K": true,
+     "X_C": true
+    },
+    "residual_finite": true,
+    "frozen_roundtrip_bitwise": true,
+    "ratios_replay": {
+     "gas": 2.0203230380580937e-07,
+     "solid": 9.730255704422228e-07,
+     "energy": 4.091150206045431e-08
+    },
+    "ratios_saved": {
+     "gas": 2.0203230380580937e-07,
+     "solid": 9.730255704422228e-07,
+     "energy": 4.091150206045431e-08
+    },
+    "sha": {
+     "frozen.pkl": "96ae1501a76b0b218a1526add4b14e55b029fb2e7936e35cc7249c94d51699c6",
+     "state.npz": "09b587621e57f334603f5231b300ed926907e02d71c2f55769745c7b2278f26b",
+     "run.json": "00f3546a486253aceb2bd2c6673f8316f39231c17f334b36cc650094c17e5656"
+    }
+   },
+   "C": {
+    "status": "CONVERGED",
+    "closure": "C",
+    "measurements_bitwise": {
+     "CO": true,
+     "CO2": true,
+     "H2": true,
+     "CH4": true,
+     "H2O": true,
+     "T_FRB_K": true,
+     "X_C": true
+    },
+    "residual_finite": true,
+    "frozen_roundtrip_bitwise": true,
+    "ratios_replay": {
+     "gas": 5.782676925989995e-08,
+     "solid": 3.133492723103227e-07,
+     "energy": 7.066737814790835e-09
+    },
+    "ratios_saved": {
+     "gas": 5.782676925989995e-08,
+     "solid": 3.133492723103227e-07,
+     "energy": 7.066737814790835e-09
+    },
+    "sha": {
+     "frozen.pkl": "ac7baac46a98b39e9ad4ea5f3c1822f825c2d3d4845257877f2d8ce54180dee3",
+     "state.npz": "058b6efa564999cd65cedc8addfc37de01a98e5a4e9ca36575ed3f128b8e733b",
+     "run.json": "c3366afee028e5cc0261c0017fcd9efbd204f4668fdf7bf139cda08dad51be0b"
+    }
+   },
+   "passed": true
+  },
+  "D2": {
+   "stage": "d2",
+   "status": "CONVERGED",
+   "reason": "",
+   "rounds": 15,
+   "iterations": 256,
+   "elapsed_s": 1575.3040477499999,
+   "timed_out": false,
+   "production_precalc": 22,
+   "round1_inner": {
+    "inner": "CONVERGED",
+    "newton_steps": 182,
+    "first_merit": 0.3319818870052694
+   },
+   "terminal_gate": true,
+   "terminal_detail": {
+    "ratios": {
+     "gas": 1.9894779455497385e-07,
+     "solid": 8.923227769657307e-07,
+     "energy": 5.0311876836129186e-08
+    },
+    "balance": {
+     "ok": true,
+     "ratios": {
+      "C": 4.9256121243718355e-08,
+      "H": 7.053904483844552e-09,
+      "O": 4.7421844430830475e-09,
+      "energy": 1.1570784786703055e-09
+     },
+     "heat_w": 21700.0,
+     "k_w": 10.762501421745844,
+     "heat_target_w": 21700.0,
+     "heat_relative": 0.0
+    },
+    "nonnegative": true,
+    "heat_relative": 0.0
+   },
+   "passed": true,
+   "serialization_note": "首次写出时 numpy.bool_ 被 default=float 序列化为 1.0，已按保存值还原为 true 并重新判定；求解未重跑",
+   "repeatability_vs_T31": {
+    "passed": true,
+    "seven": {
+     "CO": {
+      "T31": 0.16550155875233868,
+      "D2": 0.16550156135254496,
+      "delta": 2.600206272518335e-09,
+      "ok": true
+     },
+     "CO2": {
+      "T31": 0.11152052199505044,
+      "D2": 0.11152051937872763,
+      "delta": -2.6163228111775183e-09,
+      "ok": true
+     },
+     "H2": {
+      "T31": 0.15081039649453565,
+      "D2": 0.1508103956067125,
+      "delta": -8.878231483322452e-10,
+      "ok": true
+     },
+     "CH4": {
+      "T31": 0.017476599979452976,
+      "D2": 0.01747659922604955,
+      "delta": -7.53403426451138e-10,
+      "ok": true
+     },
+     "H2O": {
+      "T31": 0.060270632847835806,
+      "D2": 0.060270635020323204,
+      "delta": 2.172487398310885e-09,
+      "ok": true
+     },
+     "T_FRB_K": {
+      "T31": 1174.5786279498361,
+      "D2": 1174.5786287205776,
+      "delta": 7.70741507949424e-07,
+      "ok": true
+     },
+     "X_C": {
+      "T31": 86.63883804995233,
+      "D2": 86.63883789210392,
+      "delta": -1.5784840456944949e-07,
+      "ok": true
+     }
+    },
+    "temperature_profile": {
+     "freeboard_max_abs": 6.075746341593913e-06,
+     "bed_max_abs": 4.742106511912425e-05,
+     "peak_index_same": true,
+     "ok": true
+    },
+    "key_flows": {
+     "freeboard_exit_mol_s": {
+      "max_abs_delta": 4.965931998945905e-09,
+      "ok": true
+     },
+     "bed_top_suspension_mol_s": {
+      "max_abs_delta": 1.818015182841748e-08,
+      "ok": true
+     },
+     "bed_top_bubble_mol_s": {
+      "max_abs_delta": 1.2987733888358832e-08,
+      "ok": true
+     },
+     "primary_feed_mol_s": {
+      "max_abs_delta": 0.0,
+      "ok": true
+     },
+     "secondary_feed_mol_s": {
+      "max_abs_delta": 0.0,
+      "ok": true
+     },
+     "bed_char_up_kg_s": {
+      "max_abs_delta": 1.2211908748116507e-08,
+      "ok": true
+     },
+     "bed_char_down_kg_s": {
+      "max_abs_delta": 1.033802746186474e-08,
+      "ok": true
+     },
+     "drain_kg_s": {
+      "max_abs_delta": 0.0,
+      "ok": true
+     }
+    }
+   }
+  },
+  "D3": {
+   "stage": "d3",
+   "status": "NOT_CONVERGED",
+   "reason": "雅可比不能求解：Singular matrix",
+   "rounds": 4,
+   "iterations": 298,
+   "elapsed_s": 1993.7789555,
+   "timed_out": false,
+   "production_precalc": 8,
+   "round1_inner": {
+    "inner": "CONVERGED",
+    "newton_steps": 246,
+    "first_merit": 0.33440827792975397
+   },
+   "terminal_gate": false,
+   "terminal_detail": {
+    "ratios": {},
+    "balance": null,
+    "nonnegative": null,
+    "heat_relative": null
+   },
+   "passed": false
+  },
+  "D3_failure_diagnosis": {
+   "classification": "外层反馈阶段雅可比奇异（第 4 轮第 2 次内层迭代）；首轮 246 步收敛、φ 切换轮收敛",
+   "zero_columns": [
+    "bed[b=15,geo=0].gas_outflow.bubble.H2",
+    "bed[b=15,geo=0].gas_outflow.bubble.C6H6",
+    "bed[b=15,geo=0].gas_outflow.bubble.C10H8"
+   ],
+   "zero_rows": 0,
+   "rank_raw": 958,
+   "bed15_bubble": {
+    "O2_mol_s": 0.3162497863051768,
+    "H2_mol_s": 6.59139606202702e-24,
+    "C6H6_mol_s": 1.0114406089114729e-53,
+    "C10H8_mol_s": 7.275316952978446e-53
+   }
+  },
+  "D4": "未执行：D3 未通过数值门",
+  "formal_runs": 2,
+  "card_net_lines": 1397,
+  "card_cap": 1450
  },
- "formal_runs": 0,
+ "formal_runs": 2,
  "production_precalc_new": 0,
  "stage_C2": {
   "status": "executed_C2_delivered_awaiting_review",

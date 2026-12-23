@@ -81,6 +81,8 @@ class SolverConfig:
     bed_integration_max_intervals_per_cell: int = 256
     # 失败判据，不是成功判据。ADR 0017 第 8 项；字段名见 ADR 0037。
     nu_max: int = 200
+    # 标准冷启动外层第 1 轮的内层上限；其余路径仍用 nu_max。ADR 0066。
+    cold_start_first_nu_max: int = 300
     outer_round_limit: int = 100
     # i ≤ 30。ADR 0017 第 7 项。
     damping_index_limit: int = 30
@@ -112,6 +114,9 @@ class SolverConfig:
             raise ValueError(f"freeboard_boundary_bisections 须为不小于 0 的整数，final_negative_floor_kg 须为有限非负数：{n}、{eps}")
         if self.corella_high_temperature not in _CORELLA_HIGH_TEMPERATURE:
             raise ValueError("corella_high_temperature 只能取已批准的 extrapolate 或 truncate")
+        first = self.cold_start_first_nu_max
+        if isinstance(first, bool) or not isinstance(first, int) or first < 1:
+            raise ValueError(f"cold_start_first_nu_max 须为正整数：{first}")
 
 
 # 已批准的 ε_P、Serio 对与 Corella 高温段处理。不是新的可调物理参数。ADR 0017 第 17 项；表 5.4，S. 97；ADR 0059 第 5 项。
