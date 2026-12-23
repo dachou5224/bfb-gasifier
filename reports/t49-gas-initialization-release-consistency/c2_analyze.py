@@ -48,12 +48,14 @@ def c2_3(it):
         a = t["step"]; rec = {"i": t["i"], "alpha": a, "status": t["status"], "reason": t["reason"], "accepted": t["accepted"]}
         if t["status"] == "ok":
             Ft = z["trial_residuals"][k]; Fp = F + a * (J @ d); pred = p0 - phi(Fp); act = p0 - phi(Ft); dphi = 0.5 * ((W * Ft) ** 2 - (W * F) ** 2)
-            worse = float(dphi[dphi > 0].sum()); top = np.argsort(-dphi)[:10]
+            worse = float(dphi[dphi > 0].sum()); pos = np.flatnonzero(dphi > 0.0); top = pos[np.argsort(-dphi[pos])][:10]  # 前 10 只取实际恶化方程，不足 10 个不补入改善方程
+            neg_net = float(-dphi[dphi < 0].sum()); rnet = {r: float(dphi[REG == r].sum()) for r in sorted(set(REG))}
             rec.update(merit=t["merit"], phi_pred_drop=pred, phi_act_drop=act, rho=None if pred <= max(1e-14 * p0, 1e-300) else act / pred,
-                       dphi_sum_check=abs(float(dphi.sum()) - (phi(Ft) - p0)), worsen_sum=worse, net=float(dphi.sum()),
-                       top10_bed1514=int(sum(BED1514[i] for i in top)), bed1514_worsen_share=None if worse <= 0 else float(dphi[BED1514 & (dphi > 0)].sum() / worse),
-                       region_net={r: float(dphi[REG == r].sum()) for r in sorted(set(REG))}, block_net={b: float(dphi[BLK[b]].sum()) for b in ("gas", "solid", "energy")},
-                       top_worse=[(NAMES[i], float(dphi[i]), float(F[i]), float(Ft[i])) for i in top if dphi[i] > 0][:10],
+                       dphi_sum_check=abs(float(dphi.sum()) - (phi(Ft) - p0)), worsen_sum=worse, net=float(dphi.sum()), n_worsening=int(pos.size),
+                       top10_bed1514=int(sum(BED1514[i] for i in top)), top10_count=int(top.size), bed1514_worsen_share=None if worse <= 0 else float(dphi[BED1514 & (dphi > 0)].sum() / worse),
+                       bed1514_net_share_of_improvement=None if neg_net <= 0 else float(-dphi[BED1514 & (dphi < 0)].sum() / neg_net),
+                       region_net=rnet, region_net_share={r: (None if dphi.sum() == 0 else v / float(dphi.sum())) for r, v in rnet.items()}, block_net={b: float(dphi[BLK[b]].sum()) for b in ("gas", "solid", "energy")},
+                       top_worse=[(NAMES[i], float(dphi[i]), float(F[i]), float(Ft[i])) for i in top],
                        top_better=[(NAMES[i], float(dphi[i])) for i in np.argsort(dphi)[:10] if dphi[i] < 0])
         rows.append(rec)
     feas = [k for k, t in enumerate(trials) if t["status"] == "ok"]; acc = next((k for k, t in enumerate(trials) if t["accepted"]), None)
@@ -81,7 +83,9 @@ def timescales(x):
     r = evaluate_residual(x, FROZEN, ledger=True); st = unpack_state(x, FROZEN); out = []
     def one(tag, N, T, P, V, net, exch, ledger_sel):
         hold = P * V / (RGAS * T); tau_tr = hold / N.sum(); rec = {"cell": tag, "T_k": float(T), "N_total_mol_s": float(N.sum()), "holdup_mol": float(hold), "tau_transport_s": float(tau_tr)}
-        if exch is not None: tot = float(np.abs(exch).sum()); rec.update(exchange_mol_s=tot, tau_exchange_s=None if tot <= 0 else float(hold / tot))
+        if exch is not None:  # tau_exchange_s：净交换通量时间尺度；tau_exchange_relax_s：固定存量与 k_bd 下两相浓度差的松弛时间 [k_bd V_bx (1/V_s + 1/V_b)]^-1
+            tot = float(np.abs(exch).sum()); b_ = int(tag[3:].split(".")[0]); kex = FROZEN.k_bd_per_s[b_] * FROZEN.v_bubble_exchange_m3[b_]
+            rec.update(exchange_mol_s=tot, tau_exchange_s=None if tot <= 0 else float(hold / tot), tau_exchange_relax_s=None if kex <= 0 else float(1.0 / (kex * (1.0 / FROZEN.v_suspension_m3[b_] + 1.0 / FROZEN.v_bubble_m3[b_]))))
         for sp in ("O2", "H2", "CO", "H2O", "CO2", "CH4", "C6H6", "C10H8"):
             j = SI[sp]; rate = abs(float(net[j])); hj = hold * N[j] / N.sum(); rec[f"Da_{sp}"] = None if rate <= 0 else float(tau_tr / (hj / rate)); rec[f"net_{sp}"] = float(net[j])
         by = {}
@@ -114,15 +118,26 @@ def jac_audit(it):
         if s.balance_index + 1 < n: Jt[i, idx[(s.zone, s.balance_index + 1, s.phase, s.species)]] = 1.0
         elif s.zone == "freeboard":
             Jt[i, idx[("bed", 0, "suspension", s.species)]] = 1.0; Jt[i, idx[("bed", 0, "bubble", s.species)]] = 1.0
-    for b in range(FROZEN.n_bed):
+    for b in range(FROZEN.n_bed):  # E_j = K (y_s,j − y_b,j)，K = k_bd V_bx P/(R T)；F_s −= E、F_b += E；D_p = ∂y_p/∂N_p = (δ_jk − y_p,j)/ΣN_p
         K = FROZEN.k_bd_per_s[b] * FROZEN.v_bubble_exchange_m3[b] * FROZEN.bed_pressure_pa[b] / (RGAS * st.bed_temperature_k[b])
-        for p, ph in ((0, "suspension"), (1, "bubble")):
-            N = st.bed_gas_mol_s[b, p]; tot = N.sum(); sign = -1.0 if p == 0 else 1.0
-            for sp in GAS_SPECIES:
-                i = idx[("bed", b, ph, sp)]
-                for sp2 in GAS_SPECIES:
-                    Je[i, idx[("bed", b, ph, sp2)]] += sign * K * ((1.0 if sp == sp2 else 0.0) / tot - N[SI[sp]] / tot ** 2)
+        for q, phq in ((0, "suspension"), (1, "bubble")):
+            sq = -1.0 if q == 0 else 1.0
+            for p, php in ((0, "suspension"), (1, "bubble")):
+                Np = st.bed_gas_mol_s[b, p]; yp = Np / Np.sum(); sgn = sq * (1.0 if p == 0 else -1.0)  # ∂E/∂N_s = +K D_s，∂E/∂N_b = −K D_b；D_p 用列相 p 自身的 y 与 ΣN
+                for sp in GAS_SPECIES:
+                    for sp2 in GAS_SPECIES:
+                        Je[idx[("bed", b, phq, sp)], idx[("bed", b, php, sp2)]] += sgn * K * ((1.0 if sp == sp2 else 0.0) - yp[SI[sp]]) / Np.sum()
+    cons = max(abs(float(Je[idx[("bed", b, "suspension", sp)], c] + Je[idx[("bed", b, "bubble", sp)], c])) for b in range(FROZEN.n_bed) for sp in GAS_SPECIES for c in
+               [idx[("bed", b, ph, sp2)] for ph in ("suspension", "bubble") for sp2 in GAS_SPECIES])  # 守恒自检：每列 J_ex,s + J_ex,b = 0
     Jr = Jx - Jt - Je; gg = np.ix_(gas, gas); bg = np.ix_(bedgas, bedgas); act = np.abs(Jx[gg]) > 1e-300; off = Jt[gg] == 1.0
+    def share(rows):  # 自身对角线上 |J_reaction| / |J_x| 的中位数、90% 分位与最大值
+        rr = np.array([i for i in rows]); v = np.abs(np.diag(Jr)[rr]) / np.maximum(np.abs(np.diag(Jx)[rr]), 1e-300)
+        return {"n": int(rr.size), "median": float(np.median(v)), "p90": float(np.quantile(v, 0.9)), "max": float(v.max())}
+    bedname = lambda b, ph=None: [i for i in bedgas if NAMES[i].startswith(f"bed[b={b},") and (ph is None or f".{ph}." in NAMES[i])]
+    rshare = {"bed_all": share(bedgas), "bed15": share(bedname(15)), "bed14": share(bedname(14)), "bed_suspension": share([i for i in bedgas if ".suspension." in NAMES[i]]),
+              "bed_bubble": share([i for i in bedgas if ".bubble." in NAMES[i]]), "bed15_suspension": share(bedname(15, "suspension")), "bed15_bubble": share(bedname(15, "bubble")),
+              "by_species_bed_median": {sp: float(np.median([abs(Jr[i, i]) / max(abs(Jx[i, i]), 1e-300) for i in bedgas if NAMES[i].endswith("." + sp)])) for sp in GAS_SPECIES},
+              "exchange_diag_share_bed_median": float(np.median([abs(Je[i, i]) / max(abs(Jx[i, i]), 1e-300) for i in bedgas])), "conservation_max_abs": cons}
     resolved = off & (np.abs(Jx[gg]) > 1e-300); matched = resolved & (np.abs(Jx[gg] - 1.0) <= 1e-6); bad = [(int(gas[c]), float(Jx[gg][r, c])) for r, c in zip(*np.nonzero(resolved & ~matched))]
     unres = [int(gas[c]) for c in np.nonzero(off & ~resolved)[1]]  # 输运 +1 项：对数列核对到 1e-6；痕量 O2 幂列差分失真或低于分辨率，单列
     fro = lambda A: float(np.linalg.norm(A))
@@ -154,10 +169,11 @@ def jac_audit(it):
             "min_right_vec": [(NAMES[i], float(v[i])) for i in np.argsort(-np.abs(v))[:6]], "min_left_vec": [(NAMES[i], float(u[i])) for i in np.argsort(-np.abs(u))[:6]],
             "min_right_block_share": {b: float(np.sum(v[BLK[b]] ** 2)) for b in ("gas", "solid", "energy")},
             "gas_block_share": {"exchange_to_J_median": float(np.median(np.abs(Je[gg])[act] / np.abs(Jx[gg])[act])), "reaction_remainder_to_J_median": float(np.median(np.abs(Jr[gg])[act] / np.abs(Jx[gg])[act])),
+                                "reaction_diag_share": rshare,
                                 "transport_offdiag_total": int(off.sum()), "transport_offdiag_matched_1e-6": int(matched.sum()), "transport_matched_max_dev": float(np.abs(Jx[gg][matched] - 1.0).max()),
                                 "transport_distorted": len(bad), "transport_distorted_all_O2": all(NAMES[c].endswith(".O2") for c, _ in bad), "transport_distorted_ratio_range": None if not bad else [min(v for _, v in bad), max(v for _, v in bad)],
                                 "transport_distorted_max_x": max((float(x[c]) for c, _ in bad), default=None), "transport_unresolved": len(unres), "transport_unresolved_all_O2": all(NAMES[c].endswith(".O2") for c in unres),
-                                "bed_diag_reaction_share_median": float(np.median(np.abs(Jr[bg].diagonal()) / np.abs(Jx[bg].diagonal())))},
+                                },
             "bed15_gas_fro": fro(Jx[np.ix_(bed15, bed15)]), "full_fro": fro(Jx), "gas_temp_cross_fro": fro(Jx[np.ix_(gas, temp)]), "temp_gas_cross_fro": fro(Jx[np.ix_(temp, gas)]),
             "bed15_gas_temp_cross_fro": fro(Jx[np.ix_([i for i in bed15 if ".gas_outflow." in NAMES[i]], [i for i in bed15 if NAMES[i].endswith("temperature")])]),
             "energy_dFdT": {f"bed{b}": float(Jx[NAMES.index(f"bed[b={b},geo={15 - b}].temperature"), NAMES.index(f"bed[b={b},geo={15 - b}].temperature")]) for b in (15, 14)},
@@ -194,7 +210,7 @@ def svg(path, series, title, xlabel, ylabel, logy=False):
     Wd, H, L, B = 760, 380, 70, 45; xs = [x for s in series for x, _ in s["pts"]]; ys = [np.log10(max(y, 1e-12)) if logy else y for s in series for _, y in s["pts"]]
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); y1 = y1 if y1 > y0 else y0 + 1; cols = ["#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b"]
     px = lambda x: L + (x - x0) / ((x1 - x0) or 1) * (Wd - L - 20); py = lambda y: H - B - ((np.log10(max(y, 1e-12)) if logy else y) - y0) / ((y1 - y0) or 1) * (H - B - 30)
-    leg = "".join(f'<rect x="{L + 10 + i * 140}" y="22" width="10" height="10" fill="{cols[i % 6]}"/><text x="{L + 24 + i * 140}" y="31" font-size="11">{s["name"]}</text>' for i, s in enumerate(series))
+    leg = "".join(f'<rect x="{L + 10 + (i % 6) * 110}" y="{22 + 12 * (i // 6)}" width="10" height="10" fill="{cols[i % 6]}"/><text x="{L + 24 + (i % 6) * 110}" y="{31 + 12 * (i // 6)}" font-size="11">{s["name"]}</text>' for i, s in enumerate(series))
     ticks = "".join(f'<text x="{px(x0 + (x1 - x0) * k / 5):.0f}" y="{H - B + 14}" font-size="10" text-anchor="middle">{x0 + (x1 - x0) * k / 5:.0f}</text>' for k in range(6))
     ticks += "".join(f'<text x="{L - 4}" y="{py(10 ** (y0 + (y1 - y0) * k / 4)) if logy else py(y0 + (y1 - y0) * k / 4):.0f}" font-size="10" text-anchor="end">{(10 ** (y0 + (y1 - y0) * k / 4)) if logy else (y0 + (y1 - y0) * k / 4):.3g}</text>' for k in range(5))
     body = "".join(f'<polyline fill="none" stroke="{cols[i % 6]}" stroke-width="1.6" points="{" ".join(f"{px(x):.1f},{py(y):.1f}" for x, y in s["pts"])}"/>' for i, s in enumerate(series))
@@ -232,6 +248,20 @@ def main():
                                   {"name": "T49 C2 S16", "pts": list(zip(its, h["T49_C2"]["merit"]))}], "首轮内层 merit 对照：T31 A / T40 S14 / T49 C2", "迭代", "merit", logy=True)
     hs = [{"name": t, "pts": [(k + 1, 2.0 ** -i) for k, i in enumerate(h[t]["accepted_i"]) if i is not None]} for t in ("T31_A", "T40_S14", "T49_C2")]
     svg(HERE / "c2-history-step.svg", hs, "首轮内层接受步长对照", "迭代", "alpha", logy=True)
+    snaps = [s["iteration"] for s in summ["snapshots"]]; dl = []
+    for nm, lab in (("bed[b=15,geo=0].gas_outflow.suspension.H2", "bed15 sus H2"), ("bed[b=15,geo=0].gas_outflow.suspension.C6H6", "bed15 sus C6H6"), ("bed[b=15,geo=0].gas_outflow.suspension.C10H8", "bed15 sus C10H8"),
+                    ("bed[b=15,geo=0].gas_outflow.bubble.H2", "bed15 bub H2"), ("bed[b=15,geo=0].gas_outflow.bubble.C10H8", "bed15 bub C10H8")):
+        dl.append({"name": lab, "pts": [(it, abs(float(snap(it)[0]["delta"][NAMES.index(nm)]))) for it in snaps]})
+    svg(HERE / "c2-delta-species.svg", dl, "T49 C2-1 未阻尼牛顿修正量 |Δy|（对数坐标，节点快照）", "迭代", "|Δy|", logy=True)
+    cells = [s for s in SLOTS if s.kind == "gas_outflow"]
+    xs = lambda s: s.balance_index if s.zone == "freeboard" else 16 + s.balance_index  # 横轴：自由空间顶 free 0 → 床底 bed 15
+    spat = []
+    for it in (1, 100, 186, 200, 230, 246):
+        z, _ = snap(it); Fv = z["F_after"] if it == 246 else z["F"]; agg = {}
+        for s in cells: agg.setdefault(xs(s), 0.0); agg[xs(s)] += float((W[s.index] * Fv[s.index]) ** 2)
+        spat.append({"name": f"it {it}", "pts": sorted((k, np.sqrt(v)) for k, v in agg.items())})
+    svg(HERE / "c2-spatial-residual.svg", spat, "逐格气相归一残差 L2（横轴 0–15 自由空间顶→底，16–31 床顶→床底 bed 15）", "格序", "‖W F_gas‖", logy=True)
+    res["figures_extra"] = ["c2-delta-species.svg", "c2-spatial-residual.svg"]
     print(json.dumps({"elapsed_s": res["elapsed_s"], "c2_3_points": len(res["c2_3"]), "jac_points": len(res["c2_2_jacobian"])}, ensure_ascii=False))
     if res["elapsed_s"] > 900: raise SystemExit("C2-2/3/4 超过 15 min 预算")
 
