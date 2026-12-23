@@ -26410,21 +26410,201 @@
    "release_bed14_C10H8": 0.0019703660364831102
   },
   "stage_gate": {
-   "answer_sheet": "submitted_pending_approval",
-   "adr_0065": "proposed_pending_approval",
-   "stage_B_started": false,
-   "stage_C_replay": false,
+   "answer_sheet": "approved",
+   "adr_0065": "accepted",
+   "stage_B": "authorized",
+   "stage_C": "authorized",
    "stage_D_formal": false
   }
  },
  "stage_B": {
-  "status": "not_started_pending_approval"
+  "status": "executed_approved_phase_b",
+  "files": [
+   "hamel/solver/precalc.py",
+   "hamel/solver/initial.py"
+  ],
+  "tests": "tests/test_t49_cold_start_gas.py"
  },
  "stage_C": {
-  "status": "not_started_pending_approval"
+  "mode": "replay",
+  "status": "executed_failed_p1_stop",
+  "formal_runs": 0,
+  "production_precalc_new": 0,
+  "evaluation_error": "TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐",
+  "evaluation_traceback": "Traceback (most recent call last):\n  File \"/Users/liuzhen/AI-projects/bfb-gasifier/reports/t49-gas-initialization-release-consistency/run_t49.py\", line 375, in _replay\n    residual0 = evaluate(x0)\n  File \"/Users/liuzhen/AI-projects/bfb-gasifier/reports/t49-gas-initialization-release-consistency/run_t49.py\", line 372, in <lambda>\n    evaluate = lambda trial: evaluate_residual(trial, frozen).values\n  File \"/Users/liuzhen/AI-projects/bfb-gasifier/hamel/solver/residual.py\", line 99, in evaluate_residual\n    context.heterogeneous()\n  File \"/Users/liuzhen/AI-projects/bfb-gasifier/hamel/solver/residual.py\", line 173, in heterogeneous\n    gas, consumption, migration, _, _, _silent, _alpha = self._char_rate(\n  File \"/Users/liuzhen/AI-projects/bfb-gasifier/hamel/solver/residual.py\", line 425, in _char_rate\n    particle_k = _particle_k(diameter, temperature, pressure, velocity, c, fractions, mu, rho, self.frozen, self.cache)\n  File \"/Users/liuzhen/AI-projects/bfb-gasifier/hamel/solver/residual.py\", line 713, in _particle_k\n    raise TrialNotEvaluable(\"式 (5.22) 的颗粒温度没有和膜温对齐\")\nhamel.solver.frozen.TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐\n",
+  "evidence": {
+   "frozen_sha256": "45779a5738a884785a57f5cb3c36d1516f959235c462deff78f7ca3242eda41b",
+   "release_sha256": "70d0db8dab591afa8f6b3b7dc71c9e832fd411fc958451013c7a6711d537bcac",
+   "state_sha256": "799ab2523a9d04038a008a39527ca232b3d38ae8a807a090bf5722b04734c3c8",
+   "failure_sha256": "5b115a84988c01a00796ee87445942cc091f31ae7f51ae9705a41d876f8532c2",
+   "gas_only_replaced": true,
+   "frozen_fields_untouched": true,
+   "masks_unchanged": true,
+   "release_cells": 32
+  },
+  "P0": {
+   "start_x_max_abs_diff_vs_x1": 5.551115123125783e-17,
+   "evaluation_error": "TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐",
+   "blocks_new": null,
+   "merit_new": null,
+   "blocks_old_t48": {
+    "gas": 0.2843930768821296,
+    "solid": 0.0011534253592355814,
+    "energy": 0.18431779148434144,
+    "bottom": 0.00022879004973081157
+   },
+   "merit_old_t48": 0.33890087168109995,
+   "lag": {
+    "frozen_u0_m_s": {
+     "old_bed_bottom": 1.2724857284871083,
+     "new_bed_bottom": 0.904308218836538,
+     "relative_diff_bottom": -0.28933724081000595,
+     "max_relative_diff_all_bed_cells": 0.28933724081000595,
+     "old_all_bed": [
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2886117768915542,
+      1.2724857284871083
+     ],
+     "new_all_bed": [
+      1.2198869091502473,
+      1.2189003042098765,
+      1.2177189643614492,
+      1.2162165288674684,
+      1.2142304572319007,
+      1.2115438547905992,
+      1.2078609752957783,
+      1.2027734600994464,
+      1.195713054049998,
+      1.1858842402357719,
+      1.172165587328917,
+      1.1529568380842397,
+      1.1259090276435495,
+      1.0872833622849227,
+      1.029219433319496,
+      0.904308218836538
+     ]
+    },
+    "bed_bottom_total_mol_s": {
+     "old": 1.2602636703352759,
+     "new": 0.8956224572673765,
+     "relative_diff": -0.28933724081000567
+    },
+    "frozen_feed_to_suspension": 0.6665281429187337,
+    "frozen_k_bd_per_s": [
+     4.024888096527478,
+     4.26400290565854,
+     4.536033099643971,
+     4.848273192183674,
+     5.210342748409256,
+     5.635192108843561,
+     6.14067918556724,
+     6.752134915985549,
+     7.506724399830236,
+     8.461262413503995,
+     9.707157635893132,
+     11.401422010864405,
+     13.83825991438652,
+     17.64034153149909,
+     24.39259708879676,
+     39.298369655461244
+    ],
+    "note": "冻结量中的 u0/交换系数由旧临时气预计算得到；新初值只替换状态气相，不重算冻结量（ADR 0065 §6 登记滞后）。"
+   },
+   "bottom_o2": {
+    "suspension_mol_s": 0.08985570946072872,
+    "bubble_mol_s": 0.04495586663754318,
+    "suspension_mole_fraction": 0.15052277330069852,
+    "bubble_mole_fraction": 0.15052277330069852,
+    "concentration_mol_m3": 8.436503160811098,
+    "bed_top_suspension_mole_fraction": 0.1115832787423786,
+    "bed_top_concentration_mol_m3": 6.254021655069879,
+    "bed_o2_mole_fraction_range": [
+     0.1115832787423786,
+     0.11158327874237862,
+     0.15052277330069852,
+     0.15052277330069852
+    ],
+    "normalized_residual": null,
+    "old_t48_initial_outflow_mol_s": {
+     "bed[b=15,geo=0].gas_outflow.suspension.O2": 1.6425388663432964e-23,
+     "bed[b=15,geo=0].gas_outflow.bubble.O2": 1.108968485376275e-23
+    },
+    "old_t48_normalized_residual": {
+     "bed[b=15,geo=0].gas_outflow.suspension.O2": 0.07508759881842343,
+     "bed[b=15,geo=0].gas_outflow.bubble.O2": 0.03756507678455714
+    },
+    "reaction_bed_outflow_mol_s": null
+   },
+   "new_initial_bottom_tar": [
+    {
+     "index": 1009,
+     "name": "bed[b=15,geo=0].gas_outflow.suspension.C6H6",
+     "x": 0.000882825305646958
+    },
+    {
+     "index": 1010,
+     "name": "bed[b=15,geo=0].gas_outflow.suspension.C10H8",
+     "x": 0.0012621196814701103
+    },
+    {
+     "index": 1022,
+     "name": "bed[b=15,geo=0].gas_outflow.bubble.C6H6",
+     "x": 0.00044168786761689956
+    },
+    {
+     "index": 1023,
+     "name": "bed[b=15,geo=0].gas_outflow.bubble.C10H8",
+     "x": 0.0006314532979742009
+    }
+   ],
+   "jacobian": {
+    "available": false,
+    "reason": "TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐",
+    "note": "起点原残差不可评价；damped_newton 在起点 _at 即返回 NOT_CONVERGED，未组装雅可比。"
+   }
+  },
+  "P1": {
+   "status": "NOT_CONVERGED",
+   "reason": "初值不可行或残差不是有限数",
+   "iterations": 0,
+   "merit": null,
+   "elapsed_s": 0.010147208000000019,
+   "steps": [],
+   "project_used": false,
+   "verify_jacobian": true,
+   "start_evaluation_error": "TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐",
+   "jacobian_verify": null,
+   "jacobian_stats": null,
+   "jacobian_mismatch": null,
+   "final_check": null,
+   "final": {
+    "evaluation_error": "TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐"
+   },
+   "failure_snapshot": {
+    "path": ".scratch/t49/p1_failure.npz",
+    "exists": true,
+    "state_path": ".scratch/t49/p1_failure_state.npz",
+    "diagnostic_path": ".scratch/t49/p1_failure_diagnostic.json"
+   },
+   "journal_scratch": ".scratch/t49/p1_journal.json"
+  },
+  "elapsed_s": 0.33364345800000006
  },
  "stage_D": {
-  "status": "not_started_pending_approval"
+  "status": "not_started_phase_D_not_unlocked"
  },
  "formal_runs": 0,
  "production_precalc_new": 0

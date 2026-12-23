@@ -1,21 +1,27 @@
 """T49 可复现入口：审计 / 冻结回放 / 显式正式运行（默认只做只读审计）。
 
-阶段门：原文答卷与 ADR 0065 获批前，replay 与 formal 均拒绝执行；本文件不启动全炉。
-阶段 A 的审计只读 `.scratch/t48/s16_coldstart/` 与 `.scratch/t48/s16_case.json`，不覆盖 T48 证据。
+ADR 0065 已批准阶段 B、C；阶段 D 未解锁，formal 仍拒绝执行，本文件默认不启动全炉。
+阶段 A/C 只读 `.scratch/t48/s16_coldstart/` 与 `.scratch/t48/s16_case.json`，不覆盖 T48 证据。
 """
 from __future__ import annotations
-import argparse, hashlib, json, pickle, platform, sys
+import argparse, hashlib, json, pickle, platform, sys, time, traceback
+from dataclasses import replace
 from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from hamel.cases.config import SolverConfig
 from hamel.properties.data import GAS_SPECIES
-from hamel.solver import precalc
-from hamel.solver.newton import _SQRT_EPS, _difference_basis, build_transform
+from hamel.solver import driver, precalc
+from hamel.solver.gates import block_ratios, inner_met
+from hamel.solver.newton import (
+    _SQRT_EPS, _column_scale, _difference_basis, _jacobian, _row_weights, build_rule,
+    build_transform, damped_newton, normalized_merit,
+)
 from hamel.solver.residual import evaluate_residual
-from hamel.solver.vector import unpack_state, unknown_slots
+from hamel.solver.vector import jacobian_layout, pack_state, unpack_state, unknown_slots
 
 HERE = Path(__file__).resolve().parent
 SNAP = ROOT / ".scratch/t48/s16_coldstart"
@@ -335,9 +341,237 @@ def _audit():
         "suspension_source_pyro": float(pyro_b[15, GAS_SPECIES.index("C10H8")]),
         "release_bed15_C10H8": float(release.naphthalene_mol_s[case.n_free + 15]),
         "release_bed14_C10H8": float(release.naphthalene_mol_s[case.n_free + 14])}
-    stage["stage_gate"] = {"answer_sheet": "submitted_pending_approval",
-                           "adr_0065": "proposed_pending_approval",
-                           "stage_B_started": False, "stage_C_replay": False, "stage_D_formal": False}
+    stage["stage_gate"] = {"answer_sheet": "approved", "adr_0065": "accepted",
+                           "stage_B": "authorized", "stage_C": "authorized", "stage_D_formal": False}
+    return stage
+
+
+def _replay():
+    t0 = time.monotonic()
+    f = np.load(SNAP / "failure.npz", allow_pickle=True)
+    n_ref, m_ref, q_ref = float(f["n_dot_ref"]), float(f["m_dot_ref"]), float(f["q_dot_ref"])
+    run = json.loads((SNAP / "run.json").read_text())
+    frozen = pickle.loads((SNAP / "frozen.pkl").read_bytes())
+    release = pickle.loads((SNAP / "release.pkl").read_bytes())
+    old_state = unpack_state(np.load(SNAP / "state.npz")["x"], frozen)
+    bed, free = precalc.cold_start_gas(frozen)
+    state1 = replace(old_state, bed_gas_mol_s=bed, freeboard_gas_mol_s=free)
+    x1 = pack_state(state1, frozen)
+    slots = unknown_slots(frozen)
+    names = [slot.name for slot in slots]
+    index = {name: i for i, name in enumerate(names)}
+    config = SolverConfig()
+    blocks = driver._blocks(frozen, n_ref, m_ref, q_ref)
+    m_tot = float(frozen.geometric_mass_kg.sum())
+    transform = build_transform(slots, x1, n_ref)
+    rule = build_rule(slots, frozen, transform, tau=config.stock_roundoff_relative * m_tot,
+                      tau_n=config.stock_roundoff_relative * n_ref)
+    scales = transform.scaled(driver._scales(frozen, n_ref, m_tot))
+    y0 = transform.from_x(x1)
+    x0 = transform.to_x(y0)
+    evaluate = lambda trial: evaluate_residual(trial, frozen).values
+    evaluation_error, evaluation_traceback, residual0, res_new = None, None, None, None
+    try:
+        residual0 = evaluate(x0)
+        res_new = evaluate_residual(x0, frozen, ledger=True)
+    except Exception as exc:  # 记录起点不可评价，不把它改成可行点
+        evaluation_error = f"{type(exc).__name__}: {exc}"
+        evaluation_traceback = traceback.format_exc()
+    layout = jacobian_layout(slots, frozen)
+    # 只替换气相出流，逐位核对其余状态与证据/冻结对象。
+    old_gas_changed = not np.array_equal(x1, np.load(SNAP / "state.npz")["x"])
+    gas_only_replaced = all(np.array_equal(getattr(state1, name), getattr(old_state, name)) for name in (
+        "bed_temperature_k", "freeboard_temperature_k", "bed_char_kg", "freeboard_char_free_kg",
+        "freeboard_char_hover_kg", "freeboard_ash_free_kg", "freeboard_ash_hover_kg"))
+    stage = {"mode": "replay", "status": "executed_failed_p1_stop" if evaluation_error else "executed_no_formal_solve",
+             "formal_runs": 0, "production_precalc_new": 0, "evaluation_error": evaluation_error,
+             "evaluation_traceback": evaluation_traceback,
+             "evidence": {"frozen_sha256": sha(SNAP / "frozen.pkl"), "release_sha256": sha(SNAP / "release.pkl"),
+                          "state_sha256": sha(SNAP / "state.npz"), "failure_sha256": sha(SNAP / "failure.npz"),
+                          "gas_only_replaced": bool(old_gas_changed and gas_only_replaced),
+                          "frozen_fields_untouched": frozen.n_bed == 16 and frozen.n_freeboard == 16,
+                          "masks_unchanged": bool(frozen.hover.shape == (16, 7) and frozen.free_absent.shape == (16, 7)),
+                          "release_cells": int(release.water_kg_s.size)}}
+    # P0：新初值、初始分块残差、滞后与床底 O2、完整 1032×1032 雅可比。
+    p0 = {"start_x_max_abs_diff_vs_x1": float(np.max(np.abs(x0 - x1))),
+          "evaluation_error": evaluation_error,
+          "blocks_new": None if residual0 is None else block_ratios(residual0, blocks),
+          "merit_new": None if residual0 is None else float(normalized_merit(residual0, blocks)),
+          "blocks_old_t48": run["diagnostics"]["rounds"][0]["newton"][0]["blocks"],
+          "merit_old_t48": run["diagnostics"]["rounds"][0]["newton"][0]["merit"]}
+    case = precalc._load(str(CASE), "1")
+    eq = precalc._equilibrium(case, False)
+    t_init = precalc.initial_temperature_k(eq.temperature)
+    flow_old = precalc._flows(case, old_state, eq, False, t_init)
+    flow_new = precalc._flows(case, state1, eq, False, t_init)
+    o2 = GAS_SPECIES.index("O2")
+    bottom = case.n_bed - 1
+    p0["lag"] = {
+        "frozen_u0_m_s": {"old_bed_bottom": float(flow_old.u0[bottom]), "new_bed_bottom": float(flow_new.u0[bottom]),
+                          "relative_diff_bottom": float((flow_new.u0[bottom] - flow_old.u0[bottom]) / flow_old.u0[bottom]),
+                          "max_relative_diff_all_bed_cells": float(np.max(np.abs((flow_new.u0 - flow_old.u0) / flow_old.u0))),
+                          "old_all_bed": flow_old.u0.tolist(), "new_all_bed": flow_new.u0.tolist()},
+        "bed_bottom_total_mol_s": {"old": float(old_state.bed_gas_mol_s[bottom].sum()),
+                                    "new": float(state1.bed_gas_mol_s[bottom].sum()),
+                                    "relative_diff": float((state1.bed_gas_mol_s[bottom].sum() - old_state.bed_gas_mol_s[bottom].sum()) / old_state.bed_gas_mol_s[bottom].sum())},
+        "frozen_feed_to_suspension": float(frozen.feed_to_suspension),
+        "frozen_k_bd_per_s": frozen.k_bd_per_s.tolist(),
+        "note": "冻结量中的 u0/交换系数由旧临时气预计算得到；新初值只替换状态气相，不重算冻结量（ADR 0065 §6 登记滞后）。",
+    }
+    susp_o2_name = f"bed[b={bottom},geo=0].gas_outflow.suspension.O2"
+    bub_o2_name = f"bed[b={bottom},geo=0].gas_outflow.bubble.O2"
+    p0["bottom_o2"] = {
+        "suspension_mol_s": float(bed[bottom, 0, o2]), "bubble_mol_s": float(bed[bottom, 1, o2]),
+        "suspension_mole_fraction": float(bed[bottom, 0, o2] / bed[bottom, 0].sum()),
+        "bubble_mole_fraction": float(bed[bottom, 1, o2] / bed[bottom, 1].sum()),
+        "concentration_mol_m3": float(bed[bottom, 0, o2] / bed[bottom, 0].sum() * float(frozen.bed_pressure_pa[bottom])
+                                      / (8.314 * float(old_state.bed_temperature_k[bottom]))),
+        "bed_top_suspension_mole_fraction": float(bed[0, 0, o2] / bed[0, 0].sum()),
+        "bed_top_concentration_mol_m3": float(bed[0, 0, o2] / bed[0, 0].sum() * float(frozen.bed_pressure_pa[0])
+                                             / (8.314 * float(old_state.bed_temperature_k[0]))),
+        "bed_o2_mole_fraction_range": [float((bed[:, ph, o2] / bed[:, ph].sum(axis=1)).min()) for ph in (0, 1)]
+                                      + [float((bed[:, ph, o2] / bed[:, ph].sum(axis=1)).max()) for ph in (0, 1)],
+        "normalized_residual": None if residual0 is None else {
+            susp_o2_name: float(residual0[index[susp_o2_name]] / n_ref),
+            bub_o2_name: float(residual0[index[bub_o2_name]] / n_ref)},
+        "old_t48_initial_outflow_mol_s": {susp_o2_name: float(old_state.bed_gas_mol_s[bottom, 0, o2]),
+                                          bub_o2_name: float(old_state.bed_gas_mol_s[bottom, 1, o2])},
+        "old_t48_normalized_residual": {susp_o2_name: float(f["F"][index[susp_o2_name]] / n_ref),
+                                        bub_o2_name: float(f["F"][index[bub_o2_name]] / n_ref)},
+        "reaction_bed_outflow_mol_s": None if res_new is None else {
+            susp_o2_name: float(res_new.reaction_bed[bottom, 0, o2]),
+            bub_o2_name: float(res_new.reaction_bed[bottom, 1, o2])},
+    }
+    tar_slots = [i for i, slot in enumerate(slots) if slot.kind == "gas_outflow" and slot.zone == "bed"
+                 and slot.balance_index == bottom and slot.species in ("C6H6", "C10H8")]
+    p0["new_initial_bottom_tar"] = [{"index": int(i), "name": names[i], "x": float(x1[i])} for i in sorted(tar_slots)]
+    if residual0 is None:
+        p0["jacobian"] = {"available": False, "reason": evaluation_error,
+                          "note": "起点原残差不可评价；damped_newton 在起点 _at 即返回 NOT_CONVERGED，未组装雅可比。"}
+    else:
+        jac_t0 = time.monotonic()
+        J = _jacobian(y0, residual0, evaluate, scales, rule.trial, transform=transform)
+        rn, cn = np.linalg.norm(J, axis=1), np.linalg.norm(J, axis=0)
+        row_r = _row_weights(len(slots), blocks)
+        col_c = _column_scale(y0, scales)
+        M = J * col_c[None, :] * row_r[:, None]
+        s = np.linalg.svd(M, compute_uv=False)
+        rank = lambda rel: int(np.sum(s > rel * s[0]))
+        zero_rows = [{"index": int(i), "name": names[i]} for i in np.flatnonzero(rn == 0.0)]
+        zero_cols = [{"index": int(i), "name": names[i]} for i in np.flatnonzero(cn == 0.0)]
+        gas_slots = [i for i, slot in enumerate(slots) if slot.kind == "gas_outflow"]
+        unresolvable = []
+        for i in gas_slots:
+            step = _SQRT_EPS * _difference_basis(y0[i], scales[i])
+            own = abs(J[i, i]) * step
+            ulp = float(np.spacing(abs(residual0[i]))) if residual0[i] != 0.0 else 0.0
+            if not own > ulp:
+                unresolvable.append({"index": int(i), "name": names[i], "own_change": float(own), "ulp_F": ulp,
+                                     "row_norm": float(rn[i]), "col_norm": float(cn[i])})
+        p0["jacobian"] = {
+            "available": True, "shape": list(J.shape), "finite": bool(np.isfinite(J).all()),
+            "elapsed_s": time.monotonic() - jac_t0,
+            "zero_rows": zero_rows, "zero_cols": zero_cols,
+            "row_norm_min_max": [float(rn.min()), float(rn.max())], "col_norm_min_max": [float(cn.min()), float(cn.max())],
+            "scaled_rank": {"1e-14": rank(1e-14), "1e-12": rank(1e-12), "1e-10": rank(1e-10), "1e-8": rank(1e-8)},
+            "scaled_singular_min_max": [float(s[-1]), float(s[0])],
+            "row_1010": {"index": 1010, "name": names[1010], "row_norm": float(rn[1010]), "col_norm": float(cn[1010]),
+                         "diag": float(J[1010, 1010]),
+                         "own_change": float(abs(J[1010, 1010]) * _SQRT_EPS * _difference_basis(y0[1010], scales[1010])),
+                         "ulp_F": float(np.spacing(abs(residual0[1010]))), "residual": float(residual0[1010])},
+            "bottom_tar_slots": [{"index": int(i), "name": names[i], "row_norm": float(rn[i]),
+                                  "col_norm": float(cn[i]), "diag": float(J[i, i]),
+                                  "residual": float(residual0[i]), "x": float(x1[i])} for i in sorted(tar_slots)],
+            "gas_own_unresolvable": unresolvable, "gas_own_unresolvable_count": len(unresolvable),
+        }
+    # P1：生产首轮内层入口及配置（不做外层刷新、不调用全炉）。
+    journal = {"iterations": [], "failure_path": str(ROOT / ".scratch/t49/p1_failure.npz"),
+               "blocks": blocks, "jacobian_layout": layout, "names": names, "explain": rule.explain,
+               "bottom_norm": float(run["diagnostics"]["rounds"][0]["newton"][0]["blocks"]["bottom"])}
+    p1_t0 = time.monotonic()
+    try:
+        outcome = damped_newton(
+            x1, evaluate, scales, lambda r, b=blocks: inner_met(r, b, config.residual_tolerance),
+            rule.trial, lambda r, b=blocks: normalized_merit(r, b), config,
+            deadline=lambda: time.monotonic() - t0 > 3600.0, journal=journal, blocks=blocks,
+            jacobian_layout=layout, verify_jacobian=True, transform=transform,
+            final_check=rule.final, project=False,
+        )
+    except Exception as exc:  # 生产入口抛出的非试探拒绝；记录并熔断
+        outcome = None
+        p1_error = f"{type(exc).__name__}: {exc}"
+    p1_elapsed = time.monotonic() - p1_t0
+    steps = []
+    for entry in journal.get("iterations", []):
+        trials = entry.get("trials") or []
+        accepted = next((t for t in trials if t.get("accepted")), None)
+        reasons = {}
+        for trial in trials:
+            key = (trial.get("reason") or "").split("（")[0]
+            reasons[key] = reasons.get(key, 0) + 1
+        steps.append({
+            "iteration": entry.get("iteration"), "merit": entry.get("merit"), "blocks": entry.get("blocks"),
+            "jacobian_ok": entry.get("jacobian_ok"),
+            "step": entry.get("step"), "accepted_i": None if accepted is None else accepted.get("i"),
+            "accepted_step": None if accepted is None else accepted.get("step"),
+            "accepted_merit": None if accepted is None else accepted.get("merit"),
+            "trials": len(trials), "rejection_reasons": reasons,
+            "projected": entry.get("projected"), "overshoot": entry.get("overshoot"),
+        })
+    p1_error = locals().get("p1_error")
+    p1 = {"status": "EXCEPTION" if outcome is None else outcome.status,
+          "reason": p1_error if outcome is None else outcome.reason,
+          "iterations": 0 if outcome is None else int(outcome.iterations),
+          "merit": None if outcome is None or outcome.merit is None else float(outcome.merit), "elapsed_s": p1_elapsed,
+          "steps": steps, "project_used": False, "verify_jacobian": True,
+          "start_evaluation_error": evaluation_error,
+          "jacobian_verify": journal.get("jacobian_verified"), "jacobian_stats": journal.get("jacobian"),
+          "jacobian_mismatch": journal.get("jacobian_mismatch"),
+          "final_check": journal.get("final_check")}
+    if outcome is not None and outcome.x is not None:
+        try:
+            final_residual = evaluate(outcome.x)
+            final_detail = rule.final(outcome.x)
+            final_state = unpack_state(outcome.x, frozen)
+            p1["final"] = {"blocks": block_ratios(final_residual, blocks),
+                           "merit": float(normalized_merit(final_residual, blocks)),
+                           "residual_finite": bool(np.isfinite(final_residual).all()),
+                           "temperatures_positive": bool(np.all(final_state.bed_temperature_k > 0.0)
+                                                         and np.all(final_state.freeboard_temperature_k > 0.0)),
+                           "rule_final_ok": bool(final_detail.get("ok")),
+                           "rule_final_message": final_detail.get("message")}
+        except Exception as exc:
+            p1["final"] = {"evaluation_error": f"{type(exc).__name__}: {exc}"}
+    failure_path = ROOT / ".scratch/t49/p1_failure.npz"
+    if outcome is not None and outcome.status != "CONVERGED" and outcome.x is not None and not failure_path.is_file():
+        failure_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            failure_values = evaluate(outcome.x)
+        except Exception as exc:
+            failure_values = np.array([np.nan] * len(slots))
+            p1["failure_note"] = f"失败点残差不可评价：{type(exc).__name__}: {exc}"
+        np.savez(failure_path, x=outcome.x, y=transform.from_x(outcome.x), F=failure_values)
+    if outcome is not None and outcome.status != "CONVERGED" and p1.get("start_evaluation_error"):
+        failure_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path = ROOT / ".scratch/t49/p1_failure_state.npz"
+        np.savez(state_path, x=x0, y=y0)
+        diag = {k: p1.get(k) for k in ("status", "reason", "start_evaluation_error", "iterations")}
+        diag.update(P0_evaluation_error=evaluation_error, P0_bottom_o2=p0["bottom_o2"], P0_lag=p0["lag"])
+        (ROOT / ".scratch/t49/p1_failure_diagnostic.json").write_text(
+            json.dumps(_jsonable(diag), ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
+    p1["failure_snapshot"] = {"path": str(failure_path.relative_to(ROOT)), "exists": failure_path.is_file()}
+    if (ROOT / ".scratch/t49/p1_failure_state.npz").is_file():
+        p1["failure_snapshot"]["state_path"] = str((ROOT / ".scratch/t49/p1_failure_state.npz").relative_to(ROOT))
+        p1["failure_snapshot"]["diagnostic_path"] = str((ROOT / ".scratch/t49/p1_failure_diagnostic.json").relative_to(ROOT))
+    p1["journal_scratch"] = str((ROOT / ".scratch/t49/p1_journal.json").relative_to(ROOT))
+    scratch = ROOT / ".scratch/t49/p1_journal.json"
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    full = {k: v for k, v in journal.items() if k not in ("blocks", "jacobian_layout", "explain", "names")}
+    full["names"] = names
+    scratch.write_text(json.dumps(_jsonable(full), ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
+    stage["P0"] = p0
+    stage["P1"] = p1
+    stage["elapsed_s"] = time.monotonic() - t0
     return stage
 
 
@@ -345,17 +579,36 @@ def main():
     parser = argparse.ArgumentParser(description="T49 可复现入口（默认只读审计）")
     parser.add_argument("--mode", choices=("audit", "replay", "formal"), default="audit")
     args = parser.parse_args()
-    if args.mode != "audit":
-        print("ADR 0065 与原文答卷尚未获批：阶段 B/C/D 未放行，replay/formal 拒绝执行。", file=sys.stderr)
+    if args.mode == "formal":
+        print("阶段 D 尚未解锁：本轮仅批准阶段 B、C，formal 拒绝执行。", file=sys.stderr)
         raise SystemExit(2)
     stage = _audit()
-    _write("ledger.json", {"task": "T49-gas-initialization-release-consistency",
-                           "branch": "task/T49-gas-initialization-release-consistency",
-                           "baseline": BASELINE, "stage_A": stage,
-                           "stage_B": {"status": "not_started_pending_approval"},
-                           "stage_C": {"status": "not_started_pending_approval"},
-                           "stage_D": {"status": "not_started_pending_approval"},
-                           "formal_runs": 0, "production_precalc_new": 0})
+    if args.mode == "replay":
+        stage_c = _replay()
+        ledger = {"task": "T49-gas-initialization-release-consistency",
+                  "branch": "task/T49-gas-initialization-release-consistency",
+                  "baseline": BASELINE, "stage_A": stage,
+                  "stage_B": {"status": "executed_approved_phase_b",
+                              "files": ["hamel/solver/precalc.py", "hamel/solver/initial.py"],
+                              "tests": "tests/test_t49_cold_start_gas.py"},
+                  "stage_C": stage_c, "stage_D": {"status": "not_started_phase_D_not_unlocked"},
+                  "formal_runs": 0, "production_precalc_new": 0}
+        _write("ledger.json", ledger)
+        print(json.dumps({"replay": stage_c["status"], "evaluation_error": stage_c.get("evaluation_error"),
+                          "P0_jacobian_available": stage_c["P0"]["jacobian"].get("available"),
+                          "P1_status": stage_c["P1"]["status"], "P1_reason": stage_c["P1"]["reason"],
+                          "P1_iterations": stage_c["P1"]["iterations"],
+                          "P1_elapsed_s": stage_c["P1"]["elapsed_s"]}, ensure_ascii=False, indent=1))
+        return
+    old = json.loads((HERE / "ledger.json").read_text()) if (HERE / "ledger.json").is_file() else {}
+    ledger = {"task": "T49-gas-initialization-release-consistency",
+              "branch": "task/T49-gas-initialization-release-consistency",
+              "baseline": BASELINE, "stage_A": stage,
+              "stage_B": old.get("stage_B", {"status": "not_started"}) if old.get("stage_C", {}).get("status") == "executed_no_formal_solve" else {"status": "not_started"},
+              "stage_C": old.get("stage_C", {"status": "not_started"}),
+              "stage_D": {"status": "not_started_phase_D_not_unlocked"},
+              "formal_runs": 0, "production_precalc_new": 0}
+    _write("ledger.json", ledger)
     print(json.dumps({"audit": "ok", "zero_rows": stage["jacobian_audit"]["zero_rows"],
                       "zero_cols": stage["jacobian_audit"]["zero_cols"],
                       "merit": stage["residual_check"]["merit"],

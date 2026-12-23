@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # 标准冷启动气相初值：按边界与逐格释放构造无反应输运预测（修订 ADR 0045 §2、ADR 0054 气相初值前提）
 
-> **状态：proposed（2026-12-23 起草，待独立审查与批准）。** 本 ADR 只登记求解手段（CHARTER §5：初值构造），不改方程、残差、雅可比、变量变换、尺度、阻尼、投影、有效域、容差、外层顺序、释放、输运、反应、灰闭合、固相初始化算法、温度规则、数据或默认网格。ADR 0064 的 T48 止损不撤销；本 ADR 获批前不修改 `hamel/`、不实现新策略、不回放候选、不启动 S16。按 CHARTER §8，本类 ADR 由总司令裁定批准、审查方独立审查、目标所有者可否决。
+> **状态：accepted（2026-12-23 起草，2026-12-23 审查通过并获批准；执行推进阶段 B、C，阶段 D 未解锁）。** 本 ADR 只登记求解手段（CHARTER §5：初值构造），不改方程、残差、雅可比、变量变换、尺度、阻尼、投影、有效域、容差、外层顺序、释放、输运、反应、灰闭合、固相初始化算法、温度规则、数据或默认网格。ADR 0064 的 T48 止损不撤销；本次批准范围仅限阶段 B 实现与合成测试、阶段 C 冻结快照回放，不包含阶段 D 全炉求解；按 CHARTER §8，本类 ADR 由总司令裁定批准、审查方独立审查、目标所有者可否决。
 
 ## 依据与范围
 
@@ -64,7 +64,7 @@ F_j\leftarrow \dot N_{f,i,j}.
 ### 2. 两个反例（逐格手算）
 
 **反例 1：进料下方有释放（不得用进料高度作截止面）**。取 2 个床格（下标 0 顶、1 底），进料格为 0（非底格），但 \(Q^b_{1,j}=q>0\)（进料下方释放），\(Q^b_{0,j}=0\)，无一次风。按上式 \(b=1\)：\(L=q\)，\(\dot N_{s,1}=s q\)、\(\dot N_{b,1}=(1-s)q\)；\(b=0\)：\(L=0\)，\(\dot N_{s,0}=s q\)、\(\dot N_{b,0}=(1-s)q\)。两格两相均严格为正；若误用旧截止面只给进料格 0 赋初值，格 1 为 0；旧实现中它只剩平衡组成的小量——S16 `bed 15` 的 `C10H8` 即此类，初值 `1.01215e-20` 对上源 `1.89357e-3`（吸附在残差舍入中）。
-若取 2 个床格、进料格 0、只有底格 1 释放且 T48 冻结合同 `feed_to_suspension=0.6665281429187337`、`pyro_bed_mol_s[1, C10H8]=1.8935729794443113e-3`，则 \(\dot N_{s,1}=1.2623\times10^{-3}\)、\(\dot N_{b,1}=6.3143\times10^{-4}\)，\(\dot N_{s,0}^{(5th=15)}=1.2623\times10^{-3}\)（对应 `row 1010` 初值从 \(10^{-20}\) 变为 \(1.26\times10^{-3}\) mol/s，对数步长下 \(| \Delta F |\approx x\,\Delta y\sim 9\times10^{-11}\gg\) 舍入间距 \(2.17\times10^{-19}\)，零行消除）。这不是要求初始残差为零，只是给出可分辨尺度。
+若取 2 个床格、进料格 0、只有底格 1 释放且 T48 冻结合同 `feed_to_suspension=0.6665281429187337`、`pyro_bed_mol_s[1, C10H8]=1.8935729794443113e-3`，则 \(\dot N_{s,1}=1.2623\times10^{-3}\)、\(\dot N_{b,1}=6.3143\times10^{-4}\)，\(\dot N_{s,0}=1.2623\times10^{-3}\)（对应 `row 1010` 初值从 \(10^{-20}\) 变为 \(1.26\times10^{-3}\) mol/s，对数步长下 \(| \Delta F |\approx x\,\Delta y\sim 9\times10^{-11}\gg\) 舍入间距 \(2.17\times10^{-19}\)，零行消除）。这不是要求初始残差为零，只是给出可分辨尺度。
 
 **反例 2：二次风下方无该边界输入**。取 3 个自由格（下标 0 顶、1 中、2 底），\(i_{\mathrm{sec}}=1\)，床顶带入 \(T_j\) 不含二次风种物种（或 \(T_j=B\)），\(Q^b=Q^f=0\)，二次风仅 \(S_j=S>0\)。按上式：格 2：\(\dot N_{f,2}=B\)（**不含** \(S\)）；格 1：\(\dot N_{f,1}=B+S\)；格 0：\(\dot N_{f,0}=B+S\)。二次风只在 \(i_{\mathrm{sec}}=1\) 及上方出现，其下方格 2 无该边界输入；若把 \(S\) 加到全自由空间或床底，则格 2 会错误变成 \(B+S\)。若床顶带入为 0 且该物种只在二次风出现，则格 2 保持精确 0（没有局部源也没有上游可达），格 1、0 为正；不得为消除 0 槽而人工加下界。
 
@@ -72,8 +72,8 @@ F_j\leftarrow \dot N_{f,i,j}.
 
 - 在 `hamel/solver/precalc.py` 增加唯一共用构造函数（建议名 `cold_start_gas` 或等价名），只读冻结字段：`primary_feed_mol_s`、`secondary_feed_mol_s`、`feed_to_suspension`、`secondary_balance_index`、`pyro_bed_mol_s`、`pyro_freeboard_mol_s`、`n_bed`、`n_freeboard`；返回新分配的 `(bed_gas_mol_s (n_bed,2,13), freeboard_gas_mol_s (n_free,13))`，全为 mol/s。对全部 13 物种同一循环，无物种名、行号、格号、网格尺度或工况分支；底格/顶格下标只由 \(N_b-1\)、\(N_f-1\) 与 `secondary_balance_index` 得到。
 - 首预计算与固相交替期间使用**临时气量**：仅 `_initial_inventory` 的全炉平衡基底（全炉绝热平衡组成 \(y_{ad}\) 按 `kept` 与 `feed_to_suspension` 分相；不再叠加 `_initial_tar` 的规则性焦油），供 `_flows`/`_bed_gas`/`_adaptive_bed`/`_release`/`_segregate` 等预计算使用；删除 `_initial_tar`，不把旧进料高度掩码保留给最终初猜。临时气不再含规则焦油，因此固相交替中 `_flows(initial=False)` 的总流与分相份额和首预计算一致，避免 T48 中 `0.59696 → 0.66653` 的分裂。
-- **更新时点**：只在 `initial.construct` 的固相交替结束后（最后一次生产预计算已给出同轮冻结量 `result.frozen` 与 `result.solid_context.released`）调用共用构造函数**一次**，用返回的气相数组替换 `result.state` 的 `bed_gas_mol_s` 与 `freeboard_gas_mol_s`；固相、温度、`frozen`、`release`、`solid_context`、记录与交替判据全部不动。不增加预计算次数、不引入新反馈循环、不改变 driver 刷新时点。等价地，`result.state` 的其余字段与 T48/旧路径逐位相同。
-- **适用范围与一次生效**：只在 `construct` 内调用；`restart`/`nested_start` 不进入 `construct`；终态 `consistent` 只调用 `_precalc`，不调用 `construct`；后续外层刷新不调用。构造函数为纯函数，不原地累加；相同输入重复调用逐位相同。`route`/`nested_start` 以及既有 conv 快照的回归路径不经过本函数。
+- **更新时点**：只在 `initial.construct` 的固相交替结束后（最后一次生产预计算已给出同轮冻结量 `result.frozen` 与 `result.solid_context.released`）调用共用构造函数**一次**，用返回的气相数组替换 `result.state` 的 `bed_gas_mol_s` 与 `freeboard_gas_mol_s`；固相、温度、`frozen`、`release`、`solid_context`、记录与交替判据全部不动。不增加预计算次数、不引入新反馈循环、不改变 driver 刷新时点。仅替换 `result.state` 的气相数组，其余字段与本次 `construct` 结束态逐位相同（循环内移除 `_initial_tar` 会使循环内 `u0` 与 `feed_to_suspension` 相对 T48 旧快照有约 1.27% 变化；阶段 C P1 直接复用 T48 已保存的 `frozen.pkl`）。
+- **适用范围与一次生效**：只在 `construct` 内调用；`restart`/`nested_start` 不进入 `construct`；终态 `consistent` 只调用 `_precalc`，不调用 `construct`；后续外层刷新不调用。构造函数为纯函数，不原地累加；相同输入重复调用逐位相同。`restart`/`nested_start` 以及既有 conv 快照的回归路径不经过本函数。
 - 单位与数组顺序：mol/s；物种顺序 `GAS_SPECIES`；区下标 0 为最上层（与式 (2.4)–(2.7) 及 `unknown_slots` 一致）；`bed` 第 1 轴 0 为悬浮相、1 为气泡相。所有输入数组须有限非负；`0<s<1`；`secondary_balance_index` 为合法整数；任何输出非有限或负值即 `PrecalcError`，不裁剪、不加下界。
 
 ### 4. 零源、惰性物种与 O₂
@@ -126,4 +126,5 @@ F_j\leftarrow \dot N_{f,i,j}.
 
 ## 审查记录
 
-- 2026-12-23 执行者起草（proposed）；与 T49 阶段 A 只读审计报告、`refs/hamel/answers/T49-gas-initialization.md` 一并提交独立审查；尚待审查与批准记录。本 ADR 未获批前不进入阶段 B/C/D。
+- 2026-12-23 执行者起草（proposed）；与 T49 阶段 A 只读审计报告、`refs/hamel/answers/T49-gas-initialization.md` 一并提交独立审查。
+- **2026-12-23：阶段 A（提交 `22cf8fc`）审查通过，ADR 0065 正式批准，状态转 `accepted`。** 批准范围：连续推进阶段 B（实现与合成测试）和阶段 C（冻结快照首轮内层牛顿回放），并在阶段 C 门禁处暂停汇报；本轮不执行阶段 D 全炉求解、不提交 PR。随批准完成的文档小修：状态转正；第 3 节改写为“仅替换 `result.state` 气相数组，其余字段与本次 `construct` 结束态逐位相同”（删除相对 T48/旧路径逐位相同的过强断言）；第 2 节删除笔误 `(5th=15)`；第 3 节 `route` 改为 `restart`；报告删去重复物种 `CO2`。

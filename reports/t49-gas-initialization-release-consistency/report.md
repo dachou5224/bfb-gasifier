@@ -5,8 +5,8 @@
 | 任务卡 | [`docs/tasks/T49-gas-initialization-release-consistency.md`](../../docs/tasks/T49-gas-initialization-release-consistency.md)（PR #222） |
 | 执行分支 / 起点 | `task/T49-gas-initialization-release-consistency`；基线 `origin/main` `72d9a4f86fec4ac2bf4b2ef9e3de41a34b768641`（已确认含 T48 交付记录 `9b6fccd`） |
 | 日期 | 2026-12-23 |
-| 执行阶段 | **阶段 A（只读审计）已执行；原文答卷与 ADR 0065（proposed）已提交审查；阶段 B/C/D 未开始**（审批硬门未过；未修改 `hamel/`、未回放、未启动 S16；正式求解 0 次、新增预计算 0 次） |
-| 交付文件（本阶段） | [`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md)、[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)、本目录 `run_t49.py`（审计入口）、`ledger.json`、`report.md` |
+| 执行阶段 | **阶段 A（只读审计）已完成；答卷审查通过、ADR 0065 已批准转 accepted；阶段 B（实现 + 合成测试）完成；阶段 C（冻结快照 P0/P1 回放）已执行并在 P1 起点不可评价处熔断停止；阶段 D 未开始**（未执行全炉求解；正式求解 0 次、新增预计算 0 次；未提交 PR） |
+| 交付文件 | [`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md)、[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)、`hamel/solver/{precalc,initial}.py`、`tests/test_t49_cold_start_gas.py`、本目录 `run_t49.py`（审计/回放入口）、`ledger.json`、`report.md` |
 
 ## 0. 结论摘要
 
@@ -18,7 +18,10 @@
    - T48 初值构造中，首预计算用“不含焦油”的平衡气得到 `feed_to_suspension=0.5969596503`，后续预计算用“含焦油”的状态气得到 `0.6665281429`；而首轮残差使用 `frozen.feed_to_suspension=0.6665281429`，初始床气分相使用 `0.5969596503`；`u0` 最大相对差 **1.267%**（`1.27249 → 1.28861 m/s`）。这是临时气与冻结系数滞后的实证，ADR 0065 临时气去除规则焦油以避免该分裂并登记新滞后。
 5. **13 物种全格建账完成**：按自由空间 16 格 + 床区 16 格×2 相共 624 个气相槽（mol/s）列出平衡基底、旧焦油附加、一次风/蒸汽/吹扫、二次风、干燥水/热解气/焦油（`pyro`）、相邻格来流、相间交换、反应净源、初始出流与原方程残差；全表见 `ledger.json` `stage_A.gas_accounting.slots`。内部交换成对抵消（最大绝对值 `9.02e-17 mol/s`）；全炉残差求和与“全部边界+释放+反应−顶格出口”吻合（最大差 `5.55e-17 mol/s`）。平衡组成是全局绝热平衡，无法唯一拆成各股进料来源，本报告不虚构分项。
 6. **雅可比审计**：1032×1032、全部有限；**零行 1 个（`row 1010`）、零列 0 个**。原始矩阵在相对阈值 `1e-12` 下秩 **946/1032**（阈值从 `1e-14` 到 `1e-6` 时秩 979/946/753/373/64）；按 `R·J·C` 缩放后秩 **1028/1032**（1e-14 与 1e-12 均 1028；1e-10/1e-8/1e-6 为 1001/973/786）。T48 账本的最大奇异值 `1.0407e8`、最小奇异值 `7.788e-24`、条件数 `1.336e31` 与 `np.linalg.svd(..., compute_uv=False)` 一致；`full_matrices=False` 路径给出不同尾部奇异值（`6.84e-9`、`4.19e-12`），但两路径的阈值秩完全一致。秩亏不等于缺方程数：所有 1032 槽都有原方程，唯一全零行是导数被舍入吞掉；原始阈值的 86 维亏缺包含 48 个 `C2H4` 小行与 4 个 `bed 15` 焦油行，缩放后 4 维亏缺集中在 `bed 15` 的 `C6H6/C10H8` 两相槽。
-7. **审批状态**：原文答卷与 ADR 0065（`status: proposed`）已提交，均待独立审查与批准；**本会话未修改 `hamel/`、未实现新初值、未做阶段 C 回放、未启动 S16**。ADR 0064 的 T48 止损不撤销。
+7. **阶段 A 后的审批与转正（已完成）**：2026-12-23 阶段 A（提交 `22cf8fc`）审查通过，原文答卷获批准，ADR 0065 转 `status: accepted`；授权连续推进阶段 B、C，并在阶段 C 门禁处暂停汇报，未授权阶段 D、不提交 PR。按审查意见完成文档小修：ADR 状态转正；第 3 节改为“仅替换 `result.state` 的气相数组，其余字段与本次 `construct` 结束态逐位相同”；删除第 2 节 `(5th=15)` 笔误；第 3 节 `route` 改 `restart`；本报告 §2.2 删除重复 `CO2`；ADR 审查记录补批准与范围登记。
+8. **阶段 B 实现（已完成）**：`hamel/solver/precalc.py` 新增唯一共用纯函数 `cold_start_gas(frozen)`（13 物种统一的无反应输运累加：床区自底向上逐格累加释放+一次风并按 `feed_to_suspension` 分相，床顶合流后自由空间自底向上累加释放+二次风于 `secondary_balance_index`；零源/零入口 `Ar` 保持精确 0 且不变换；非法输入抛 `PrecalcError`）；删除 `_initial_tar`，`_initial_inventory` 构造循环临时气只用平衡基底（消除 `0.59696→0.66653` 分相分叉）；`initial.construct` 在固相交替结束后用最后同轮冻结量调用 `cold_start_gas` **一次**，仅替换 `result.state` 的两组气相数组，不改变固相/温度/冻结量/释放/记录/交替判据；不改 `newton.py`、`driver.py`、残差、变换、容差等冻结边界。`tests/test_t49_cold_start_gas.py` 4 项合成测试覆盖 S16 拓扑（进料上方与底格释放）、8+8 拓扑、零源 Ar 精确 0 不变换、非反应质量守恒（顶格出口=全部边界+释放）、分相份额一致、源随位置移动、物种置换等价、二次风阶跃与下方无该输入、痕量源、3+5 非均匀格数、非法输入与 `construct` 仅替换气相数组；默认集无本地快照依赖、不跑全炉。旧 `tests/test_initial_state.py` 中 `_initial_tar` 两项过期测试随函数删除。
+9. **阶段 C P0 结果（在起点残差评价处熔断）**：对 T48 冻结快照用 `cold_start_gas(frozen)` 生成新气相初值（`frozen.pkl`、`release.pkl` 哈希不变；只替换气相出流，其余 7 个状态字段逐位相同；掩码 `hover/free_absent` 形状与格号不变）。**新起点的原残差在 `evaluate_residual` 内不可评价**：`hamel/solver/residual.py:713` 的 `_particle_k` 抛出 `TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐`。首个失败调用为床区 `b=0` 悬浮相 `k4`（`d=5.928e-4 m`，`T=1073 K`，`c_O2=6.25367 mol/m³`）；冻结的 `coupling_max_iterations=16` 固定点迭代单调逼近但第 16 次差 `0.08998 K`，仍大于 `coupling_tolerance_k=1e-3 K`（轨迹见 `.scratch/t49/p1_start_diagnosis.json`）。因此**初始分块残差、完整 1032×1032 雅可比、零行/零列与缩放矩阵 `R·J·C` 秩、`row 1010`/床底 4 焦油槽位导数均无法在 P0 取得**（不是已测得零行=0 或满秩；是评价阶段提前报错）。已定量登记 ADR 0065 §6 要求的滞后与床底 O₂：冻结 u0 床底旧 `1.272486 m/s` → 新 `0.904308 m/s`（-28.93%），床底总摩尔流旧 `1.260264` → 新 `0.895622 mol/s`（-28.93%），床区全部格相对差最大 28.93%；冻结 `k_bd_per_s` 未重算；床底两相 `y_O2=0.150523`（`c_O2=8.4365 mol/m³`），床顶 `y_O2=0.111583`（`c_O2=6.2540 mol/m³`）；新初始床底 4 焦油槽 `C6H6/C10H8` 悬浮相 `8.828254e-4 / 1.262120e-3`、气泡相 `4.416879e-4 / 6.314533e-4 mol/s`（`row 1010` 从 `1.01215e-20` 变为 `1.26212e-3 mol/s`，与源项 `1.89357e-3` 同量级；旧 T48 初始 `O2` 残差归一值 `0.07509/0.03757`）。
+10. **阶段 C P1 结果（熔断停止，未进入阶段 D）**：在未修改的 `newton.py` 上按生产首轮内层入口及默认 `SolverConfig()`（`build_transform` 起点、分组雅可比+首次逐列核验、三层规则、无投影）调用 `damped_newton`：起点 `_at` 因 `evaluate_residual` 抛 `TrialNotEvaluable` 即返回 `NOT_CONVERGED`「初值不可行或残差不是有限数」，`iterations=0`、无分组雅可比、无阻尼试探、无接受步，其余 `P1 elapsed 0.010 s`。按熔断条件立即停止；失败诊断已保存 `.scratch/t49/{p1_failure.npz,p1_failure_state.npz,p1_failure_diagnostic.json,p1_journal.json,p1_start_diagnosis.json}`。根因是 ADR 0065 无反应输运初值把一次风 O₂ 带到全床（高 `c_O2`），使冻结残差的颗粒温度–膜温耦合固定点（`coupling_max_iterations=16`）在起点就不对齐；不是方程缺行/雅可比奇异/阻尼失败，也不修改 `newton.py`、残差、容差或初值规则来绕过。阶段 D 未解锁未执行，正式求解 0 次。
 
 ---
 
@@ -66,7 +69,7 @@
   - `_pyro_flows(release,16,16)` 与 `frozen.pyro_bed_mol_s`/`frozen.pyro_freeboard_mol_s` **逐位相同**；
   - `release.char_kg_s[16:]`、`char_free_kg_s`、`char_hover_kg_s` 与 `frozen.char_gen_*` 逐位相同；`release.ash_*` 与 `frozen.ash_gen_*` 逐位相同；
   - `evaluate_residual(x,frozen,ledger=True)` 的 `values` 与 `failure.npz F` 逐位相同，说明送入首轮残差的显式源就是同一轮 `_pyro_flows` 的产物。
-- 当轮释放的逐格特征（`ledger.json release_frozen_check`）：`C10H8` 床区 16 格均非零（`3.04e-5 … 1.97037e-3`，其中底格 `bed 15=1.893573e-3`、进料格 `bed 14=1.970366e-3`），自由空间 16 格非零（`2.04e-7 … 7.93e-6`）；`C6H6` 床底 `1.324513e-3`、进料格 `1.378228e-3`；`H2O/CO/CO2/H2/CH4/CO2/…` 床区与自由空间均 16 格非零（`C2H4` 床区 `1.88e-9…`、自由空间 `2.15e-11` 量级）。旧初值焦油在床区 0..14 每格均为 `5.610e-3`（`C10H8` 悬浮相）而实际释放变化约 60 倍且底格未覆盖；在自由空间每格 `9.398e-3` 而实际释放仅 `1e-7…8e-6`，明显不对应逐格释放。
+- 当轮释放的逐格特征（`ledger.json release_frozen_check`）：`C10H8` 床区 16 格均非零（`3.04e-5 … 1.97037e-3`，其中底格 `bed 15=1.893573e-3`、进料格 `bed 14=1.970366e-3`），自由空间 16 格非零（`2.04e-7 … 7.93e-6`）；`C6H6` 床底 `1.324513e-3`、进料格 `1.378228e-3`；`H2O/CO/CO2/H2/CH4/…` 床区与自由空间均 16 格非零（`C2H4` 床区 `1.88e-9…`、自由空间 `2.15e-11` 量级）。旧初值焦油在床区 0..14 每格均为 `5.610e-3`（`C10H8` 悬浮相）而实际释放变化约 60 倍且底格未覆盖；在自由空间每格 `9.398e-3` 而实际释放仅 `1e-7…8e-6`，明显不对应逐格释放。
 
 ---
 
@@ -150,9 +153,9 @@
 
 ## 5. 原文答卷与 ADR 0065 状态
 
-- 原文答卷：[`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md)。已审条目链接 T18（§2.1、Bild 2.2、§2.3）、T33（式 2.4–2.8、释放沿高度、边界）、T48（格号、进料焓、释放位置、VTT 边界、S16 几何）、T25b（预计算数值项）、T36/A0055/T16 转录；新增/歧义项按六问列出，区分原文、既有解释（ADR 0045 §2 等）与待批 ADR 0065 数值选择。原文明确：初值只有 a/b 两种来源，无气相初值公式，无初值必须满足稳态衡算的要求；S. 134 明确热解产物继续在后续格释放。
-- ADR 0065：[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)（`status: proposed`，待审查/批准）。明确修订 ADR 0045 §2 与 ADR 0054 气相初值前提及其适用边界，保留历史决定（ADR 0045 第 1/5 项、ADR 0054 变换/三层规则/外层、ADR 0056 φ 起点、ADR 0009/0014/0015/0017/0039/0053/0055、ADR 0064 止损）。给出可逐格手算的构造与两个反例（进料下方释放；二次风下方无该边界输入），并登记单位、适用范围、零源处理、更新时点、失败判据、预期副作用、滞后量化与 8+8 回归容限（七项、温度剖面、关键流量）。
-- **阶段门**：答卷与 ADR 0065 尚未获批；本会话未修改 `hamel/`、未写专项生产实现、未进行阶段 C 回放、未启动 S16。阶段 B/C/D 的 `hamel/`、测试和报告脚本尚未加入；`run_t49.py --mode replay/formal` 当前直接拒绝执行（退出码 2），默认 `--mode audit` 只做只读审计。
+- 原文答卷：[`refs/hamel/answers/T49-gas-initialization.md`](../../refs/hamel/answers/T49-gas-initialization.md)。已审条目链接 T18（§2.1、Bild 2.2、§2.3）、T33（式 2.4–2.8、释放沿高度、边界）、T48（格号、进料焓、释放位置、VTT 边界、S16 几何）、T25b（预计算数值项）、T36/A0055/T16 转录；新增/歧义项按六问列出，区分原文、既有解释（ADR 0045 §2 等）与 ADR 0065 数值选择。原文明确：初值只有 a/b 两种来源，无气相初值公式，无初值必须满足稳态衡算的要求；S. 134 明确热解产物继续在后续格释放。
+- ADR 0065：[`docs/adr/0065-gas-initialization-release-consistency.md`](../../docs/adr/0065-gas-initialization-release-consistency.md)，**`status: accepted`（2026-12-23 审查通过并批准）**。明确修订 ADR 0045 §2 与 ADR 0054 气相初值前提及其适用边界，保留历史决定（ADR 0045 第 1/5 项、ADR 0054 变换/三层规则/外层、ADR 0056 φ 起点、ADR 0009/0014/0015/0017/0039/0053/0055、ADR 0064 止损）。给出可逐格手算的构造与两个反例（进料下方释放；二次风下方无该边界输入），并登记单位、适用范围、零源处理、更新时点、失败判据、预期副作用、滞后量化与 8+8 回归容限（七项、温度剖面、关键流量）。已按审查意见完成文档小修（状态转正、第 3 节去掉对 T48/旧路径逐位相同的过强断言、笔误 `(5th=15)` 与 `route`→`restart`、报告重复 `CO2`）。
+- **阶段门与本轮放行**：阶段 A（`22cf8fc`）审查通过，答卷与 ADR 0065 均已获批；本轮授权阶段 B 实现/测试与阶段 C 冻结回放，阶段 C 在起点不可评价处熔断停止。阶段 D 全炉求解**未解锁、未执行**；`run_t49.py --mode replay` 仅调用冻结快照与生产 `newton.py`（不调用 `solve_case`、不跑 `precalculate`）；`--mode formal` 仍拒绝执行（退出码 2），默认 `--mode audit` 只做只读审计。
 
 ---
 
@@ -161,25 +164,30 @@
 ```sh
 # 阶段 A 只读审计（默认不启动全炉；不覆盖 T48 证据）。数值命令在沙箱外运行
 caffeinate -i .venv/bin/python reports/t49-gas-initialization-release-consistency/run_t49.py
-# 或显式：--mode audit（默认）；--mode replay / --mode formal 在 ADR 0065 获批前拒绝（退出码 2）
+# 阶段 C 冻结回放（只读 frozen/release/state 快照 + 生产 newton.py；不跑 precalculate、不调用 solve_case）
+caffeinate -i .venv/bin/python reports/t49-gas-initialization-release-consistency/run_t49.py --mode replay
+# 阶段 D formal 未解锁，当前 --mode formal 直接拒绝（退出码 2）
 
-# 全仓检查（本阶段提交前实际执行结果见下）
-.venv/bin/python -m pytest -q
+# 专项测试与全仓检查
+caffeinate -i .venv/bin/python -m pytest -q tests/test_t49_cold_start_gas.py
+caffeinate -i .venv/bin/python -m pytest -q
 .venv/bin/python tools/check_citations.py
 .venv/bin/python tools/drift_check.py
-git diff --check
+git diff --check origin/main...HEAD
 ```
 
 | 检查/预算 | 结果 |
 |---|---|
 | 阶段 A 审计墙钟 | 约 **1.5 s**（含证据哈希、残差/释放/冻结核对、13×48 槽建账、SVD；远低于“审计与冻结回放累计 60 min”预算） |
-| 正式求解次数 | **0**（未获放行；8+8 A 与 S16 A 各至多 1 次均未使用） |
-| 新增生产预计算 | **0**（未启动回放/正式运行） |
-| 代码预算 | 本阶段新增 `reports/t49.../run_t49.py` 368 行；`hamel/` 未改（11,146 行，余量 254）；全卡目前净增代码 368 行 ≤800，后续阶段需控制在剩余额度内 |
-| `pytest -q` | **667 passed, 1 failed, 5 deselected**（38.40 s）；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 无 `pdfplumber`（`ModuleNotFoundError`），属环境缺件、与本卡无关，未安装依赖或改测试 |
+| 阶段 C 回放墙钟 | 合计约 **1.88 s**（审计 + P0 起点评价失败 + P1 起点 `NOT_CONVERGED` 0 步，P1 0.010 s）；远低于 60 min 累计预算 |
+| 正式求解次数 | **0**（阶段 D 未解锁；8+8 A 与 S16 A 各至多 1 次均未使用；`solve_case` 未调用） |
+| 新增生产预计算 | **0**（冻结回放不调用 `precalculate`；`replay` 仅读 `frozen.pkl`/`release.pkl`/`state.npz`） |
+| 代码预算（全卡相对 `origin/main`） | `hamel/` **11,146 → 11,171（+25 行；停止线 ≤100/200，总量 ≤11,400）**：`precalc.py` +21（新增 `cold_start_gas`、删除 `_initial_tar` 等）、`initial.py` +4；`tests/test_t49_cold_start_gas.py` **+152 行**；`tests/test_initial_state.py` **−28 行**（删过期 `_initial_tar` 两项）；`reports/t49.../run_t49.py` **621 行**（原 368，阶段 B/C 扩展 253）。全卡代码净增 **25 + 152 − 28 + 621 = 770 行 ≤800**（余量 30 行）。未改 `newton.py`、`driver.py`、残差/变换/容差/数据/默认网格 |
+| 专项测试（阶段 B） | `pytest -q tests/test_t49_cold_start_gas.py tests/test_initial_state.py` → **19 passed**（新增 4 项 + 既有 15 项）；新增测试仅 0.75 s、无本地快照依赖、不跑全炉 |
+| `pytest -q`（阶段 B/C 后全量） | **669 passed, 1 failed, 5 deselected**（38.64 s）；唯一失败 `tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png`，原因本机 `.venv` 无 `pdfplumber`（`ModuleNotFoundError`），属环境缺件、与本卡无关，未安装依赖或改测试 |
 | `tools/check_citations.py` | 退出码 **0**（无输出） |
-| `tools/drift_check.py` | 退出码 **1**：触发 `dirty`（开工前已存在的未跟踪环境文件 `.agents/`、`.claude/skills/`、`.cursor/skills/`、`.licenses/`、`docs/research/`、`recent_prs.json`、`uv.lock`，以及本阶段提交前的新文档/报告文件；非本卡产物不入库）与 `metrics_stale`（工况指标最近变化 2026-11-24，距检查日 29 天；本阶段无物理求解、不改工况指标）。其余通过：`hamel/` 11,146 行 ≤11,400、`tools/` 15,083 行 ≤16,000、配置字段 29/34 未变、无阶段后缀、skill 副本一致 |
-| `git diff --check` | 退出码 **0**（无输出） |
+| `tools/drift_check.py` | 退出码 **1**：触发 `dirty`（开工前已存在的未跟踪环境文件 `.agents/`、`.claude/skills/`、`.cursor/skills/`、`.licenses/`、`docs/research/`、`recent_prs.json`、`uv.lock`，以及本阶段修改/新增文件提交前后；非本卡产物不入库）与 `metrics_stale`（工况指标最近变化 2026-11-24，距检查日 29 天；阶段 B/C 无物理求解、不改工况指标）。其余通过：`hamel/` 11,171 行 ≤11,400、`tools/` 15,083 行 ≤16,000、配置字段 29/34 未变、无阶段后缀、skill 副本一致 |
+| `git diff --check origin/main...HEAD` | 退出码 **0**（无输出；补入新测试文件后再次执行） |
 
 ---
 
@@ -187,12 +195,44 @@ git diff --check
 
 | 阶段 | 状态 | 证据 |
 |---|---|---|
-| 阶段 A 只读审计 | **已执行** | 本文 §1–§4；`ledger.json`；`run_t49.py --mode audit` |
-| 原文答卷 | **已提交，待审查/批准** | `refs/hamel/answers/T49-gas-initialization.md` |
-| ADR 0065 | **proposed，待审查/批准** | `docs/adr/0065-gas-initialization-release-consistency.md` |
-| 阶段 B 实现与专项测试 | **未开始**（审批硬门） | — |
-| 阶段 C 冻结回放（P0/P1） | **未开始**（审批硬门） | — |
-| 阶段 D 8+8 回归与 S16 标准冷启动 | **未开始**（审批硬门） | — |
+| 阶段 A 只读审计 | **已执行**（`22cf8fc` 审查通过） | 本文 §1–§4；`ledger.json`；`run_t49.py --mode audit` |
+| 原文答卷 | **已批准**（2026-12-23） | `refs/hamel/answers/T49-gas-initialization.md` |
+| ADR 0065 | **accepted**（2026-12-23，授权 B/C；D 未解锁） | `docs/adr/0065-gas-initialization-release-consistency.md` |
+| 阶段 B 实现与专项测试 | **已完成** | 本文 §0 第 8 条；`hamel/solver/{precalc,initial}.py`；`tests/test_t49_cold_start_gas.py` 4 passed；全量 669 passed（1 既有环境失败） |
+| 阶段 C 冻结回放（P0/P1） | **已执行，熔断失败**：新起点原残差不可评价（`TrialNotEvaluable` 式 5.22 颗粒温度/膜温未对齐）；P0 完整雅可比未组装；P1 `NOT_CONVERGED` 0 步 | 本文 §0 第 9–10 条；`ledger.json` `stage_C`；`.scratch/t49/p1_failure*`、`p1_journal.json`、`p1_start_diagnosis.json` |
+| 阶段 D 8+8 回归与 S16 标准冷启动 | **未开始**（阶段 C 熔断、阶段 D 未解锁） | — |
 | 正式求解 | **0 次** | — |
 
-下一步仅等待独立审查与批准：① 答卷 `refs/hamel/answers/T49-gas-initialization.md`；② ADR 0065（proposed）。两者均获批后，方可在本分支进入阶段 B 的实现与合成测试、阶段 C 的冻结回放和阶段 D 的 8+8/S16 单次正式运行；任何阶段门失败立即止损，不换规则重跑。
+下一步：按任务卡与审查指令，阶段 C 已在熔断条件处停止，不修改 `newton.py`/残差/容差/初值规则、不换规则重试、不进入阶段 D；等待审查对“无反应输运气相初值把一次风 O₂ 带至全床导致冻结颗粒温度耦合固定点在起点不收敛”的裁定（是否需修订求解手段或另行处理高 O₂ 初值），本分支仅提交阶段 B/C 交付与失败诊断，不提交 PR。
+
+---
+
+## 8. 阶段 B（实现与合成测试）详细记录
+
+- **改动文件（仅允许的两处生产文件）**：
+  - `hamel/solver/precalc.py`：新增 `cold_start_gas(frozen)`：校验 `0<feed_to_suspension<1`、`secondary_balance_index` 合法、4 个物种/格数组非负有限；床区 `b=n_bed-1..0` 累加 `local=pyro_bed[b]+[b 为底格]primary_feed`，`N_s=N_s+share*local`、`N_b=N_b+(1-share)*local` 并写 `bed[b]=[N_s,N_b]`；床顶合流后自由空间 `i=n_free-1..0` 累加 `local=pyro_free[i]+[i 为 secondary_balance_index]secondary_feed`，`carry+=local`、`free[i]=carry`；13 物种同一循环，无任何物种/格号/网格/工况特判。删除 `_initial_tar`，`_initial_inventory` 不再叠加规则焦油，临时气只使用平衡基底（并复制 `flow.free_mol_s`），使构造循环内 `feed_to_suspension` 不再在首预计算与后续预计算之间分叉。
+  - `hamel/solver/initial.py`：`construct` 在交替结束后调用 `cold_start_gas(result.frozen)` 一次，把返回的床区/自由空间气相数组赋给 `result.state` 的两字段（对象身份与其他字段不变）；不改 `restart`/`nested_start`、`consistent`、外层刷新路径与 `solve_solids`。
+  - **未改动**：`newton.py`、`driver.py`、`residual.py`、`frozen.py`、`vector.py`、任何化学/输运/流体力/能量方程、配置、容差、`data/`、默认网格、`tools/`。
+- **合成测试** `tests/test_t49_cold_start_gas.py`（4 项，均过）：
+  1. S16（16+16）：`bed 15`（进料格 `bed 14` 下方）释放 → 床区两相与上游格严格正；`bed 14`/`bed 3` 逐格累加手算期望；二次风只在 `i_sec=13` 及上方注入，`free 14/15` 不含；`Ar` 精确 0 且 `build_transform` 不为其建 log/power；有源物种进入 log 变换。
+  2. 8+8（进料格=床底格）：顶格逐物种等于全部边界+释放（无重复计量）；每格两相合计与 `feed_to_suspension` 一致；床顶合流到最下自由格；底格源上移两格后格 7/6 变化可检；物种轴置换同步置换冻结字段后输出逐位置换等价（独立手算/性质验证）。
+  3. 3+5 非均匀格数、二次风阶跃、仅自由空间痕量源（`1e-30`）传播、无床区源时床区保持 0；非法 `feed_to_suspension`（0/1/负）、越界/布尔 `secondary_balance_index`、负源、NaN 输入均抛 `PrecalcError`。
+  4. `construct` 仅替换气相数组：桩 `solve_solids` 与预计算回调下一次交替，核对 `result.state` 同一对象、两气相数组等于 `cold_start_gas(frozen)`、其余 7 个字段逐位不变、`result.frozen` 未变。
+- **阶段 B 验证**：`pytest -q tests/test_t49_cold_start_gas.py tests/test_initial_state.py` → 19 passed；全量 `pytest -q` → 669 passed、1 失败（既有 `pdfplumber` 缺件）、5 deselected。`tests/test_initial_state.py` 删除原 `_initial_tar` 两项过期测试（该函数已按 ADR 0065 删除）。阶段 B 不再重跑 T48 生产预计算（任务卡要求冻结快照回放不重新跑 `precalculate`）。
+
+## 9. 阶段 C（冻结快照 P0/P1 回放）详细记录
+
+- **证据与范围**：只读 `.scratch/t48/s16_coldstart/{frozen.pkl,release.pkl,state.npz,failure.npz,run.json}`；SHA-256 与阶段 A 相同（`frozen 45779a57…`、`release 70d0db8d…`、`state 799ab252…`、`failure 5b115a84…`）；`run_t49.py --mode replay` 不调用 `driver.solve_case`、不调用 `precalculate`，新增生产预计算 0 次、正式求解 0 次。
+- **新初值生成**：`bed_gas, free_gas = precalc.cold_start_gas(frozen)`；用 `dataclasses.replace` 只替换 `old_state` 的 `bed_gas_mol_s`/`freeboard_gas_mol_s`；核对其余 7 个状态字段逐位相同、冻结/释放哈希不变、掩码形状 `(16,7)` 与格号不变（`gas_only_replaced=True`）。`build_transform` 起点与 `pack_state` 起点最大差 `5.55e-17`（log-exp 往返舍入）。
+- **P0（起点评价与雅可比核查）**：
+  - **失败位置**：`evaluate_residual(x0, frozen)` 在 `residual.py:99` 的 `heterogeneous()` 内调用 `_char_rate` → `residual.py:425` `_particle_k` → `residual.py:713` 抛出 `TrialNotEvaluable: 式 (5.22) 的颗粒温度没有和膜温对齐`；异常栈见 `ledger.json stage_C.evaluation_traceback`。
+  - **首个失败调用**（`.scratch/t49/p1_start_diagnosis.json`）：床区 `b=0` 悬浮相、粒级 `k4`，`d=5.928e-4 m`，`T=1073 K`，`c_O2=6.253673680 mol/m³`；冻结 `coupling_max_iterations=16`、`coupling_tolerance_k=1e-3 K`；该粒级在固定点耦合的 16 次更新末值 `1341.012028 K`、`guess=1340.922053 K`、差 `0.089975 K`（单调收缩率约 0.59，仍差约 10 次），于是在第 16 次报错。
+  - **未能取得的 P0 项**：因起点原残差评价先行失败，`evaluate_residual` 未返回任何残差块，故新初值的三块归一残差/merit、完整 1032×1032 雅可比、零行/零列、`R·J·C` 缩放矩阵在 `1e-14/1e-12` 下的秩、`row 1010` 及床底 4 个焦油槽位的导数均**未取得**（不是测得其为零/满秩，而是评价阶段已终止）。旧 T48 记录仍为：气 0.284393、固 0.001153、能 0.184318、底 0.0002288、merit 0.338901。
+  - **可核对的新初值数值**（不依赖原残差评价）：床底 4 焦油槽 `row 1009/1010/1022/1023` 初始出流分别为 `8.828253e-4`、`1.262120e-3`、`4.416879e-4`、`6.314533e-4 mol/s`（旧对应为 `1.6445e-13`、`1.01215e-20`、`1.1103e-13`、`6.8336e-21`）；`row 1010` 与源项 `1.89357e-3` 同量级，已消除旧初值比源项低 17 个数量级的量级错配（但由于起点不可评价，未在本轮回放中进一步验证其雅可比导数）。
+  - **滞后登记**：冻结 `u0` 床底 `1.272486 m/s` → 新初值对应 `0.904308 m/s`（相对差 `-28.93%`，床区全部格最大相对差同值）；床底总摩尔流 `1.260264 → 0.895622 mol/s`（`-28.93%`）；冻结 `k_bd_per_s` 逐格未重算（列表在 `ledger.json`）；这是 ADR 0065 §6 预期登记的滞后。
+  - **床底 O₂ 高浓度起点影响**：新初值床底 `bed 15` 两相 `y_O2=0.150523`（`c_O2=8.436503 mol/m³`），床顶 `bed 0` 两相 `y_O2=0.111583`（`c_O2=6.254022 mol/m³`）；旧 T48 初值床底 O₂ 出流仅 `1.6425e-23/1.1090e-23 mol/s`（归一律残差 `0.07509/0.03757`）。新初值把一次风 O₂ 未经反应就带到全床/自由空间，直接触发颗粒温度固定点在起点不收敛；这是本次 P1 熔断的直接原因。
+- **P1（生产首轮内层回放）**：
+  - 调用参数：`damped_newton(x1, evaluate, scales, inner_met(…, residual_tolerance), rule.trial, normalized_merit, SolverConfig(), journal=…, blocks=driver._blocks(...), jacobian_layout=jacobian_layout(slots,frozen), verify_jacobian=True, transform=transform, final_check=rule.final, project=False)`；模型未修改、无投影、无外层刷新、不调用全炉。
+  - 结果：`status=NOT_CONVERGED`，`reason=初值不可行或残差不是有限数`，`iterations=0`，`merit=None`；起点 `_at` 调用 `feasible`/`evaluate` 时 `evaluate_residual` 抛 `TrialNotEvaluable`（`_SHRINK` 捕获为不可评价），故无分组雅可比、无线性求解、无阻尼试探、无接受步；`P1 elapsed 0.010 s`，`verify_jacobian` 状态 `null`（尚未到雅可比组装）。`P1` 失败即触发任务卡熔断，不修改 `newton.py`、不换初值/规则重试、不进入阶段 D。
+- **失败快照**：`.scratch/t49/p1_failure.npz`（x、y、F=nan，因失败点原残差不可评价）、`.scratch/t49/p1_failure_state.npz`（x0、y0）、`.scratch/t49/p1_failure_diagnostic.json`（状态/原因/滞后/床底 O₂）、`.scratch/t49/p1_journal.json`（空迭代 journal 与 blocks 元数据）、`.scratch/t49/p1_start_diagnosis.json`（首失败调用与固定点迭代轨迹）。T48 证据目录 `.scratch/t48/s16_coldstart/` 未修改。
+- **结论边界**：阶段 C 未通过任务卡放行门（P0 无法完成雅可比检查，P1 未产生首步/迭代）；不是“方向可解但内层失败”，而是**起点原残差在当前冻结求解器（`coupling_max_iterations=16`）下不可评价**。按卡不追加求解器修改、不换规则重跑、不进入阶段 D，也不给出任何 S16 物理判读。
