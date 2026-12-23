@@ -35293,6 +35293,11 @@
      "bed14": -1943.269793138033
     },
     "directional_rel_err": null,
+    "directional_forward_fallback": {
+     "eps": 1e-08,
+     "W_rel_err": 0.6700452608113735,
+     "max_rel_err": 1.4193774733156068e-05
+    },
     "curvature_at_accepted": {
      "alpha": 0.015625,
      "max_abs_nonlinear": 30.69328114134288,
@@ -35302,11 +35307,13 @@
     },
     "o2_columns": {
      "n": 48,
-     "central_feasible": 32,
+     "central_feasible": 48,
      "max_h_over_s": 3806.3985452967136,
      "median_h_over_s": 0.12818121720778805,
-     "max_fwd_vs_central_rel": 3.34642476491082e-06,
-     "max_direction_impact_rel": 1.0869238709661389e-11,
+     "max_fwd_vs_central_rel": 1903.1999281067833,
+     "max_direction_impact_rel": 6.489278223134727e-06,
+     "sum_direction_impact_W": 0.6700497228657935,
+     "worst_column": "bed[b=9,geo=6].gas_outflow.suspension.O2",
      "focus": [
       {
        "name": "freeboard[b=0,geo=15].gas_outflow.gas.O2",
@@ -35314,11 +35321,13 @@
        "s": 1.907840209710473e-07,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.0824273529511888,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 1.4533408373132344e-06,
-       "direction_impact_rel": 2.4883465881805027e-15
+       "direction_impact_rel": 2.4883465881805027e-15,
+       "direction_impact_W": 2.56933005658083e-10
       },
       {
        "name": "freeboard[b=12,geo=3].gas_outflow.gas.O2",
@@ -35326,11 +35335,13 @@
        "s": 1.907840209710473e-07,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.0824273529511888,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 1.4535593530706768e-06,
-       "direction_impact_rel": 3.87318396965314e-15
+       "direction_impact_rel": 3.87318396965314e-15,
+       "direction_impact_W": 3.9992399983231357e-10
       },
       {
        "name": "freeboard[b=13,geo=2].gas_outflow.gas.O2",
@@ -35338,11 +35349,13 @@
        "s": 1.907840209710473e-07,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.0824273529511888,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 1.4536167139972524e-06,
-       "direction_impact_rel": 8.223077482417426e-12
+       "direction_impact_rel": 8.223077482417426e-12,
+       "direction_impact_W": 8.490704725645094e-07
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.suspension.O2",
@@ -35350,11 +35363,13 @@
        "s": 4.282472516396211e-12,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.0706181290990528e-12,
        "h_over_s": 3806.3985452967136,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 1903.1987823350635,
+       "direction_impact_rel": 4.835430891706964e-16,
+       "direction_impact_W": 4.992804210153923e-11
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.bubble.O2",
@@ -35362,11 +35377,13 @@
        "s": 1.2268429163482815e-07,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.12818121720778805,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 2.3401103736952727e-06,
-       "direction_impact_rel": 1.2127608410055662e-15
+       "direction_impact_rel": 1.2127608410055662e-15,
+       "direction_impact_W": 1.252229994620569e-10
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.suspension.O2",
@@ -35374,11 +35391,13 @@
        "s": 4.282472516396211e-12,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.0706181290990528e-12,
        "h_over_s": 3806.3985452967136,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 1903.198500067885,
+       "direction_impact_rel": 6.489278223134727e-06,
+       "direction_impact_W": 0.6700477448967194
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.bubble.O2",
@@ -35386,11 +35405,13 @@
        "s": 1.2268429163482815e-07,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.12818121720778805,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 3.34642476491082e-06,
-       "direction_impact_rel": 1.0869238709661389e-11
+       "direction_impact_rel": 1.0869238709661389e-11,
+       "direction_impact_W": 1.1222975641200283e-06
       }
      ]
     }
@@ -35492,6 +35513,7 @@
      "bed14": -1272.6403992644832
     },
     "directional_rel_err": 1.8353966758625675e-06,
+    "directional_forward_fallback": null,
     "curvature_at_accepted": {
      "alpha": 6.103515625e-05,
      "max_abs_nonlinear": 0.00017383787017855035,
@@ -35501,11 +35523,13 @@
     },
     "o2_columns": {
      "n": 48,
-     "central_feasible": 25,
+     "central_feasible": 48,
      "max_h_over_s": 3808.2632738840466,
      "median_h_over_s": 0.9296401874594725,
-     "max_fwd_vs_central_rel": 0.00034316441436522857,
+     "max_fwd_vs_central_rel": 1904.1313419066282,
      "max_direction_impact_rel": 5.287010626034527e-07,
+     "sum_direction_impact_W": 0.054501651626566,
+     "worst_column": "bed[b=0,geo=15].gas_outflow.suspension.O2",
      "focus": [
       {
        "name": "freeboard[b=0,geo=15].gas_outflow.gas.O2",
@@ -35513,11 +35537,13 @@
        "s": 3.894347491579385e-08,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 9.735868728948463e-09,
        "h_over_s": 0.4038114695216832,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": 2.2550003827123383e-07,
-       "direction_impact_rel": 3.681946626671681e-16
+       "fwd_vs_central_rel": 2.5024343934457033e-07,
+       "direction_impact_rel": 4.0859549045008523e-16,
+       "direction_impact_W": 4.20681821868903e-11
       },
       {
        "name": "freeboard[b=12,geo=3].gas_outflow.gas.O2",
@@ -35525,11 +35551,13 @@
        "s": 4.760202753098883e-09,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.1900506882747207e-09,
        "h_over_s": 3.303603365169696,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 2.060872262852957e-08,
+       "direction_impact_rel": 1.0903132369929004e-17,
+       "direction_impact_W": 1.1221947712556276e-12
       },
       {
        "name": "freeboard[b=13,geo=2].gas_outflow.gas.O2",
@@ -35537,11 +35565,13 @@
        "s": 5.346356041618593e-05,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.0002941409384562158,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.00034316441436522857,
-       "direction_impact_rel": 1.6661617490544861e-10
+       "direction_impact_rel": 1.6661617490544861e-10,
+       "direction_impact_W": 1.715447017628898e-05
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.suspension.O2",
@@ -35549,11 +35579,13 @@
        "s": 4.471445299812757e-12,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.1178613249531892e-12,
        "h_over_s": 3645.5320514300593,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 1822.7622132801368,
+       "direction_impact_rel": 4.0005388193084285e-11,
+       "direction_impact_W": 4.118875205417823e-06
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.bubble.O2",
@@ -35561,11 +35593,13 @@
        "s": 9.792150332601895e-09,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 2.448037583150474e-09,
        "h_over_s": 1.605962051222816,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 1.853617957059617e-08,
+       "direction_impact_rel": 1.9757547037127084e-19,
+       "direction_impact_W": 2.032519204526375e-14
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.suspension.O2",
@@ -35573,11 +35607,13 @@
        "s": 2.6143237421808037e-05,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.6300797156683694e-08,
        "h_over_s": 0.0006235186902707763,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.00031175934199129167,
-       "direction_impact_rel": 5.287010626034527e-07
+       "direction_impact_rel": 5.287010626034527e-07,
+       "direction_impact_W": 0.054429188905499234
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.bubble.O2",
@@ -35585,11 +35621,13 @@
        "s": 0.0005808161371148673,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 2.7075387251021652e-05,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 6.272761691649353e-05,
-       "direction_impact_rel": 9.872387507356616e-10
+       "direction_impact_rel": 9.872387507356616e-10,
+       "direction_impact_W": 5.118400736254664e-05
       }
      ]
     }
@@ -35691,6 +35729,7 @@
      "bed14": -1275.2868814479018
     },
     "directional_rel_err": 4.7979658166782985e-05,
+    "directional_forward_fallback": null,
     "curvature_at_accepted": {
      "alpha": 0.001953125,
      "max_abs_nonlinear": 0.056803633130565245,
@@ -35700,11 +35739,13 @@
     },
     "o2_columns": {
      "n": 48,
-     "central_feasible": 3,
+     "central_feasible": 48,
      "max_h_over_s": 3809.528986691412,
      "median_h_over_s": 3.049772209048654,
-     "max_fwd_vs_central_rel": 0.0005147457041368154,
-     "max_direction_impact_rel": 1.458265014406329e-07,
+     "max_fwd_vs_central_rel": 1904.7632301644212,
+     "max_direction_impact_rel": 1.5715583866468854e-07,
+     "sum_direction_impact_W": 0.007191251759367354,
+     "worst_column": "bed[b=0,geo=15].gas_outflow.suspension.O2",
      "focus": [
       {
        "name": "freeboard[b=0,geo=15].gas_outflow.gas.O2",
@@ -35712,11 +35753,13 @@
        "s": 1.1117625458219384e-08,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 2.779406364554846e-09,
        "h_over_s": 1.414494659235102,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 6.921497372798107e-08,
+       "direction_impact_rel": 9.897006412190279e-17,
+       "direction_impact_W": 4.438147386289483e-12
       },
       {
        "name": "freeboard[b=12,geo=3].gas_outflow.gas.O2",
@@ -35724,11 +35767,13 @@
        "s": 1.0900271647055102e-09,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 2.7250679117637754e-10,
        "h_over_s": 14.426999934699909,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 1.0449904362816448e-08,
+       "direction_impact_rel": 3.996467074089486e-18,
+       "direction_impact_W": 1.7917868164550653e-13
       },
       {
        "name": "freeboard[b=13,geo=2].gas_outflow.gas.O2",
@@ -35736,11 +35781,13 @@
        "s": 5.358316938434088e-05,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.000293484353663918,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.0003423983983955422,
-       "direction_impact_rel": 2.758702688232572e-10
+       "direction_impact_rel": 2.758702688232572e-10,
+       "direction_impact_W": 1.2370876787685374e-05
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.suspension.O2",
@@ -35748,11 +35795,13 @@
        "s": 1.1795978699671783e-09,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 2.9489946749179457e-10,
        "h_over_s": 13.818944211163467,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 6.909472105547252,
+       "direction_impact_rel": 1.5715583866468854e-07,
+       "direction_impact_W": 0.007047354248551545
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.bubble.O2",
@@ -35760,11 +35809,13 @@
        "s": 1.2490073264777124e-08,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 3.122518316194281e-09,
        "h_over_s": 1.2590656196049252,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 7.378117383126417e-08,
+       "direction_impact_rel": 7.860670472032763e-16,
+       "direction_impact_W": 3.524654219534999e-11
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.suspension.O2",
@@ -35772,11 +35823,13 @@
        "s": 0.0025355101002930694,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.6300797156683694e-08,
        "h_over_s": 6.429001073511619e-06,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 2.2149865993406756e-05,
-       "direction_impact_rel": 6.208883578083264e-08
+       "direction_impact_rel": 6.208883578083264e-08,
+       "direction_impact_W": 0.00012901110435230588
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.bubble.O2",
@@ -35784,11 +35837,13 @@
        "s": 0.009714428061753934,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 1.6188108794526638e-06,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.0005147457041368154,
-       "direction_impact_rel": 1.458265014406329e-07
+       "direction_impact_rel": 1.458265014406329e-07,
+       "direction_impact_W": 2.508235948371993e-06
       }
      ]
     }
@@ -35890,6 +35945,7 @@
      "bed14": -1271.9973824136314
     },
     "directional_rel_err": 1.6280790269820818e-06,
+    "directional_forward_fallback": null,
     "curvature_at_accepted": {
      "alpha": 0.5,
      "max_abs_nonlinear": 29.283855598354876,
@@ -35899,11 +35955,13 @@
     },
     "o2_columns": {
      "n": 48,
-     "central_feasible": 5,
+     "central_feasible": 48,
      "max_h_over_s": 3810.078254802864,
      "median_h_over_s": 4.546438105197124,
-     "max_fwd_vs_central_rel": 0.1455429724225285,
-     "max_direction_impact_rel": 6.142202141955814e-07,
+     "max_fwd_vs_central_rel": 1905.0398126002644,
+     "max_direction_impact_rel": 6.142202141955848e-07,
+     "sum_direction_impact_W": 0.01919825964437883,
+     "worst_column": "bed[b=0,geo=15].gas_outflow.suspension.O2",
      "focus": [
       {
        "name": "freeboard[b=0,geo=15].gas_outflow.gas.O2",
@@ -35911,11 +35969,13 @@
        "s": 7.118042369792705e-09,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.7795105924481762e-09,
        "h_over_s": 2.20929028194103,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 4.888773787085158e-08,
+       "direction_impact_rel": 7.095999266069967e-17,
+       "direction_impact_W": 2.2068155177329755e-12
       },
       {
        "name": "freeboard[b=12,geo=3].gas_outflow.gas.O2",
@@ -35923,11 +35983,13 @@
        "s": 6.819929003102739e-10,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.7049822507756848e-10,
        "h_over_s": 23.058629828658084,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 9.62428404716958e-09,
+       "direction_impact_rel": 3.624374848525012e-18,
+       "direction_impact_W": 1.126908425452687e-13
       },
       {
        "name": "freeboard[b=13,geo=2].gas_outflow.gas.O2",
@@ -35935,11 +35997,13 @@
        "s": 5.363340788595876e-05,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.0002932094463858327,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.000342077673327153,
-       "direction_impact_rel": 5.688831600911859e-10
+       "direction_impact_rel": 5.688831600911859e-10,
+       "direction_impact_W": 1.7691730002803253e-05
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.suspension.O2",
@@ -35947,11 +36011,13 @@
        "s": 5.5999945876335514e-08,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.3999986469083878e-08,
        "h_over_s": 0.29108594484503053,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": 0.1455429724225285,
-       "direction_impact_rel": 6.142202141955814e-07
+       "fwd_vs_central_rel": 0.14554297242252945,
+       "direction_impact_rel": 6.142202141955848e-07,
+       "direction_impact_W": 0.01910166957024538
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.bubble.O2",
@@ -35959,11 +36025,13 @@
        "s": 4.3465654246097854e-05,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.00036179880659312317,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.0004220985821721948,
-       "direction_impact_rel": 2.511615332993432e-09
+       "direction_impact_rel": 2.511615332993432e-09,
+       "direction_impact_W": 7.810886846236412e-05
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.suspension.O2",
@@ -35971,11 +36039,13 @@
        "s": 0.03541894582300305,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.6300797156683694e-08,
        "h_over_s": 4.602281851679799e-07,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 1.5840894061642421e-06,
-       "direction_impact_rel": 1.10074782210049e-07
+       "direction_impact_rel": 1.10074782210049e-07,
+       "direction_impact_W": 7.289227176426413e-07
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.bubble.O2",
@@ -35983,11 +36053,13 @@
        "s": 0.1658814417103391,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 9.48015743767638e-08,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 2.3079896833589193e-06,
-       "direction_impact_rel": 2.1395231876902796e-07
+       "direction_impact_rel": 2.1395231876902796e-07,
+       "direction_impact_W": 5.267990566640329e-08
       }
      ]
     }
@@ -36089,6 +36161,7 @@
      "bed14": -1256.1850830375408
     },
     "directional_rel_err": 0.007163224809658616,
+    "directional_forward_fallback": null,
     "curvature_at_accepted": {
      "alpha": 0.5,
      "max_abs_nonlinear": 3.93195625747857e-06,
@@ -36098,11 +36171,13 @@
     },
     "o2_columns": {
      "n": 48,
-     "central_feasible": 5,
+     "central_feasible": 48,
      "max_h_over_s": 1641394.2547917229,
      "median_h_over_s": 241895.2641236395,
-     "max_fwd_vs_central_rel": 0.045353748197855086,
+     "max_fwd_vs_central_rel": 1909.8784439935157,
      "max_direction_impact_rel": 7.500522021980391e-07,
+     "sum_direction_impact_W": 0.018395605020283423,
+     "worst_column": "bed[b=0,geo=15].gas_outflow.suspension.O2",
      "focus": [
       {
        "name": "freeboard[b=0,geo=15].gas_outflow.gas.O2",
@@ -36110,11 +36185,13 @@
        "s": 1.0324221223440782e-13,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 2.5810553058601956e-14,
        "h_over_s": 152319.69069320787,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 8.357544912085021e-07,
+       "direction_impact_rel": 1.033030218784823e-15,
+       "direction_impact_W": 1.8247158392863735e-11
       },
       {
        "name": "freeboard[b=12,geo=3].gas_outflow.gas.O2",
@@ -36122,11 +36199,13 @@
        "s": 9.580770608961938e-15,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 2.3951926522404846e-15,
        "h_over_s": 1641394.2547917229,
-       "central_feasible": false,
+       "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
-       "fwd_vs_central_rel": null,
-       "direction_impact_rel": null
+       "fwd_vs_central_rel": 1.351345258776027e-06,
+       "direction_impact_rel": 4.174279081688845e-16,
+       "direction_impact_W": 9.422475968805464e-12
       },
       {
        "name": "freeboard[b=13,geo=2].gas_outflow.gas.O2",
@@ -36134,11 +36213,13 @@
        "s": 5.441052673928898e-05,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.00028902167974551425,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.0003371919462332918,
-       "direction_impact_rel": 7.290297442986156e-10
+       "direction_impact_rel": 7.290297442986156e-10,
+       "direction_impact_W": 1.745408713115935e-05
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.suspension.O2",
@@ -36146,11 +36227,13 @@
        "s": 1.797072767344666e-07,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.6300797156683694e-08,
        "h_over_s": 0.09070749639576123,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.045353748197855086,
-       "direction_impact_rel": 7.500522021980391e-07
+       "direction_impact_rel": 7.500522021980391e-07,
+       "direction_impact_W": 0.01795739676626602
       },
       {
        "name": "bed[b=14,geo=1].gas_outflow.bubble.O2",
@@ -36158,11 +36241,13 @@
        "s": 9.189427268123569e-05,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 0.00017112950976365526,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 0.00019965109183598501,
-       "direction_impact_rel": 3.0306987666674543e-09
+       "direction_impact_rel": 3.0306987666674543e-09,
+       "direction_impact_W": 7.255956125570398e-05
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.suspension.O2",
@@ -36170,11 +36255,13 @@
        "s": 0.08545190075982442,
        "s_y": 1.0939279794794727,
        "h_s": 1.6300797156683694e-08,
+       "h_c": 1.6300797156683694e-08,
        "h_over_s": 1.9075991302404808e-07,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 6.542280469525385e-07,
-       "direction_impact_rel": 4.595791301176681e-08
+       "direction_impact_rel": 4.595791301176681e-08,
+       "direction_impact_W": 1.363473365803821e-07
       },
       {
        "name": "bed[b=15,geo=0].gas_outflow.bubble.O2",
@@ -36182,11 +36269,13 @@
        "s": 0.23814049522448716,
        "s_y": 1.0553420387479835,
        "h_s": 1.572582183402752e-08,
+       "h_c": 1.572582183402752e-08,
        "h_over_s": 6.603589960289328e-08,
        "central_feasible": true,
        "fwd_vs_stored_max": 0.0,
        "fwd_vs_central_rel": 4.945647335935786e-07,
-       "direction_impact_rel": 1.5273374825972407e-08
+       "direction_impact_rel": 1.5273374825972407e-08,
+       "direction_impact_W": 6.851284510819664e-09
       }
      ]
     }
@@ -38954,7 +39043,7 @@
      "bottom": 1.200123167074874e-05
     },
     "first_micro_step_ge_2^-7": 11,
-    "first_recover_i_le_2": 2,
+    "first_recover_i_le_2": 103,
     "accepted_i": [
      5,
      2,
@@ -39224,7 +39313,7 @@
      "bottom": 1.2074500534087646e-05
     },
     "first_micro_step_ge_2^-7": 14,
-    "first_recover_i_le_2": 2,
+    "first_recover_i_le_2": 162,
     "accepted_i": [
      5,
      2,
@@ -40131,19 +40220,52 @@
    "c2_lines": {
     "run_t49_delta": 4,
     "c2_replay": 195,
-    "c2_analyze": 234,
-    "total": 433,
+    "c2_analyze": 238,
+    "total": 437,
     "cap": 450
    },
-   "card_net_lines": 1128,
+   "card_net_lines": 1132,
    "card_cap": 1145,
    "c2_1_elapsed_s": 774.427616166,
-   "analysis_elapsed_s": 15.185196291999999
+   "analysis_elapsed_s": 25.848503667
   },
-  "analysis_elapsed_s": 15.185196291999999,
+  "analysis_elapsed_s": 25.848503667,
   "stage_D": "locked",
   "formal_runs": 0,
   "production_precalc_new": 0,
-  "solve_case_calls": 0
+  "solve_case_calls": 0,
+  "review_fix": {
+   "date": "2026-12-23",
+   "scope": "仅离线定点修正，未重跑 C2-1，未改快照与 gate_200.json",
+   "fix_1_o2_audit": {
+    "before": {
+     "step1_central_feasible": 32,
+     "step1_max_fwd_vs_central_rel": 3.346e-06,
+     "step1_max_direction_impact_rel": 1.087e-11,
+     "step1_directional_rel_err": null
+    },
+    "after": {
+     "central_step": "h_c = min(h_s, 0.25|s|)",
+     "step1_central_feasible": 48,
+     "step1_max_fwd_vs_central_rel": 1903.1999281067833,
+     "step1_sum_direction_impact_W": 0.6700497228657935,
+     "step1_directional_forward_W_rel_err": 0.6700452608113735
+    }
+   },
+   "fix_2_recover": {
+    "before": {
+     "T31_A": 2,
+     "T40_S14": 2,
+     "T49_C2": 185
+    },
+    "after": {
+     "T31_A": 103,
+     "T40_S14": 162,
+     "T49_C2": 185
+    },
+    "rule": "iteration > first_micro_step_ge_2^-7 之后首个 accepted i <= 2"
+   },
+   "fix_3": "删除 c2_analyze.py 行尾空格与未使用的 bed energy 占位"
+  }
  }
 }

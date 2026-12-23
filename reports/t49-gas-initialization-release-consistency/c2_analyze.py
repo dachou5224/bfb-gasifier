@@ -98,9 +98,6 @@ def timescales(x):
     for b in FREES:
         out.append(one(f"free{b}", st.freeboard_gas_mol_s[b], st.freeboard_temperature_k[b], FROZEN.freeboard_pressure_pa[b], FROZEN.v_freeboard_m3[b], r.reaction_free[b], None,
                        [e for e in r.ledger if e["zone"] == "freeboard" and e["cell"] == b]))
-    for b in (15, 14):
-        col = NAMES.index(f"bed[b={b},geo={15 - b}].temperature"); row = col
-        out.append({"cell": f"bed{b}.energy", "dF_dT_W_per_K": None})
     return out
 
 def jac_audit(it):
@@ -129,9 +126,13 @@ def jac_audit(it):
     resolved = off & (np.abs(Jx[gg]) > 1e-300); matched = resolved & (np.abs(Jx[gg] - 1.0) <= 1e-6); bad = [(int(gas[c]), float(Jx[gg][r, c])) for r, c in zip(*np.nonzero(resolved & ~matched))]
     unres = [int(gas[c]) for c in np.nonzero(off & ~resolved)[1]]  # 输运 +1 项：对数列核对到 1e-6；痕量 O2 幂列差分失真或低于分辨率，单列
     fro = lambda A: float(np.linalg.norm(A))
-    bed15 = np.array([i for i, n in enumerate(NAMES) if n.startswith("bed[b=15")]); 
+    bed15 = np.array([i for i, n in enumerate(NAMES) if n.startswith("bed[b=15")])
     # 方向导数一致性（沿 delta 的中心差分）与对数坐标曲率：接受步长处 |F(y+a d) − F − a J d| / |F|
     eps = 1e-6; fp = safe_eval(tr.to_x(y + eps * d)); fm = safe_eval(tr.to_x(y - eps * d)); dd = None if fp is None or fm is None else (fp - fm) / (2 * eps)
+    fwd = None  # 起点 y − eps·d 因 O2 幂变量 s < 0 不可行时，改用 eps = 1e-8 的前向方向导数，按统一权重 W 归一
+    if dd is None and fp is not None:
+        f8 = safe_eval(tr.to_x(y + 1e-8 * d)); fwd = None if f8 is None else {"eps": 1e-8, "W_rel_err": float(np.linalg.norm(W * ((f8 - F) / 1e-8 - J @ d)) / np.linalg.norm(W * (J @ d))),
+                                                                             "max_rel_err": float(np.abs((f8 - F) / 1e-8 - J @ d).max() / np.abs(J @ d).max())}
     acc = next((t for t in meta["trials"] if t["accepted"]), None); curv = None
     if acc is not None:
         k = meta["trials"].index(acc); Ft = z["trial_residuals"][k]; nl = Ft - F - acc["step"] * (J @ d)
@@ -139,12 +140,14 @@ def jac_audit(it):
                                                  "log_rows_share": float(np.sum(nl[logrows] ** 2) / max(np.sum(nl ** 2), 1e-300)), "worst_row": NAMES[int(np.argmax(np.abs(nl)))]}
     o2 = []
     for k, n in zip(tr.power, tr.order):
-        s = float(y[k]); sy = float(NREF ** n); h = _SQRT_EPS * max(abs(s), sy); fp = safe_eval(tr.to_x(y + np.eye(1, len(y), k)[0] * h)); fm = safe_eval(tr.to_x(y - np.eye(1, len(y), k)[0] * h)) if s - h > 0 else None
-        cen = None if fp is None or fm is None else (fp - fm) / (2 * h)
-        o2.append({"name": NAMES[k], "x": float(x[k]), "s": s, "s_y": sy, "h_s": h, "h_over_s": h / s if s != 0 else None, "central_feasible": cen is not None,
+        s = float(y[k]); sy = float(NREF ** n); h = _SQRT_EPS * max(abs(s), sy); hc = min(h, 0.25 * abs(s)); ek = np.eye(1, len(y), k)[0]
+        fp = safe_eval(tr.to_x(y + ek * h)); fpc = fp if hc == h else safe_eval(tr.to_x(y + ek * hc)); fm = safe_eval(tr.to_x(y - ek * hc)) if s > 0 else None
+        cen = None if fpc is None or fm is None else (fpc - fm) / (2 * hc)  # 安全中心步长 h_c ≤ s/4，48 列全部纳入；生产前向列仍用步长 h
+        o2.append({"name": NAMES[k], "x": float(x[k]), "s": s, "s_y": sy, "h_s": h, "h_c": hc, "h_over_s": h / s if s != 0 else None, "central_feasible": cen is not None,
                    "fwd_vs_stored_max": None if fp is None else float(np.abs((fp - F) / h - J[:, k]).max()),
-                   "fwd_vs_central_rel": None if cen is None else float(np.abs((fp - F) / h - cen).max() / max(np.abs(cen).max(), 1e-300)),
-                   "direction_impact_rel": None if cen is None else float(np.abs((fp - F) / h - cen).max() * abs(d[k]) / np.abs(F).max())})
+                   "fwd_vs_central_rel": None if cen is None or fp is None else float(np.abs((fp - F) / h - cen).max() / max(np.abs(cen).max(), 1e-300)),
+                   "direction_impact_rel": None if cen is None or fp is None else float(np.abs((fp - F) / h - cen).max() * abs(d[k]) / np.abs(F).max()),
+                   "direction_impact_W": None if cen is None or fp is None else float(np.linalg.norm(W * ((fp - F) / h - cen)) * abs(d[k]) / np.linalg.norm(W * F))})
     rel = [o for o in o2 if o["fwd_vs_central_rel"] is not None]
     return {"iteration": it, "scaled_sigma_max": float(S[0]), "scaled_sigma_min": float(S[-1]), "scaled_cond": float(S[0] / S[-1]), "raw_cond": float(Sr[0] / Sr[-1]),
             "ranks": {f"{t:.0e}": int((S > t * S[0]).sum()) for t in (1e-14, 1e-12, 1e-10, 1e-8, 1e-6)},
@@ -158,9 +161,10 @@ def jac_audit(it):
             "bed15_gas_fro": fro(Jx[np.ix_(bed15, bed15)]), "full_fro": fro(Jx), "gas_temp_cross_fro": fro(Jx[np.ix_(gas, temp)]), "temp_gas_cross_fro": fro(Jx[np.ix_(temp, gas)]),
             "bed15_gas_temp_cross_fro": fro(Jx[np.ix_([i for i in bed15 if ".gas_outflow." in NAMES[i]], [i for i in bed15 if NAMES[i].endswith("temperature")])]),
             "energy_dFdT": {f"bed{b}": float(Jx[NAMES.index(f"bed[b={b},geo={15 - b}].temperature"), NAMES.index(f"bed[b={b},geo={15 - b}].temperature")]) for b in (15, 14)},
-            "directional_rel_err": None if dd is None else float(np.abs(dd - J @ d).max() / np.abs(J @ d).max()), "curvature_at_accepted": curv,
+            "directional_rel_err": None if dd is None else float(np.abs(dd - J @ d).max() / np.abs(J @ d).max()), "directional_forward_fallback": fwd, "curvature_at_accepted": curv,
             "o2_columns": {"n": len(o2), "central_feasible": len(rel), "max_h_over_s": max(o["h_over_s"] for o in o2), "median_h_over_s": float(np.median([o["h_over_s"] for o in o2])),
                            "max_fwd_vs_central_rel": max((o["fwd_vs_central_rel"] for o in rel), default=None), "max_direction_impact_rel": max((o["direction_impact_rel"] for o in rel), default=None),
+                           "sum_direction_impact_W": float(sum(o["direction_impact_W"] for o in rel)), "worst_column": max(rel, key=lambda o: o["fwd_vs_central_rel"])["name"] if rel else None,
                            "focus": [o for o in o2 if any(t in o["name"] for t in ("bed[b=15", "bed[b=14", "freeboard[b=13", "freeboard[b=12", "freeboard[b=0,"))]}}
 
 def history():
@@ -168,7 +172,7 @@ def history():
     for tag, path in (("T31_A", ROOT / ".scratch/t31/run.json"), ("T40_S14", ROOT / ".scratch/t40/run.json")):
         r = json.loads(path.read_text()); nw = r["diagnostics"]["rounds"][0]["newton"]; ms = [e["merit"] for e in nw]; ai = [next((t["i"] for t in e["trials"] if t["accepted"]), None) for e in nw]
         first_micro = next((e["iteration"] for e, i in zip(nw, ai) if i is not None and i >= 7), None)
-        recover = next((e["iteration"] for e, i in zip(nw[1:], ai[1:]) if i is not None and i <= 2), None)
+        recover = None if first_micro is None else next((e["iteration"] for e, i in zip(nw, ai) if e["iteration"] > first_micro and i is not None and i <= 2), None)
         h2 = [(e["iteration"], e["largest"][0]["name"], e["largest"][0]["value"]) for e in nw if "H2" in e["largest"][0]["name"].split(".")[-1]]
         tar = [(e["iteration"], e["largest"][0]["name"]) for e in nw if e["largest"][0]["name"].split(".")[-1] in ("C6H6", "C10H8")]
         out[tag] = {"status": r["status"], "reason": r.get("reason"), "round1_inner": r["diagnostics"]["rounds"][0]["inner"], "iterations": len(nw), "merit_first": ms[0], "merit_last": ms[-1],
@@ -180,7 +184,7 @@ def history():
     tar = [(e["iteration"], e["largest"][0]["name"]) for e in j if e["largest"][0]["name"].split(".")[-1] in ("C6H6", "C10H8")]
     out["T49_C2"] = {"iterations": len(j), "merit_first": ms[0], "merit_last_before_final_step": ms[-1], "blocks_first": j[0]["blocks"], "accepted_i": ai, "merit": ms,
                      "first_micro_step_ge_2^-7": next((e["iteration"] for e, i in zip(j, ai) if i is not None and i >= 7), None),
-                     "first_recover_i_le_2": next((e["iteration"] for e, i in zip(j[10:], ai[10:]) if i is not None and i <= 2), None),
+                     "first_recover_i_le_2": next((e["iteration"] for e, i in zip(j, ai) if i is not None and i <= 2 and e["iteration"] > next(f["iteration"] for f, g in zip(j, ai) if g is not None and g >= 7)), None),
                      "largest_is_H2_steps": sum(1 for e in j if e["largest"][0]["name"].split(".")[-1] == "H2"), "largest_is_tar_steps": len(tar), "first_tar_dominant": tar[0] if tar else None,
                      "rejects_s_lt_0": sum(1 for e in j for t in e["trials"] if "s < 0" in t["reason"]), "trials": sum(len(e["trials"]) for e in j),
                      "plateau_slope_per_step": {"20_180": (ms[179] - ms[19]) / 160, "190_229": (ms[228] - ms[189]) / 39, "231_246": (ms[245] - ms[230]) / 15}}
