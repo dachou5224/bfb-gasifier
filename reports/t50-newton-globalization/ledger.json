@@ -1,0 +1,88 @@
+{
+  "task": "T50",
+  "branch": "task/T50-newton-globalization-audit",
+  "baseline": "01bfdac52595dd094c5be28294a14b5503e7edfd",
+  "review_base": "ca0ce1c429087f2a3e3871298011d0cba55cc952",
+  "formal_solve": 0,
+  "hamel_delta": 0,
+  "tools_delta": 0,
+  "python_lines": 1105,
+  "python_limit": 1150,
+  "d_stage_lines": 322,
+  "d_stage_limit": 350,
+  "verdict": "N3+M1",
+  "recommend": "阶段 D 判定 N3+M1：规则 2 与对数上限均未在第四轮冻结量下收敛。继续坐标/雅可比/全局化机制研究，不自动归因外层映射，不立内层阻尼生产 ADR。",
+  "gates": {
+    "phase_a_passed": true,
+    "phase_a_rerun": false,
+    "align_F_ok": true,
+    "c2_baseline_ok": true
+  },
+  "budget": {
+    "A_elapsed_s": 1987.035657666,
+    "A_precalc": 8,
+    "BC_elapsed_s": 11.003352333,
+    "BC_trial_eval": 66,
+    "BC_residual_eval": 352,
+    "BC_grouped_J": 3,
+    "BC_linear_solve": 39,
+    "BC_precalc": 0,
+    "c2_rule12_cache": true
+  },
+  "b1": {
+    "hover_char_drop_g": 8.58506022428665,
+    "hover_char_drop_pct": 6.13355257862672,
+    "hover_ash_drop_mg": 0.794322691221796,
+    "hover_ash_drop_pct": 2.913692625311395,
+    "bed_free_unchanged": true,
+    "nonzero_drop_confirmed": true,
+    "conservation_or_newton_cause_unproven": true
+  },
+  "d3": {
+    "rule2_alpha": 0.25,
+    "rule2_solvable": true,
+    "next_dir_alpha_0_25_C6H6": {"y": -47.9181825696026, "dy": -12498.266731333255, "exp_underflow_if_full": true}
+  },
+  "c2": {
+    "rule2_matches_rule1": true,
+    "step_246_terminal_on_rule2_selected": true,
+    "rule3_reason_60_225": "不变换的气体出流 < −τ_n",
+    "rule3_reason_240_246": "PropertyError: Ar 的摩尔分数为负"
+  },
+  "stage_d": {
+    "approved_baseline": "695ab82",
+    "d1_rerun": false,
+    "historical_gate_timing": "首次运行时 check_gate() 在 D1-a 第 3 步奇异之后调用，属事后核验，不是事前熔断",
+    "historical_step1_branch": "保存第 1 步接受后的 x/y/F 与接受前的 J/delta；J/delta 与 J1/delta1 逐位一致",
+    "common_prefix_step2_bitwise": true,
+    "gate_ok_posthoc": true,
+    "d1a": {"status": "NOT_CONVERGED", "reason": "Singular matrix", "iterations": 3},
+    "d1b": {"status": "DAMPING_FAILED", "iterations": 5},
+    "M": "M1",
+    "N": "N3",
+    "path": "N3+M1",
+    "J": 8,
+    "trial_evals": 94,
+    "trial_evals_are_not_residual_evals": true,
+    "residual_evals_first_process": "unknown",
+    "precalc": 0,
+    "elapsed_s_first_process": 23.894,
+    "historical_d2_index_error": true,
+    "historical_d2_only_repair_after_index_error": true,
+    "fuse": false,
+    "d2_repair": {
+      "elapsed_s": 0.109813416,
+      "residual_evals": 2,
+      "prior_repair_after_review_residual_evals": 2,
+      "d1_rerun": false
+    },
+    "assembly_gaps_kg_s": {
+      "entry_char": 6.23416249179165e-17,
+      "entry_ash": 2.3418766925686896e-17,
+      "accepted_char": -5.2909066017292616e-17,
+      "accepted_ash": -2.1467203015212988e-17
+    },
+    "ash_denominator": "ash_all 含床区惰性存量；自由空间灰存量单列为 freeboard_ash_all",
+    "mask_switch_note": "装配闭合不代表活动掩码更新对收敛没有影响"
+  }
+}

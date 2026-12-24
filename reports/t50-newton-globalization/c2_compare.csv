@@ -1,0 +1,9 @@
+step,accepted_i,cache_used,rule1_alpha,rule2_alpha,rule2_solvable,rule3,rule3_reason,terminal_inner_met,terminal_final_ok
+60,13,True,0.0001220703125,0.0001220703125,True,none,"不变换的气体出流 < −τ_n（freeboard[b=14,geo=1].gas_outflow.gas.Ar = -4.007e-12）",,
+100,14,True,6.103515625e-05,6.103515625e-05,True,none,"不变换的气体出流 < −τ_n（freeboard[b=14,geo=1].gas_outflow.gas.Ar = -2.722e-12）",,
+180,7,True,0.0078125,0.0078125,True,none,"不变换的气体出流 < −τ_n（bed[b=15,geo=0].gas_outflow.bubble.Ar = -3.569e-11）",,
+186,1,True,0.5,0.5,True,none,"不变换的气体出流 < −τ_n（bed[b=15,geo=0].gas_outflow.bubble.Ar = -3.488e-11）",,
+200,9,True,0.001953125,0.001953125,True,none,"不变换的气体出流 < −τ_n（bed[b=15,geo=0].gas_outflow.bubble.Ar = -3.732e-11）",,
+225,5,True,0.03125,0.03125,True,none,"不变换的气体出流 < −τ_n（bed[b=15,geo=0].gas_outflow.bubble.Ar = -2.974e-11）",,
+240,1,True,0.5,0.5,True,none,PropertyError: Ar 的摩尔分数为负,,
+246,1,True,0.5,0.5,True,none,PropertyError: Ar 的摩尔分数为负,True,True
