@@ -385,7 +385,7 @@ def stage_b(s, anchors):
         np.savez(out / f"{tag}.npz", Ju0=Ju0, Ju1=Ju1, Cu=Cu, D=D, du_f=np.array([] if du_f is None else du_f),
                  Ddy=np.array([] if delta is None else D * delta))
     with (HERE / "col_resolution.csv").open("w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(table[0].keys())); w.writeheader(); w.writerows(table)
+        w = csv.DictWriter(fh, fieldnames=list(table[0].keys()), lineterminator="\n"); w.writeheader(); w.writerows(table)
     dump(out / "summary.json", {"budget": BUD.snap(), "points": {k: {"B1_rel": summary[k]["B1"]["rel"], "B1_err": summary[k]["B1"]["err"],
                                                                     "zero_cols": summary[k]["B1"]["zero_cols"]} for k in summary}})
     return summary
@@ -498,7 +498,7 @@ def stage_c(s, anchors, bsum):
                 if set(half.get("underflow3") or []) != set(ZERO3): raise Stop("P¼ 半步未复现三槽下溢")
         point["budget"] = BUD.snap(); dump(out / f"{tag}.json", point)
     with (HERE / "path_compare.csv").open("w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(table[0].keys())); w.writeheader(); w.writerows(table)
+        w = csv.DictWriter(fh, fieldnames=list(table[0].keys()), lineterminator="\n"); w.writeheader(); w.writerows(table)
     dump(out / "summary.json", {"budget": BUD.snap(), "paths": {k: {"alpha": (v["main"] or {}).get("alpha"), "phi_rel": (v["main"] or {}).get("phi_rel")} for k, v in paths.items()}})
     return paths
 

@@ -26,8 +26,8 @@
   },
   {
    "path": "reports/t51-near-zero-coordinates/col_resolution.csv",
-   "sha256": "8b64d5d67b959eab797f7ede110218f5380f498e5194839180a743b9762b8830",
-   "bytes": 256409
+   "sha256": "c216f72dff7cadf19c6407450afdda3999b979db0b2c4e73ffce6666e1c7687d",
+   "bytes": 254824
   },
   {
    "path": "reports/t51-near-zero-coordinates/common.py",
@@ -41,8 +41,8 @@
   },
   {
    "path": "reports/t51-near-zero-coordinates/path_compare.csv",
-   "sha256": "50b376a841b3f8d2f4c1a5473f0228d8374bbe280b7f9367b2486f3554e9b66e",
-   "bytes": 822
+   "sha256": "d2c002709767b134b556b49ed791a27b04f64ed2b2ffc6493347e0d5f2d65d92",
+   "bytes": 811
   },
   {
    "path": "reports/t51-near-zero-coordinates/plan.md",
