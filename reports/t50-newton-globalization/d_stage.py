@@ -102,7 +102,24 @@ def record_step(it, y, F, J, delta, cols, rel, acc, names, tr, scales, W, blocks
         rec["watch_dx_act"] = [{"name": names[i], "dx": float(tr.to_x(y_acc)[i] - x[i])} for i in dict.fromkeys(watch)]
     return rec
 
-def run_traj(tag, start, nu_max, log_cap, t0, s, journal_from=1):
+def check_gate(s, scan, y1, F1, J2=None, delta2=None):
+    row = next(r for r in scan["rows"] if r.get("alpha") == 0.25)
+    ref = scan["next_dir"]["0.25"]
+    bn = block_norms(F1, s["W"], s["blocks"])
+    checks = []
+    def add(name, a, b):
+        ok, d = close_scalar(a, b); checks.append({"name": name, "got": float(a) if a is not None else a, "ref": float(b) if b is not None else b, "ok": bool(ok), "diff": d})
+    add("merit", bn["merit"], row["merit"]); add("gas", bn["gas"], row["gas"]); add("solid", bn["solid"], row["solid"]); add("energy", bn["energy"], row["energy"])
+    if J2 is None or delta2 is None:
+        J2, delta2, cols, rel, stats, err = newton_step_at(y1, F1, s["frozen"], s["rule"], s["tr"], s["scales"], s["layout"], s["blocks"])
+        if err: return {"ok": False, "error": err, "checks": checks}
+    add("next_max_abs_dy", float(np.max(np.abs(delta2))), ref["max_abs_dy"])
+    add("next_scaled_norm", float(np.linalg.norm(delta2 / _column_scale(y1, s["scales"]))), ref["scaled_norm"])
+    for t in ref["trace"]:
+        j = s["names"].index(t["name"]); add(t["name"] + ".y", float(y1[j]), t["y"]); add(t["name"] + ".dy", float(delta2[j]), t["dy"])
+    return {"ok": all(c["ok"] for c in checks), "checks": checks, "J": J2, "delta": delta2, "y": y1, "F": F1}
+
+def run_traj(tag, start, nu_max, log_cap, t0, s, journal_from=1, scan=None):
     y, F = np.array(start["y"], float), np.array(start["F"], float)
     frozen, rule, tr, scales, layout, blocks, names, W, cfg = s["frozen"], s["rule"], s["tr"], s["scales"], s["layout"], s["blocks"], s["names"], s["W"], s["cfg"]
     journal, status, reason = [], "NOT_CONVERGED", ""
@@ -122,7 +139,14 @@ def run_traj(tag, start, nu_max, log_cap, t0, s, journal_from=1):
             return {"status": "DAMPING_FAILED", "reason": "没有使规则 2 接受的可行下降步", "iterations": it, "journal": journal, "y": y, "F": F, "J": J, "fail": "damping"}
         y, F = point, vals
         if it == 1 and tag == "d1a":
-            np.savez(D / "d1a/step1_branch.npz", x=tr.to_x(y), y=y, F=F, J=J, delta=delta, scales=scales)
+            # 第 1 步接受点 y1/x1/F1；接受点上的下一步 J2/delta2。门禁在进入第 2 步阻尼之前。
+            J2, delta2, cols2, rel2, stats2, err2 = newton_step_at(y, F, frozen, rule, tr, scales, layout, blocks)
+            np.savez(D / "d1a/step1_branch.npz", y1=y, x1=tr.to_x(y), F1=F, J2=J2, delta2=np.array([] if delta2 is None else delta2),
+                     y=y, x=tr.to_x(y), F=F, J=J2, delta=np.array([] if delta2 is None else delta2), scales=scales)
+            if err2: raise StopD("第 1 步接受点下一步线性求解失败: " + err2)
+            gate = check_gate(s, scan, y, F, J2, delta2)
+            dump(D / "d1a/gate.json", {k: v for k, v in gate.items() if k not in ("J", "delta", "y", "F")})
+            if not gate.get("ok"): raise StopD("第 1 步硬复现门失败")
         if inner_met(F, blocks, cfg.residual_tolerance):
             fin = rule.final(tr.to_x(y))
             if fin.get("ok"):
@@ -131,86 +155,102 @@ def run_traj(tag, start, nu_max, log_cap, t0, s, journal_from=1):
     tail = [{"iteration": r["iteration"], "merit": r.get("merit"), "alpha": r.get("alpha")} for r in journal[-20:]]
     return {"status": "NOT_CONVERGED", "reason": "内层超过 nu_max", "iterations": journal_from + nu_max - 1, "journal": journal, "y": y, "F": F, "fail": "numax", "tail": tail}
 
-def gate_step1(traj, scan):
-    row = next(r for r in scan["rows"] if r.get("alpha") == 0.25)
-    ref = scan["next_dir"]["0.25"]
-    rec = traj["journal"][0]
-    checks = []
-    def add(name, a, b):
-        ok, d = close_scalar(a, b); checks.append({"name": name, "got": a, "ref": b, "ok": ok, "diff": d})
-    add("alpha", rec.get("alpha"), 0.25)
-    add("merit", rec["blocks"]["merit"] if rec.get("accepted_dx") is None else None, row["merit"])
-    # 接受后 merit 在下一步入口；第 1 步记录的是入口 merit。改用分叉快照。
-    snap = np.load(D / "d1a/step1_branch.npz")
-    W = None
-    return checks, row, ref, snap
-
-def check_gate(s, scan):
-    snap = np.load(D / "d1a/step1_branch.npz")
-    row = next(r for r in scan["rows"] if r.get("alpha") == 0.25)
-    ref = scan["next_dir"]["0.25"]
-    bn = block_norms(snap["F"], s["W"], s["blocks"])
-    checks = []
-    def add(name, a, b):
-        ok, d = close_scalar(a, b); checks.append({"name": name, "got": float(a) if a is not None else a, "ref": float(b) if b is not None else b, "ok": bool(ok), "diff": d})
-    add("merit", bn["merit"], row["merit"]); add("gas", bn["gas"], row["gas"]); add("solid", bn["solid"], row["solid"]); add("energy", bn["energy"], row["energy"])
-    # 下一步方向：分叉快照保存的是第 1 步入口 J/delta；下一步须在接受点重算
-    J, delta, cols, rel, stats, err = newton_step_at(snap["y"], snap["F"], s["frozen"], s["rule"], s["tr"], s["scales"], s["layout"], s["blocks"])
-    if err: return {"ok": False, "error": err, "checks": checks}
-    add("next_max_abs_dy", float(np.max(np.abs(delta))), ref["max_abs_dy"])
-    add("next_scaled_norm", float(np.linalg.norm(delta / _column_scale(snap["y"], s["scales"]))), ref["scaled_norm"])
-    for t in ref["trace"]:
-        j = s["names"].index(t["name"]); add(t["name"] + ".y", float(snap["y"][j]), t["y"]); add(t["name"] + ".dy", float(delta[j]), t["dy"])
-    return {"ok": all(c["ok"] for c in checks), "checks": checks, "J": J, "delta": delta, "y": snap["y"], "F": snap["F"]}
-
-def stock_tot(st):
+def stock_tot(st, frozen):
+    inert = frozen.geometric_mass_kg - st.bed_char_kg.sum(axis=1) - frozen.fuel_bed_kg.sum(axis=1)
+    fb_ash = float(np.sum(st.freeboard_ash_free_kg) + np.sum(st.freeboard_ash_hover_kg))
     return {"bed_char": float(np.sum(st.bed_char_kg)), "free_char": float(np.sum(st.freeboard_char_free_kg)),
             "hover_char": float(np.sum(st.freeboard_char_hover_kg)), "free_ash": float(np.sum(st.freeboard_ash_free_kg)),
-            "hover_ash": float(np.sum(st.freeboard_ash_hover_kg)),
+            "hover_ash": float(np.sum(st.freeboard_ash_hover_kg)), "bed_inert": float(np.sum(inert)),
+            "freeboard_ash_all": fb_ash,
             "char_all": float(np.sum(st.bed_char_kg) + np.sum(st.freeboard_char_free_kg) + np.sum(st.freeboard_char_hover_kg)),
-            "ash_all": float(np.sum(st.freeboard_ash_free_kg) + np.sum(st.freeboard_ash_hover_kg))}
+            "ash_all": float(np.sum(inert)) + fb_ash}
+
+def _coeff(arr, i, k):
+    return None if arr is None else float(np.asarray(arr)[i, k])
 
 def run_d2():
-    rounds = []
-    ends = {1: np.load(A / "round_1_end.npz", allow_pickle=True), 2: np.load(A / "round_2_end.npz", allow_pickle=True),
-            3: np.load(A / "round_3_end.npz", allow_pickle=True)}
+    missing = []
+    ends = {r: np.load(A / f"round_{r}_end.npz", allow_pickle=True) for r in (1, 2, 3)}
     z4 = np.load(A / "r4_step.npz", allow_pickle=True)
     frozen = {i: pickle.loads((A / f"frozen_{i:02d}.pkl").read_bytes()) for i in range(1, 9)}
-    # 轮入口冻结量：precalc 5/6/7/8 对应第 1–4 轮
     fmap = {1: frozen[5], 2: frozen[6], 3: frozen[7], 4: frozen[8]}
-    states = {r: unpack_state(ends[r]["x"], fmap[r]) for r in (1, 2, 3)}
-    states[4] = unpack_state(z4["x0"], fmap[4])
+    returned = {1: pickle.loads((A / "state_06.pkl").read_bytes()), 2: pickle.loads((A / "state_07.pkl").read_bytes()),
+                3: pickle.loads((A / "state_08.pkl").read_bytes())}
+    ident = []
+    for r, st_i in ((1, 6), (2, 7), (3, 8)):
+        x_old = pack_state(returned[r], fmap[r])
+        ok = bool(np.array_equal(x_old, ends[r]["x"]))
+        ident.append({"round": r, "state": f"state_{st_i:02d}.pkl", "old_layout_bitwise": ok,
+                      "max_abs": float(np.max(np.abs(x_old - ends[r]["x"])))})
+        if not ok: missing.append(f"state_{st_i:02d} 与 round_{r}_end 旧布局不一致")
     names = {r: [s.name for s in unknown_slots(fmap[r])] for r in (1, 2, 3, 4)}
     trans = []
     for a, b in ((1, 2), (2, 3), (3, 4)):
         sa, sb = set(names[a]), set(names[b])
-        packed = unpack_state(pack_state(states[a], fmap[b]), fmap[b])
-        ta, tb, tp = stock_tot(states[a]), stock_tot(states[b]), stock_tot(packed)
+        packed = unpack_state(pack_state(returned[a], fmap[b]), fmap[b])
+        packed_x = pack_state(returned[a], fmap[b])
+        entry_x = np.array(z4["x0"], float) if b == 4 else packed_x
+        entry = unpack_state(entry_x, fmap[b])
+        ta, tp, te = stock_tot(returned[a], fmap[a]), stock_tot(packed, fmap[b]), stock_tot(entry, fmap[b])
         trans.append({"from": a, "to": b, "added": sorted(sb - sa), "removed": sorted(sa - sb),
-                      "end": ta, "entry": tb, "repack": tp,
+                      "precalc_return": ta, "entry": te, "repack": tp,
+                      "entry_repack_max_abs": float(np.max(np.abs(packed_x - entry_x))),
+                      "entry_matches_repack": bool(np.max(np.abs(packed_x - entry_x)) <= 1e-14),
                       "hover_char_drop": ta["hover_char"] - tp["hover_char"], "hover_ash_drop": ta["hover_ash"] - tp["hover_ash"],
                       "hover_char_drop_share": None if ta["hover_char"] == 0 else (ta["hover_char"] - tp["hover_char"]) / ta["hover_char"],
                       "char_all_drop_share": None if ta["char_all"] == 0 else (ta["char_all"] - tp["char_all"]) / ta["char_all"],
+                      "freeboard_ash_drop_share": None if ta["freeboard_ash_all"] == 0 else (ta["freeboard_ash_all"] - tp["freeboard_ash_all"]) / ta["freeboard_ash_all"],
                       "ash_all_drop_share": None if ta["ash_all"] == 0 else (ta["ash_all"] - tp["ash_all"]) / ta["ash_all"]})
     f3, f4 = fmap[3], fmap[4]
+    need = ("c_up_per_s", "c_down_per_s", "theta_up", "theta_down", "drift_hover_per_s", "drift_free_per_s",
+            "a_hover_per_s", "b_hover_per_s", "char_gen_hover_kg_s", "ash_gen_hover_kg_s", "hover")
+    for name in need:
+        if getattr(f4, name, None) is None: missing.append("frozen_08 缺 " + name)
     dropped = []
+    slots4 = unknown_slots(f4)
     for i in range(f3.n_freeboard):
         for k in range(f3.n_class):
             if bool(f3.hover[i, k]) and not bool(f4.hover[i, k]):
-                dropped.append({"balance": i, "class": k + 1, "hover4": bool(f4.hover[i, k]),
-                                "gen_char": float(f4.char_gen_hover_kg_s[i, k]), "gen_ash": float(f4.ash_gen_hover_kg_s[i, k]),
-                                "a_hover": float(np.asarray(f4.a_hover_per_s)[i, k]), "b_hover": float(np.asarray(f4.b_hover_per_s)[i, k]),
-                                "theta_up": None if f4.theta_up is None else float(f4.theta_up[i, k]),
-                                "in_unknowns": any(s.kind in ("char", "ash") and s.phase == "hover" and s.balance_index == i and s.size_class == k for s in unknown_slots(f4))})
-    gap = any(d["in_unknowns"] or d["gen_char"] != 0.0 or d["gen_ash"] != 0.0 for d in dropped)
-    # 方程装配：hover 为假时 residual 不写悬停衡算；生成项须为 0
-    m = "M2" if gap else "M1"
+                rec = {"balance": i, "class": k + 1, "hover4": bool(f4.hover[i, k]),
+                       "gen_char": float(f4.char_gen_hover_kg_s[i, k]), "gen_ash": float(f4.ash_gen_hover_kg_s[i, k]),
+                       "a_hover": _coeff(f4.a_hover_per_s, i, k), "b_hover": _coeff(f4.b_hover_per_s, i, k),
+                       "theta_up": _coeff(f4.theta_up, i, k), "theta_down": _coeff(f4.theta_down, i, k),
+                       "c_up": _coeff(f4.c_up_per_s, i, k), "c_down": _coeff(f4.c_down_per_s, i, k),
+                       "drift_hover": _coeff(f4.drift_hover_per_s, i, k), "drift_free": _coeff(f4.drift_free_per_s, i, k),
+                       "above_c_down": None if i == 0 else _coeff(f4.c_down_per_s, i - 1, k),
+                       "above_theta_down": None if i == 0 else _coeff(f4.theta_down, i - 1, k),
+                       "below_c_down": None if i + 1 >= f4.n_freeboard else _coeff(f4.c_down_per_s, i + 1, k),
+                       "below_theta_down": None if i + 1 >= f4.n_freeboard else _coeff(f4.theta_down, i + 1, k),
+                       "below_hover": None if i + 1 >= f4.n_freeboard else bool(f4.hover[i + 1, k]),
+                       "in_unknowns": any(s.kind in ("char", "ash") and s.phase == "hover" and s.balance_index == i and s.size_class == k for s in slots4)}
+                if any(rec[n] is None for n in ("a_hover", "b_hover", "theta_up", "theta_down", "c_up", "c_down", "drift_hover", "drift_free")):
+                    missing.append(f"脱落格 {i}/k{k+1} 关键系数缺失")
+                dropped.append(rec)
+    snap = np.load(D / "d1a/step1_branch.npz")
+    x_acc = np.array(snap["x1"] if "x1" in snap.files else snap["x"], float)
+    try:
+        BUD["residual"] += 1; r_entry = evaluate_residual(np.array(z4["x0"], float), f4)
+        BUD["residual"] += 1; r_acc = evaluate_residual(x_acc, f4)
+        gaps = {"entry": {"char_gap_kg_s": float(r_entry.char_gap_kg_s), "ash_gap_kg_s": float(r_entry.ash_gap_kg_s)},
+                "accepted_alpha_0_25": {"char_gap_kg_s": float(r_acc.char_gap_kg_s), "ash_gap_kg_s": float(r_acc.ash_gap_kg_s)},
+                "residual_evals": 2}
+    except Exception as exc:
+        missing.append("evaluate_residual 失败: " + str(exc)); gaps = {"residual_evals": BUD["residual"], "error": str(exc)}
+    leak = any(d["in_unknowns"] or d["hover4"] or d["gen_char"] != 0.0 or d["gen_ash"] != 0.0
+               or d["a_hover"] not in (0.0, None) or d["b_hover"] not in (0.0, None) or d["theta_up"] not in (0.0, None)
+               or d["c_up"] not in (0.0, None) or d["drift_hover"] not in (0.0, None) or d["drift_free"] not in (0.0, None)
+               or (d["above_c_down"] not in (0.0, None)) or (d["above_theta_down"] not in (0.0, None)) for d in dropped)
+    gap_closed = (not missing) and "error" not in gaps and all(abs(gaps[p][k]) <= 1e-12 for p in ("entry", "accepted_alpha_0_25") for k in ("char_gap_kg_s", "ash_gap_kg_s"))
+    if missing or not dropped: M = "M3"
+    elif leak or not gap_closed: M = "M2"
+    else: M = "M1"
     names4 = names[4]; F4 = np.array(z4["F0"], float)
     row = names4.index("freeboard[b=15,geo=0].ash.free.k7") if "freeboard[b=15,geo=0].ash.free.k7" in names4 else int(np.argmax(np.abs(F4)))
     d2c = {"max_solid_row": names4[row], "F": float(F4[row]), "dropped": dropped,
            "identifiable": False, "note": "无免假设反事实，脱落与冻结量刷新对入口残差及首步方向的各自占比不可辨识"}
-    return {"transitions": trans, "dropped_round4": dropped, "M": m, "d2c": d2c,
-            "propositions": {"initial_transfer_conserved": False, "assembly_closed": m == "M1", "reachable_solution": "未判定"}}
+    return {"identity": ident, "transitions": trans, "dropped_round4": dropped, "assembly_gaps": gaps, "M": M, "missing": missing, "d2c": d2c,
+            "propositions": {"initial_transfer_conserved": False, "assembly_closed": M == "M1", "reachable_solution": "未判定",
+                             "mask_switch_convergence_effect": "装配闭合不代表活动掩码更新对收敛没有影响"}}
 
 def decide(d1a, d1b, M, fuse):
     if fuse: return {"fuse": True, "N": None, "M": M, "path": "执行熔断"}
@@ -233,23 +273,34 @@ def main():
     expect = json.loads((D / "input_hashes.json").read_text())
     bad = [k for k, v in expect.items() if sha(ROOT / k) != v]
     if bad: raise StopD("输入哈希不符: " + ",".join(bad))
+    d2_only = "--d2-only" in sys.argv
+    if d2_only:
+        d2 = run_d2(); dump(D / "d2/audit.json", d2)
+        elapsed = time.monotonic() - t0
+        prev = json.loads((D / "summary.json").read_text()) if (D / "summary.json").is_file() else {}
+        d1a = prev.get("d1a") or json.loads((D / "d1a/journal.json").read_text())
+        d1b = prev.get("d1b") or json.loads((D / "d1b/journal.json").read_text())
+        verdict = decide(d1a, d1b, d2["M"], False)
+        summary = dict(prev)
+        summary.update({"d2_M": d2["M"], "verdict": verdict, "d2_repair": {"elapsed_s": elapsed, "residual_evals": BUD["residual"],
+                        "precalc": 0, "J": 0, "note": "仅离线补跑 D2，未重跑 D1-a/D1-b/阶段 A"}})
+        dump(D / "summary.json", summary)
+        print(json.dumps({"d2_M": d2["M"], "elapsed_s": elapsed, "residual": BUD["residual"], "verdict": verdict, "missing": d2["missing"]}, ensure_ascii=False))
+        return 0
     signal.signal(signal.SIGALRM, lambda s, f: (_ for _ in ()).throw(StopD("阶段 D 进程硬超时")))
     signal.alarm(int(LIMIT_S))
     s = setup(); scan = json.loads((SCR / "b/scan.json").read_text())
-    d1a = run_traj("d1a", {"y": s["y"], "F": s["F"]}, 100, None, t0, s, 1)
+    d1a = run_traj("d1a", {"y": s["y"], "F": s["F"]}, 100, None, t0, s, 1, scan)
     dump(D / "d1a/journal.json", {k: v for k, v in d1a.items() if k not in ("y", "F", "J")})
-    gate = None; d1b = None; skip = None
-    if d1a.get("journal") and (D / "d1a/step1_branch.npz").is_file():
-        gate = check_gate(s, scan); dump(D / "d1a/gate.json", {k: v for k, v in gate.items() if k not in ("J", "delta", "y", "F")})
-        if not gate.get("ok"): raise StopD("第 1 步硬复现门失败")
-    else:
-        raise StopD("D1-a 未完成第 1 步，无法做复现门")
+    gate_ok = (D / "d1a/gate.json").is_file() and json.loads((D / "d1a/gate.json").read_text()).get("ok")
+    if not gate_ok: raise StopD("D1-a 未在第 1 步接受后通过复现门")
+    d1b = None; skip = None
     if d1a.get("status") == "CONVERGED":
         skip = "D1-a 已通过 inner_met 与第 3 层 final，跳过 D1-b"
     elif BUD["J"] + 99 <= J_MAX:
         snap = np.load(D / "d1a/step1_branch.npz")
-        # 分叉后从第 2 步继续；先用接受点状态，下一步 J 由轨迹内计算
-        d1b = run_traj("d1b", {"y": snap["y"], "F": snap["F"]}, 99, 20.0, t0, s, 2)
+        yb = snap["y1"] if "y1" in snap.files else snap["y"]; Fb = snap["F1"] if "F1" in snap.files else snap["F"]
+        d1b = run_traj("d1b", {"y": yb, "F": Fb}, 99, 20.0, t0, s, 2)
         dump(D / "d1b/journal.json", {k: v for k, v in d1b.items() if k not in ("y", "F", "J")})
     else:
         skip = "剩余分组 J 不足，未启动 D1-b"
@@ -258,7 +309,7 @@ def main():
     elapsed = time.monotonic() - t0
     summary = {"elapsed_s": elapsed, "budget": BUD, "d1a": {k: d1a.get(k) for k in ("status", "reason", "iterations", "fail")},
                "d1b": None if d1b is None else {k: d1b.get(k) for k in ("status", "reason", "iterations", "fail")},
-               "skip_d1b": skip, "gate_ok": None if gate is None else gate.get("ok"), "d2_M": d2["M"], "verdict": verdict,
+               "skip_d1b": skip, "gate_ok": True, "d2_M": d2["M"], "verdict": verdict,
                "d1a_tail": d1a.get("tail"), "d1b_tail": None if d1b is None else d1b.get("tail")}
     dump(D / "summary.json", summary)
     print(json.dumps(summary, ensure_ascii=False, default=str))

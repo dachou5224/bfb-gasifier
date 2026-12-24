@@ -61,10 +61,23 @@ def main():
               "dogleg_finite": bool(step is not None and np.isfinite(step).all()), "dogleg_kind": kind,
               "precalc_fuse": fused, "damp_accepted": out is not None, "phi0": phi_of(F, W),
               "v2": V2.is_file(), "t48_frozen": sha(T48 / "frozen.pkl"), "precalculate_calls": 0, "solve_case_calls": 0}
+    import d_stage as ds
+    src = Path(ds.__file__).read_text()
+    gate_src_ok = ("gate_step1" not in src) and ('if it == 1 and tag == "d1a"' in src) and ("第 1 步硬复现门失败" in src)
+    m3 = ds.decide({"status": "NOT_CONVERGED", "fail": "singular"}, {"status": "DAMPING_FAILED", "fail": "damping"}, "M3", False)
+    d2p = SCR / "d/d2/audit.json"
+    d2 = json.loads(d2p.read_text()) if d2p.is_file() else {}
+    d2_ok = bool(d2.get("M") in ("M1", "M2", "M3") and d2.get("assembly_gaps", {}).get("residual_evals") == 2
+                 and all(x.get("old_layout_bitwise") for x in d2.get("identity") or [])
+                 and all("freeboard_ash_all" in (t.get("precalc_return") or {}) for t in d2.get("transitions") or [])
+                 and all("c_up" in rec and "above_c_down" in rec and "drift_hover" in rec for rec in d2.get("dropped_round4") or []))
+    d1_keep = sha(SCR / "d/d1a/journal.json") == "f1d85d1e26f222d68ce6139e8e7a96897809d7967c92c4072dd5929a100eb0dc" and sha(SCR / "d/d1b/journal.json") == "5e0b811b9d1358ca65a275f045e08df09beff8da519d14b608fad492fdd1720c"
+    report.update({"gate_src_ok": gate_src_ok, "m3_path": m3.get("path"), "d2_ok": d2_ok, "d1_keep": d1_keep})
     report["ok"] = bool(report["inputs_ok"] and report["c2_ok"] and report["proj_ok"] and report["cmp_ok"]
-                        and report["dogleg_finite"] and report["precalc_fuse"] and not report["zero_rows"])
+                        and report["dogleg_finite"] and report["precalc_fuse"] and not report["zero_rows"]
+                        and gate_src_ok and m3.get("path") == "任意N+M3" and d2_ok and d1_keep)
     dump(SCR / "gate/selfcheck.json", report)
-    print(json.dumps({k: report[k] for k in ("ok", "inputs_ok", "c2_ok", "proj_ok", "cmp_ok", "precalc_fuse", "zero_cols")}, ensure_ascii=False))
+    print(json.dumps({k: report[k] for k in ("ok", "inputs_ok", "c2_ok", "proj_ok", "cmp_ok", "precalc_fuse", "zero_cols", "gate_src_ok", "m3_path", "d2_ok", "d1_keep")}, ensure_ascii=False))
     return 0 if report["ok"] else 1
 
 if __name__ == "__main__":
