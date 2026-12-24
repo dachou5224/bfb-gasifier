@@ -21,8 +21,8 @@
  "artifacts": [
   {
    "path": "reports/t51-near-zero-coordinates/audit.py",
-   "sha256": "22b44a70a03e8868999dfc4f9431e26652bf570451bd2efb7eedb51ac5e72e83",
-   "bytes": 35835
+   "sha256": "178b1ab0fcf946aabaa0551994ef6b89f92fb949012dcb9cca1f76ac2424756d",
+   "bytes": 35877
   },
   {
    "path": "reports/t51-near-zero-coordinates/col_resolution.csv",
