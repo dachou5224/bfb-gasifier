@@ -1,0 +1,49 @@
+{
+  "task": "T50",
+  "branch": "task/T50-newton-globalization-audit",
+  "baseline": "01bfdac52595dd094c5be28294a14b5503e7edfd",
+  "t49_merge": "a59c31e",
+  "formal_solve": 0,
+  "hamel_delta": 0,
+  "tools_delta": 0,
+  "python_lines": 675,
+  "python_limit": 800,
+  "verdict": "方向保留",
+  "recommend": "下一卡另立 ADR，优先验证分块接受条件（规则 2）。只主张 D3 第四轮全步防失稳，不声称 C2 加速或多步收敛。",
+  "gates": {
+    "s16_sha256": "95c3ce55ece29319df626db87cccb2fa87d064fa265896feed4478f0e876a3b6",
+    "selfcheck": true,
+    "pytest": {"passed": 675, "failed": 1, "exception": "pdfplumber / test_cli_skip_render_does_not_rewrite_png"},
+    "phase_a_passed": true,
+    "phase_a_bitwise_failure_snapshot": true
+  },
+  "budget": {
+    "A_elapsed_s": 1987.035657666,
+    "A_precalc": 8,
+    "A_starts": 1,
+    "BC_elapsed_s": 30.0234595,
+    "BC_grouped_J": 6,
+    "BC_eval": 331,
+    "BC_linear_solve": 6,
+    "BC_precalc": 0
+  },
+  "slots": {"round1": 1030, "round2": 1032, "round3": 1042, "round4": 1034, "initial_first_precalc": 1032},
+  "d3": {
+    "alpha1_rejected_by_rule2": true,
+    "rule2_alpha": 0.25,
+    "rule2_solvable": true,
+    "first_solvable_descent": [0.5, 0.25],
+    "rule3_chosen": null,
+    "gas_amp": 33.05065940822478
+  },
+  "c2": {
+    "rule2_matches_rule1": true,
+    "step_246_terminal": true,
+    "rule3_chosen": null
+  },
+  "missing": [
+    "alpha<=1/8 下降点未重建 J",
+    "内层试探未重算外层底部残差",
+    "C2 部分代表步无 T49 时间尺度缓存"
+  ]
+}
