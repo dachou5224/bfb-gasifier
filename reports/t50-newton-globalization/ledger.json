@@ -6,10 +6,10 @@
   "formal_solve": 0,
   "hamel_delta": 0,
   "tools_delta": 0,
-  "python_lines": 770,
-  "python_limit": 800,
-  "verdict": "方向保留",
-  "recommend": "规则 2 通过单步筛查，但下一步对数牛顿方向仍有严重尺度退化风险，暂不建议直接进入生产实施。下一阶段先做第四轮冻结量下的受控多步反事实回放，并同步审计活动槽切换的状态传递，再决定是否立生产级全局化 ADR。",
+  "python_lines": 1041,
+  "python_limit": 1150,
+  "verdict": "N3+M1",
+  "recommend": "阶段 D 判定 N3+M1：规则 2 与对数上限均未在第四轮冻结量下收敛。继续坐标/雅可比/全局化机制研究，不自动归因外层映射，不立内层阻尼生产 ADR。",
   "gates": {
     "phase_a_passed": true,
     "phase_a_rerun": false,
@@ -46,5 +46,19 @@
     "step_246_terminal_on_rule2_selected": true,
     "rule3_reason_60_225": "不变换的气体出流 < −τ_n",
     "rule3_reason_240_246": "PropertyError: Ar 的摩尔分数为负"
+  },
+  "stage_d": {
+    "approved_baseline": "695ab82",
+    "gate_ok": true,
+    "d1a": {"status": "NOT_CONVERGED", "reason": "Singular matrix", "iterations": 3},
+    "d1b": {"status": "DAMPING_FAILED", "iterations": 5},
+    "M": "M1",
+    "N": "N3",
+    "path": "N3+M1",
+    "J": 8,
+    "trial_evals": 94,
+    "precalc": 0,
+    "elapsed_s": 23.894,
+    "d2_only_repair": true
   }
 }
