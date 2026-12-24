@@ -2,48 +2,49 @@
   "task": "T50",
   "branch": "task/T50-newton-globalization-audit",
   "baseline": "01bfdac52595dd094c5be28294a14b5503e7edfd",
-  "t49_merge": "a59c31e",
+  "review_base": "d7183660cae69af589db6a4f990982d18270adb4",
   "formal_solve": 0,
   "hamel_delta": 0,
   "tools_delta": 0,
-  "python_lines": 675,
+  "python_lines": 770,
   "python_limit": 800,
   "verdict": "方向保留",
-  "recommend": "下一卡另立 ADR，优先验证分块接受条件（规则 2）。只主张 D3 第四轮全步防失稳，不声称 C2 加速或多步收敛。",
+  "recommend": "规则 2 通过单步筛查，但下一步对数牛顿方向仍有严重尺度退化风险，暂不建议直接进入生产实施。下一阶段先做第四轮冻结量下的受控多步反事实回放，并同步审计活动槽切换的状态传递，再决定是否立生产级全局化 ADR。",
   "gates": {
-    "s16_sha256": "95c3ce55ece29319df626db87cccb2fa87d064fa265896feed4478f0e876a3b6",
-    "selfcheck": true,
-    "pytest": {"passed": 675, "failed": 1, "exception": "pdfplumber / test_cli_skip_render_does_not_rewrite_png"},
     "phase_a_passed": true,
-    "phase_a_bitwise_failure_snapshot": true
+    "phase_a_rerun": false,
+    "align_F_ok": true,
+    "c2_baseline_ok": true
   },
   "budget": {
     "A_elapsed_s": 1987.035657666,
     "A_precalc": 8,
-    "A_starts": 1,
-    "BC_elapsed_s": 30.0234595,
-    "BC_grouped_J": 6,
-    "BC_eval": 331,
-    "BC_linear_solve": 6,
-    "BC_precalc": 0
+    "BC_elapsed_s": 11.003352333,
+    "BC_trial_eval": 66,
+    "BC_residual_eval": 352,
+    "BC_grouped_J": 3,
+    "BC_linear_solve": 39,
+    "BC_precalc": 0,
+    "c2_rule12_cache": true
   },
-  "slots": {"round1": 1030, "round2": 1032, "round3": 1042, "round4": 1034, "initial_first_precalc": 1032},
+  "b1": {
+    "hover_char_drop_g": 8.58506022428665,
+    "hover_char_drop_pct": 6.13355257862672,
+    "hover_ash_drop_mg": 0.794322691221796,
+    "hover_ash_drop_pct": 2.913692625311395,
+    "bed_free_unchanged": true,
+    "nonzero_drop_confirmed": true,
+    "conservation_or_newton_cause_unproven": true
+  },
   "d3": {
-    "alpha1_rejected_by_rule2": true,
     "rule2_alpha": 0.25,
     "rule2_solvable": true,
-    "first_solvable_descent": [0.5, 0.25],
-    "rule3_chosen": null,
-    "gas_amp": 33.05065940822478
+    "next_dir_alpha_0_25_C6H6": {"y": -47.9181825696026, "dy": -12498.266731333255, "exp_underflow_if_full": true}
   },
   "c2": {
     "rule2_matches_rule1": true,
-    "step_246_terminal": true,
-    "rule3_chosen": null
-  },
-  "missing": [
-    "alpha<=1/8 下降点未重建 J",
-    "内层试探未重算外层底部残差",
-    "C2 部分代表步无 T49 时间尺度缓存"
-  ]
+    "step_246_terminal_on_rule2_selected": true,
+    "rule3_reason_60_225": "不变换的气体出流 < −τ_n",
+    "rule3_reason_240_246": "PropertyError: Ar 的摩尔分数为负"
+  }
 }

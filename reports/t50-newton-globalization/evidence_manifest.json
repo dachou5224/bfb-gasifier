@@ -201,8 +201,8 @@
   },
   {
    "path": ".scratch/t50/b/b1.json",
-   "sha256": "fe938aece540ccc021c57cf44fce91111d361c9596c577ce04cbdb9657ffa0d4",
-   "bytes": 1326
+   "sha256": "c1a78261a0913ef0ed529e045d76e39db33fc957baa52586f4ff0a3ed17cd41a",
+   "bytes": 4477
   },
   {
    "path": ".scratch/t50/b/d3_rule3.json",
@@ -211,8 +211,8 @@
   },
   {
    "path": ".scratch/t50/b/scan.json",
-   "sha256": "89ed934d9fa31762667ce495ebeb6e4adf218abd80f702eb6065513f672b062e",
-   "bytes": 28763
+   "sha256": "77c7e0bce4a34c642be207ac19c86a4f57f75f2e862df49d21727ee170f8dd13",
+   "bytes": 31920
   },
   {
    "path": ".scratch/t50/b/stderr.log",
@@ -226,8 +226,8 @@
   },
   {
    "path": ".scratch/t50/b/summary.json",
-   "sha256": "a94586e4322045cd658e1e539de4a5f3dcf7e2c033f9787fc21f0eec11d16ee3",
-   "bytes": 2389
+   "sha256": "0f1aa551fce65646ca2edccab4df076ddab8a6851ae60968c6a4906e8ef8489b",
+   "bytes": 4886
   },
   {
    "path": ".scratch/t50/b/svd.json",
@@ -241,13 +241,13 @@
   },
   {
    "path": ".scratch/t50/c/c2_table.json",
-   "sha256": "d785e8e4c78b69e651caf00728fc1bbc0e1157c12b7d4b09eecba266ee783b26",
-   "bytes": 7065
+   "sha256": "ea61655955c933c3e7764a40c8e167a122a0c0ebfe31aad278f9735b9096bfeb",
+   "bytes": 13362
   },
   {
    "path": ".scratch/t50/c/summary.json",
-   "sha256": "a94586e4322045cd658e1e539de4a5f3dcf7e2c033f9787fc21f0eec11d16ee3",
-   "bytes": 2389
+   "sha256": "0f1aa551fce65646ca2edccab4df076ddab8a6851ae60968c6a4906e8ef8489b",
+   "bytes": 4886
   },
   {
    "path": ".scratch/t50/gate/input_hashes.json",
