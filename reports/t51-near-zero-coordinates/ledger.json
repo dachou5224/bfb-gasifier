@@ -1,0 +1,76 @@
+{
+  "task": "T51",
+  "branch": "task/T51-near-zero-audit",
+  "baseline": "20db2a8927e7adc0773db70f98bbc61b7130f3eb",
+  "t50_merge": "1e8d68b",
+  "t51_spec": "e98ede0",
+  "formal_solve": 0,
+  "precalc": 0,
+  "outer_refresh": 0,
+  "multistep_replay": 0,
+  "hamel_delta": 0,
+  "tools_delta": 0,
+  "python_lines": 796,
+  "python_limit": 800,
+  "verdict": "未决",
+  "recommend": null,
+  "first_link": "P¼ 上同一局部切向量沿物理直线更新时，bed 15 气泡 C6H6 的 α_max,I = 8.001109445784126e-5，规则 2 只选中 2^-14，Φ 相对下降 1.221e-4",
+  "gates": {
+    "selfcheck_ok": true,
+    "pytest_passed": 675,
+    "pytest_failed": 1,
+    "pytest_exception": "tests/test_hamel_source_index.py::SourceIndexTests::test_cli_skip_render_does_not_rewrite_png",
+    "phase_a_ok": true,
+    "phase_a_bitwise": true
+  },
+  "budget": {
+    "elapsed_s": 142.682953166,
+    "A_s": 8.333275667,
+    "B_s": 19.759356708,
+    "C_s": 114.566793125,
+    "residual": 1909,
+    "trial": 148,
+    "J": 18,
+    "lin": 27,
+    "J_limit": 24,
+    "residual_limit": 6000,
+    "wall_limit_s": 2700
+  },
+  "A": {
+    "P0_rule2_alpha": 0.25,
+    "Pq_L_alpha": 0.5,
+    "Pq_half_underflow3": true,
+    "PF_zero_cols": [
+      "bed[b=15,geo=0].gas_outflow.bubble.H2",
+      "bed[b=15,geo=0].gas_outflow.bubble.C6H6",
+      "bed[b=15,geo=0].gas_outflow.bubble.C10H8"
+    ],
+    "PF_singular": true
+  },
+  "B": {
+    "P0_B1_rel": 5.2591550185934075e-15,
+    "Pq_B1_rel": 4.973850939975716e-15,
+    "PF_B1_rel": 1.5522676392171708e-14,
+    "Pq_C6H6_B0_err": 2.138206184015614e-06,
+    "Pq_C6H6_B1_err": 0.9999994109780994,
+    "PF_zero_col_stable_ref": false
+  },
+  "C": {
+    "qualify": {
+      "X": {"P0": true, "Pq": false, "Pq_why": "microstep"},
+      "F": {"P0": false, "P0_why": "microstep", "Pq": false, "Pq_why": "no_main"},
+      "G": {"P0": false, "Pq": false, "why": "G_succ"}
+    },
+    "Pq_X_alpha": 6.103515625e-05,
+    "Pq_X_phi_rel": 0.0001220862311774365,
+    "Pq_F_alpha_max": 4.712797085458486e-11,
+    "G_bvls_status": 2,
+    "G_optimality_tol_met": false
+  },
+  "units": {
+    "gas": "mol/s",
+    "merit": "W-weighted Euclidean, dimensionless",
+    "phi": "0.5*||W F||^2, dimensionless",
+    "alpha": "dimensionless step fraction"
+  }
+}
