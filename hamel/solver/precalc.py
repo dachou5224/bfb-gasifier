@@ -565,31 +565,57 @@ def _initial_inventory(case, flow, masses, share, fractions, temperature, notes,
     char = masses[:, None] * (1.0 - ash) * np.asarray(fractions)[None, :]
     state = _blank_state(case, temperature)
     state.bed_char_kg = char
+    # 固相交替期间只用平衡基底作临时气量；最终气相初值在 construct 结束处由 cold_start_gas 重建。
+    # 求解手段：ADR 0065（取代 ADR 0045 第 2 项的焦油附加）
     state.bed_gas_mol_s[:, 0, :] = flow.bed_mol_s * share
     state.bed_gas_mol_s[:, 1, :] = flow.bed_mol_s * (1.0 - share)
-    state.freeboard_gas_mol_s = flow.free_mol_s
-    # 焦油初值：燃料加入格及以上，按 T_init 下的热解产率另加苯与萘，不经反应。
-    # 自由空间存量取 0。求解手段：ADR 0045
-    bed_tar, free_tar = _initial_tar(case, yields)
-    state.bed_gas_mol_s[:, 0, :] += bed_tar * share
-    state.bed_gas_mol_s[:, 1, :] += bed_tar * (1.0 - share)
-    state.freeboard_gas_mol_s += free_tar
+    state.freeboard_gas_mol_s = flow.free_mol_s.copy()
     return state
+def _release_cumulative(frozen):
+    """纯内部释放的无反应输运累计（不含一次风/二次风边界）。求解手段：ADR 0065 v2。"""
+    species, n_bed, n_free = len(GAS_SPECIES), int(frozen.n_bed), int(frozen.n_freeboard)
+    share = float(frozen.feed_to_suspension)
+    if not np.isfinite(share) or not 0.0 < share < 1.0:
+        raise PrecalcError(f"feed_to_suspension={share} 不在 (0, 1) 内")
+    values = {}
+    for name, value, shape in (("pyro_bed_mol_s", frozen.pyro_bed_mol_s, (n_bed, species)),
+                               ("pyro_freeboard_mol_s", frozen.pyro_freeboard_mol_s, (n_free, species))):
+        array = np.asarray(value, dtype=float)
+        if array.shape != shape or not np.isfinite(array).all() or np.any(array < 0.0):
+            raise PrecalcError(f"{name} 必须是非负有限数组，形状 {shape}")
+        values[name] = array
+    bed = np.zeros((n_bed, 2, species))
+    carried = np.zeros((2, species))
+    for cell in range(n_bed - 1, -1, -1):
+        local = values["pyro_bed_mol_s"][cell]
+        carried[0] += share * local
+        carried[1] += (1.0 - share) * local
+        bed[cell] = carried
+    free = np.zeros((n_free, species))
+    carry = bed[0, 0] + bed[0, 1]
+    for cell in range(n_free - 1, -1, -1):
+        carry = carry + values["pyro_freeboard_mol_s"][cell]
+        free[cell] = carry
+    return bed, free
 
 
-def _initial_tar(case, yields) -> tuple[np.ndarray, np.ndarray]:
-    """燃料加入格及以上每格的苯与萘摩尔流。份额按燃料（waf）质量计。"""
-    bottoms, tops = _bounds(case)
-    cell = feed_cell_index(float(case.physical.fuel_feed_height), bottoms, tops)
-    waf = float(case.fuel_kg_s) * (1.0 - float(case.physical.moisture_mass_fraction)) * (
-        1.0 - float(case.physical.ash_mass_fraction_wf)
-    )
-    species = len(GAS_SPECIES)
-    index = {name: position for position, name in enumerate(GAS_SPECIES)}
-    rows = np.zeros((bottoms.size, species))
-    for name, per_kg in (("C6H6", yields.benzene_mol_per_kg), ("C10H8", yields.naphthalene_mol_per_kg)):
-        rows[: cell + 1, index[name]] = waf * float(per_kg)
-    return rows[case.n_free:], rows[: case.n_free]
+def cold_start_gas(base_bed, base_free, frozen):
+    """平衡基底 + 内部释放输运下界的冷启动气相初值；13 物种同一规则。求解手段：ADR 0065 v2。"""
+    species, n_bed, n_free = len(GAS_SPECIES), int(frozen.n_bed), int(frozen.n_freeboard)
+    base_bed = np.asarray(base_bed, dtype=float)
+    base_free = np.asarray(base_free, dtype=float)
+    if base_bed.shape != (n_bed, 2, species) or base_free.shape != (n_free, species):
+        raise PrecalcError(f"平衡基底形状应为 {(n_bed, 2, species)} 与 {(n_free, species)}")
+    for name, array in (("base_bed", base_bed), ("base_free", base_free)):
+        if not np.isfinite(array).all() or np.any(array < 0.0):
+            raise PrecalcError(f"{name} 必须非负有限")
+    q_bed, q_free = _release_cumulative(frozen)
+    share = float(frozen.feed_to_suspension)
+    total = base_bed.sum(axis=1)
+    eq_bed = np.empty_like(base_bed)
+    eq_bed[:, 0, :] = total * share
+    eq_bed[:, 1, :] = total * (1.0 - share)
+    return np.maximum(eq_bed, q_bed), np.maximum(base_free, q_free)
 def _ash_fraction(case, x_char: float) -> float:
     """w_A,0 = x_A / (x_A + x_Koks,B·(1−x_w−x_A))。ADR 0017 第 9 项。"""
     moisture = float(case.physical.moisture_mass_fraction)

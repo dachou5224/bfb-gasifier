@@ -98,6 +98,7 @@ def test_physical_config_has_no_defaults_and_solver_fields_match_registered_adrs
         "bed_integration_intervals_per_cell",
         "bed_integration_max_intervals_per_cell",
         "nu_max",
+        "cold_start_first_nu_max",
         "outer_round_limit",
         "damping_index_limit",
         "residual_tolerance",
@@ -131,6 +132,7 @@ def test_physical_config_has_no_defaults_and_solver_fields_match_registered_adrs
     assert solver.bed_integration_intervals_per_cell == 8
     assert solver.bed_integration_max_intervals_per_cell == 256
     assert solver.nu_max == 200
+    assert solver.cold_start_first_nu_max == 300
     assert solver.outer_round_limit == 100
     assert solver.damping_index_limit == 30
     assert solver.residual_tolerance == 1.0e-6

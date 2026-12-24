@@ -16,7 +16,7 @@ from hamel.solver.initial import (
     DomainRejected, InitialStateError, SolidSolve, construct, recompute_flows, solve_solids,
 )
 from hamel.solver.newton import IDENTITY, build_rule
-from hamel.solver.precalc import PrecalcError, SolidContext, _drain_terms, _initial_tar, bed_downflow, bed_release_terms
+from hamel.solver.precalc import PrecalcError, SolidContext, _drain_terms, bed_downflow, bed_release_terms
 from hamel.solver.residual import evaluate_residual
 from hamel.solver.vector import pack_state, unknown_slots, unpack_state
 
@@ -398,34 +398,6 @@ class _Case:
     free_cell_m: float
     fuel_kg_s: float
     physical: SimpleNamespace
-
-
-def test_tar_is_added_at_and_above_the_feed_cell():
-    """ADR 0045 第 2 项：燃料加入格及以上的苯与萘按 T_init 下的产率另加，不经反应。"""
-    case = _Case(
-        2, 2, 0.2, 0.2, 1.0,
-        SimpleNamespace(fuel_feed_height=0.5, moisture_mass_fraction=0.1, ash_mass_fraction_wf=0.05),
-    )
-    yields = SimpleNamespace(benzene_mol_per_kg=0.3, naphthalene_mol_per_kg=0.1)
-    bed, free = _initial_tar(case, yields)
-    # 床面 0.4 m，0.5 m 落在自由空间最下格；该格及其上方各格都另加焦油。
-    assert bed.sum() == 0.0
-    scale = 1.0 * (1.0 - 0.1) * (1.0 - 0.05)
-    assert free[-1].sum() == pytest.approx(0.4 * scale)
-    assert free[0].sum() == pytest.approx(0.4 * scale)
-
-
-def test_tar_is_not_added_below_the_feed_cell():
-    case = _Case(
-        2, 2, 0.2, 0.2, 1.0,
-        SimpleNamespace(fuel_feed_height=0.3, moisture_mass_fraction=0.0, ash_mass_fraction_wf=0.0),
-    )
-    yields = SimpleNamespace(benzene_mol_per_kg=0.3, naphthalene_mol_per_kg=0.1)
-    bed, free = _initial_tar(case, yields)
-    # 0.3 m 在床区顶格（0.2–0.4 m）；其下的床格不加焦油。
-    assert free.sum() == pytest.approx(2 * 0.4)
-    assert bed[0].sum() == pytest.approx(0.4)
-    assert bed[-1].sum() == 0.0
 
 
 def test_path_recorder_covers_the_initial_solid_newton():
