@@ -10,7 +10,7 @@
   "multistep_replay": 0,
   "hamel_delta": 0,
   "tools_delta": 0,
-  "python_lines": 796,
+  "python_lines": 799,
   "python_limit": 800,
   "verdict": "未决",
   "recommend": null,
@@ -24,14 +24,14 @@
     "phase_a_bitwise": true
   },
   "budget": {
-    "elapsed_s": 142.682953166,
+    "elapsed_s": 222.954651458,
     "A_s": 8.333275667,
     "B_s": 19.759356708,
     "C_s": 114.566793125,
-    "residual": 1909,
-    "trial": 148,
-    "J": 18,
-    "lin": 27,
+    "residual": 2663,
+    "trial": 227,
+    "J": 24,
+    "lin": 38,
     "J_limit": 24,
     "residual_limit": 6000,
     "wall_limit_s": 2700
@@ -53,13 +53,14 @@
     "PF_B1_rel": 1.5522676392171708e-14,
     "Pq_C6H6_B0_err": 2.138206184015614e-06,
     "Pq_C6H6_B1_err": 0.9999994109780994,
+    "Pq_H2_B1_err": 150.7953659067115,
     "PF_zero_col_stable_ref": false
   },
   "C": {
     "qualify": {
       "X": {"P0": true, "Pq": false, "Pq_why": "microstep"},
       "F": {"P0": false, "P0_why": "microstep", "Pq": false, "Pq_why": "no_main"},
-      "G": {"P0": false, "Pq": false, "why": "G_succ"}
+      "G": {"P0": false, "Pq": false, "why": "G_current"}
     },
     "Pq_X_alpha": 6.103515625e-05,
     "Pq_X_phi_rel": 0.0001220862311774365,

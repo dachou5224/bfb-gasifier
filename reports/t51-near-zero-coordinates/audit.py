@@ -9,22 +9,24 @@ HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]
 if str(ROOT) not in sys.path: sys.path.insert(0, str(ROOT))
 if str(HERE) not in sys.path: sys.path.insert(0, str(HERE))
 from hamel.cases.config import SolverConfig
+from hamel.kinetics.common import KineticsInputError
+from hamel.properties.data import PropertyError
+from hamel.solver.frozen import FreeboardDomainError, TrialNotEvaluable
 from hamel.solver.gates import ResidualBlocks
 from hamel.solver.newton import Transform, _at, _column_scale, _grouped_jacobian, _newton_step, _row_weights, build_rule
 from hamel.solver.residual import evaluate_residual
 from hamel.solver.vector import jacobian_layout, unknown_slots
 from common import (A_DIR, B_DIR, Budget, D1A, D1B, EPS, ROOT as R, SCR, SQRT_EPS, Stop, WALL_S, ZERO3,
                     block_norms, check_hashes, close_array, close_scalar, diag_D, dump, exclusive, jsonable,
-                    map_Ju, near_zero_ok, phi_of, project_power, rule2_ok, sha, to_u, u_to_x, weights,
+                    map_Ju, near_zero_ok, phi_of, project_power, rel_ref, rule2_ok, sha, to_u, u_to_x, weights,
                     y_from_u, zero_sets)
-
+PHYS_EXC = (TrialNotEvaluable, FreeboardDomainError, KineticsInputError, PropertyError)
 BUD = Budget(); CACHE = {}
 def on_alarm(*_a): raise Stop("进程级超时")
 def ev_of(frozen):
     def ev(x):
         BUD.add_res(); return evaluate_residual(x, frozen).values
     return ev
-
 def load_all():
     z = np.load(A_DIR / "r4_step.npz", allow_pickle=True)
     trd = json.loads((A_DIR / "r4_transform.json").read_text()); blk = json.loads((A_DIR / "r4_blocks.json").read_text())
@@ -43,41 +45,35 @@ def load_all():
                 W=weights(len(names), blocks), layout=jacobian_layout(slots, frozen), scales=np.array(z["scales"], float),
                 I=I, P=P, U=U, n_ref=float(blocks.n_dot_ref), scan=json.loads((B_DIR / "scan.json").read_text()),
                 ja=json.loads((D1A / "journal.json").read_text()), jb=json.loads((D1B / "journal.json").read_text()))
-
 def add_cmp(checks, name, got, ref, arr=False):
     if arr:
         ok, d, bit = close_array(got, ref); checks.append({"name": name, "ok": bool(ok), "diff": d, "bitwise": bit})
     else:
         ok, d = close_scalar(got, ref); checks.append({"name": name, "ok": bool(ok), "got": jsonable(got), "ref": jsonable(ref), "diff": d})
     return checks[-1]["ok"]
-
 def eval_y(y, s, trial=True):
     if trial: BUD.trial += 1
     return _at(y, ev_of(s["frozen"]), s["rule"].trial, s["tr"], s["rule"].explain)
-
 def eval_x(x, s, trial=False):
     if trial: BUD.trial += 1
     try:
         BUD.add_res(); F = np.asarray(evaluate_residual(np.asarray(x, float), s["frozen"]).values, float)
-    except Exception as exc:
+    except PHYS_EXC as exc:
         return None, "reject", f"{type(exc).__name__}: {exc}"
     if F.shape != np.asarray(x).shape or (not np.isfinite(F).all()): return None, "reject", "残差非有限或形状不符"
     return F, "ok", ""
-
 def prod_J(y, F, s):
     key = ("Jy", sha_arr(y), sha_arr(F))
     if key in CACHE: return CACHE[key]
     BUD.add_J()
     J, stats = _grouped_jacobian(y, F, ev_of(s["frozen"]), s["scales"], s["rule"].trial, s["layout"], transform=s["tr"])
     CACHE[key] = (J, stats); return J, stats
-
 def sha_arr(a):
     return __import__("hashlib").sha256(np.ascontiguousarray(a).tobytes()).hexdigest()
 def C_prod(y, s): return _column_scale(y, s["scales"])
 def C_map(x, y, s): return diag_D(x, s["I"]) * C_prod(y, s)
 def C_uni(x, y, s):
     C = C_prod(y, s).copy(); C[s["I"]] = np.maximum(np.abs(x[s["I"]]), s["n_ref"]); return C
-
 def solve_y(J, F, y, s):
     BUD.lin += 1
     try:
@@ -86,7 +82,6 @@ def solve_y(J, F, y, s):
         return delta, rel, None
     except np.linalg.LinAlgError as exc:
         return None, None, str(exc)
-
 def solve_u(Ju, F, C, s):
     BUD.lin += 1
     W = s["W"]; A = (W[:, None] * np.asarray(Ju, float)) * np.asarray(C, float)[None, :]; b = -W * np.asarray(F, float)
@@ -96,22 +91,19 @@ def solve_u(Ju, F, C, s):
         return du, z, rel, None
     except np.linalg.LinAlgError as exc:
         return None, None, None, str(exc)
-
 def phys_h(x, s, factor=1.0):
     h = np.zeros_like(x); I = s["I"]; h[I] = factor * SQRT_EPS * np.maximum(np.abs(x[I]), s["n_ref"]); return h
-
 def neigh_rows(layout, col, n):
     nodes, _, _ = layout; rows = {}
     for r in range(n): rows.setdefault(int(nodes[r]), []).append(r)
     node = int(nodes[col]); return [r for item in (node - 1, node, node + 1) for r in rows.get(item, ())]
-
-def col_phys(x, F0, col, step, s):
+def col_phys(x, F0, col, step, s, full=False):
     trial = np.array(x, float, copy=True); trial[col] += step
     F, status, reason = eval_x(trial, s)
     if status != "ok": raise Stop(f"物理差分点不可评价：{reason}")
-    dx = float(trial[col] - x[col]); J = np.zeros_like(F0); rows = neigh_rows(s["layout"], col, x.size)
-    J[rows] = (F[rows] - F0[rows]) / dx; return J, dx
-
+    dx = float(trial[col] - x[col]); colv = np.zeros_like(F0)
+    rows = range(x.size) if full else neigh_rows(s["layout"], col, x.size)
+    colv[list(rows)] = (F[list(rows)] - F0[list(rows)]) / dx; return colv, dx
 def grouped_I(x, F0, s, factor, count=True):
     if count: BUD.add_J()
     nodes, within, separate = s["layout"]; I = [int(i) for i in s["I"]]
@@ -124,24 +116,47 @@ def grouped_I(x, F0, s, factor, count=True):
         F, status, _ = eval_x(trial, s)
         if status != "ok":
             fallbacks += 1
-            for c in cols: J[:, c] = col_phys(x, F0, c, h[c], s)[0][:, c]
+            for c in cols: J[:, c] = col_phys(x, F0, c, h[c], s)[0]
             continue
         for c in cols:
             dx = float(trial[c] - x[c]); rows = neigh_rows(s["layout"], c, x.size)
             J[rows, c] = (F[rows] - F0[rows]) / dx
     for c in I:
-        if separate[c]: J[:, c] = col_phys(x, F0, c, h[c], s)[0][:, c]
+        if separate[c]: J[:, c] = col_phys(x, F0, c, h[c], s)[0]
     return J, {"fallbacks": fallbacks, "groups": len(groups)}
-
-def mixed_Ju(x, y, F0, s, factor=1.0):
-    """F/G 后继：I 用物理 h，非 I 复用同点生产 J_y 列。整阵计 1 次。"""
-    key = ("Ju", sha_arr(x), sha_arr(y), float(factor))
+def eval_u(u, s, trial=False):
+    return eval_x(u_to_x(u, s["tr"], s["I"]), s, trial=trial)
+def mixed_Ju(u, F0, s, factor=1.0):
+    """F/G 后继：在 u 上重建。I 用物理 h，非 I 扰动原坐标；分子两端共用 u 表示。整阵计 1 次。"""
+    key = ("Ju", sha_arr(u), float(factor))
     if key in CACHE: return CACHE[key]
-    BUD.add_J()
-    Jy, _ = _grouped_jacobian(y, F0, ev_of(s["frozen"]), s["scales"], s["rule"].trial, s["layout"], transform=s["tr"])
-    JuI, _ = grouped_I(x, F0, s, factor, count=False)
-    Ju = np.array(Jy, float); Ju[:, s["I"]] = JuI[:, s["I"]]; CACHE[key] = Ju; return Ju
-
+    BUD.add_J(); x = u_to_x(u, s["tr"], s["I"]); JuI, _ = grouped_I(x, F0, s, factor, count=False)
+    Ju = np.zeros((u.size, u.size)); Ju[:, s["I"]] = JuI[:, s["I"]]
+    Cy = C_prod(y_from_u(u, s["I"]), s); nodes, within, separate = s["layout"]
+    non = [c for c in range(u.size) if c not in set(s["I"].tolist())]
+    groups = {}
+    for c in non:
+        if not separate[c]: groups.setdefault((int(nodes[c]) % 3, int(within[c])), []).append(c)
+    for cols in groups.values():
+        trial = np.array(u, float, copy=True)
+        steps = {c: SQRT_EPS * float(Cy[c]) for c in cols}
+        for c, st in steps.items(): trial[c] += st
+        F, status, reason = eval_u(trial, s)
+        if status != "ok":
+            for c in cols:
+                tt = np.array(u, float, copy=True); tt[c] += steps[c]; Ft, stt, rst = eval_u(tt, s)
+                if stt != "ok": raise Stop(f"非 I 差分不可评价：{rst}")
+                rows = neigh_rows(s["layout"], c, u.size); Ju[rows, c] = (Ft[rows] - F0[rows]) / float(tt[c] - u[c])
+            continue
+        for c in cols:
+            dx = float(trial[c] - u[c]); rows = neigh_rows(s["layout"], c, u.size)
+            Ju[rows, c] = (F[rows] - F0[rows]) / dx
+    for c in non:
+        if separate[c]:
+            tt = np.array(u, float, copy=True); st = SQRT_EPS * float(Cy[c]); tt[c] += st; Ft, stt, rst = eval_u(tt, s)
+            if stt != "ok": raise Stop(f"非 I 差分不可评价：{rst}")
+            rows = neigh_rows(s["layout"], c, u.size); Ju[rows, c] = (Ft[rows] - F0[rows]) / float(tt[c] - u[c])
+    CACHE[key] = Ju; return Ju
 def fill_trial(rec, F0, F, W, blocks, predF):
     bn, b0 = block_norms(F, W, blocks), block_norms(F0, W, blocks)
     phi0, act, pred = phi_of(F0, W), phi_of(F0, W) - phi_of(F, W), phi_of(F0, W) - phi_of(predF, W)
@@ -152,7 +167,6 @@ def fill_trial(rec, F0, F, W, blocks, predF):
                                worst_row=int(np.argmax(0.5 * ((W * F) ** 2 - (W * F0) ** 2))),
                                phi_rel=(act / phi0) if phi0 else None)
     return rec
-
 def trial_L(y, delta, alpha, F, J, s):
     point, nproj, ov = project_power(y + alpha * delta, s["tr"], True)
     vals, status, reason = eval_y(point, s)
@@ -163,7 +177,6 @@ def trial_L(y, delta, alpha, F, J, s):
         rec["underflow3"] = [n for n in ZERO3 if n in s["names"] and x[s["names"].index(n)] == 0.0]
         rec["x"], rec["y"], rec["F"] = x, point, vals
     return rec
-
 def explain_u(u, x, s):
     I, U, P = s["I"], s["U"], s["P"]
     if not np.isfinite(u).all() or not np.isfinite(x).all(): return "非有限"
@@ -174,12 +187,12 @@ def explain_u(u, x, s):
     if tau_n is not None and np.any(u[U] < -tau_n): return "不变换的气体出流 < −τ_n"
     if np.any(x[s["rule"].temperature] <= 0.0): return "T ≤ 0"
     return ""
-
 def trial_phys(u0, du, alpha, F, Ju, s, Ju_pred=True):
-    u = np.array(u0, float) + alpha * np.asarray(du, float)
-    u, nproj, ov = project_power(u, s["tr"], True)
+    u_before = np.array(u0, float) + alpha * np.asarray(du, float)
+    u, nproj, ov = project_power(u_before, s["tr"], True)
     x = u_to_x(u, s["tr"], s["I"]); reason = explain_u(u, x, s)
     rec = {"alpha": float(alpha), "projected": nproj, "overshoot": ov, "reason": reason, "feasible": False,
+           "proj_before_min": float(np.min(u_before[s["P"]])) if s["P"].size else None,
            "I_neg": int(np.count_nonzero(u[s["I"]] < 0.0)), "U_neg_strict": int(np.count_nonzero(u[s["U"]] < 0.0)),
            "I_zero": int(np.count_nonzero(u[s["I"]] == 0.0))}
     if reason:
@@ -193,7 +206,6 @@ def trial_phys(u0, du, alpha, F, Ju, s, Ju_pred=True):
         rec["x"], rec["u"], rec["F"] = x, u, vals
         y = y_from_u(u, s["I"]); rec["y"] = y
     return rec
-
 def bound_info(u, du, idx, names):
     rows = []
     for i in idx:
@@ -202,7 +214,6 @@ def bound_info(u, du, idx, names):
     if not rows: return {"alpha_max": float("inf"), "second": float("inf"), "limit": None, "n": 0}
     return {"alpha_max": rows[0][0], "second": rows[1][0] if len(rows) > 1 else float("inf"),
             "limit": rows[0][1], "n": len(rows), "top": rows[:4]}
-
 def scan_path(kind, y, x, F, J, direction, s):
     merit0 = block_norms(F, s["W"], s["blocks"])["merit"]; rows, first_eval, first_des, main = [], None, None, None
     u0 = to_u(x, y, s["I"])
@@ -217,31 +228,24 @@ def scan_path(kind, y, x, F, J, direction, s):
     return {"rows": rows, "first_eval": first_eval, "first_descent": first_des,
             "main": None if main is None else {k: v for k, v in main.items() if k not in ("x", "y", "u", "F")},
             "main_state": main, "merit0": merit0}
-
 def observe_slots(x, s, J, delta, pf=False):
-    I = s["I"]; order = I[np.argsort(x[I])[:6]]
-    zc, _ = zero_sets(J); extra = list(zc)
-    if (not pf) and delta is not None:
-        extra.append(int(I[np.argmax(np.abs(delta[I]))]))
-    idx = list(dict.fromkeys([int(i) for i in list(order) + extra]))
-    return idx
-
+    I = s["I"]; order = I[np.argsort(x[I])[:6]]; zc, _ = zero_sets(J); extra = list(zc)
+    if (not pf) and delta is not None: extra.append(int(I[np.argmax(np.abs(delta[I]))]))
+    return list(dict.fromkeys([int(i) for i in list(order) + extra]))
 def wcol(J, W, c): return float(np.linalg.norm(W * J[:, c]))
 def rel_col(a, b, W):
     na, nb = float(np.linalg.norm(W * a)), float(np.linalg.norm(W * b))
     if na == 0.0 and nb == 0.0: return None, "unidentifiable"
     return float(np.linalg.norm(W * (a - b)) / max(na, nb)), "ok"
-
+def slim_g(g): return {k: v for k, v in g.items() if k not in ("unbounded_z", "du", "z")}
 def stage_a(s):
     out = exclusive(SCR / "a"); checks = []; z, br, names = s["z"], s["br"], s["names"]
     if len(names) != 1034 or s["I"].size != 528 or s["P"].size != 48 or s["U"].size != 48: raise Stop("槽数或掩码不符")
     if not (np.all(z["x0"][s["U"]] == 0.0) and np.all(br["x"][s["U"]] == 0.0)): raise Stop("P0/P¼ 的 U 不是精确零")
     x0, y0, F0 = np.array(z["x0"], float), np.array(z["y0"], float), np.array(z["F0"], float)
     add_cmp(checks, "P0_x_from_y", s["tr"].to_x(y0), x0, True)
-    Fx, st, rs = eval_x(x0, s)
-    if st != "ok": raise Stop("P0 残差不可评价：" + rs)
-    Fy, st, rs = eval_y(y0, s, trial=False)
-    if st != "ok": raise Stop("P0 y 残差不可评价")
+    Fx, st, rs = eval_x(x0, s); Fy, sty, rsy = eval_y(y0, s, trial=False)
+    if st != "ok" or sty != "ok": raise Stop("P0 残差不可评价")
     add_cmp(checks, "P0_F_repr", Fx, Fy, True); add_cmp(checks, "P0_F", Fx, F0, True)
     nz, _ = near_zero_ok(x0[s["I"]], s["tr"].to_x(y0)[s["I"]]); checks.append({"name": "P0_I_near", "ok": bool(nz)})
     J1, stats = prod_J(y0, Fx, s); add_cmp(checks, "P0_J", J1, z["J1"], True)
@@ -267,7 +271,7 @@ def stage_a(s):
     add_cmp(checks, "branch_delta_is_P0", True, bool(np.array_equal(br["delta"], z["delta1"])))
     xq, yq, Fq_ref = np.array(br["x"], float), np.array(br["y"], float), np.array(br["F"], float)
     add_cmp(checks, "Pq_x_from_y", s["tr"].to_x(yq), xq, True)
-    Fq, st, rs = eval_x(xq, s)
+    Fq, st, _ = eval_x(xq, s)
     if st != "ok": raise Stop("P¼ 残差不可评价")
     add_cmp(checks, "Pq_F_re", Fq, Fq_ref, True)
     Jq, stq = prod_J(yq, Fq, s); dq, relq, errq = solve_y(Jq, Fq, yq, s)
@@ -282,7 +286,7 @@ def stage_a(s):
         add_cmp(checks, t["name"]+".jy", float(yq[j]), ja["watch"][refd["trace"].index(t)]["y"])
     y2, F2 = np.array(z["y2"], float), np.array(z["F2"], float); x2 = s["tr"].to_x(y2)
     if not np.all(x2[s["U"]] == 0.0): raise Stop("PF 的 U 不是精确零")
-    Ff, st, rs = eval_x(x2, s)
+    Ff, st, _ = eval_x(x2, s)
     if st != "ok": raise Stop("PF 残差不可评价")
     add_cmp(checks, "PF_F", Ff, F2, True)
     Jf, stf = prod_J(y2, Ff, s); add_cmp(checks, "PF_J", Jf, z["J2"], True)
@@ -295,13 +299,10 @@ def stage_a(s):
     anchors = {"P0": {"x": x0, "y": y0, "F": Fx, "J": J1, "delta": d1, "rel": rel},
                "Pq": {"x": xq, "y": yq, "F": Fq, "J": Jq, "delta": dq, "rel": relq},
                "PF": {"x": x2, "y": y2, "F": Ff, "J": Jf, "delta": df, "rel": relf, "singular": errf}}
-    report = {"ok": ok, "checks": checks, "P0_trials": trials, "J_stats": {"P0": stats, "Pq": stq, "PF": stf},
-              "budget": BUD.snap()}
-    dump(out / "gate.json", report); np.savez(out / "anchors.npz", **{f"{p}_{k}": anchors[p][k] for p in anchors for k in ("x", "y", "F", "J") if anchors[p][k] is not None},
-                                             P0_delta=d1, Pq_delta=dq)
+    report = {"ok": ok, "checks": checks, "P0_trials": trials, "J_stats": {"P0": stats, "Pq": stq, "PF": stf}, "budget": BUD.snap()}
+    dump(out / "gate.json", report); np.savez(out / "anchors.npz", P0_delta=d1, Pq_delta=dq, **{f"{p}_{k}": anchors[p][k] for p in anchors for k in ("x", "y", "F", "J") if anchors[p][k] is not None})
     if not ok: raise Stop("A 复现门失败")
     return anchors, report
-
 def stage_b(s, anchors):
     out = exclusive(SCR / "b"); table, deep = [], []
     summary = {}
@@ -317,8 +318,7 @@ def stage_b(s, anchors):
         du_map, _, rel_map, err_map = solve_u(Ju0, F, Cm, s)
         du_uni0, _, rel_uni0, err_uni0 = solve_u(Ju0, F, Cu, s)
         if delta is not None and du_map is not None:
-            b0["dir_vs_Ddy"] = float(np.max(np.abs(du_map - D * delta)))
-            b0["X_uses_Ddy"] = True
+            b0.update(dir_vs_Ddy=float(np.max(np.abs(du_map - D * delta))), X_uses_Ddy=True)
         b0.update(rel_map=rel_map, err_map=err_map, rel_uni=rel_uni0, err_uni=err_uni0,
                   scale_drift=None if du_map is None or du_uni0 is None else float(np.max(np.abs(du_map - du_uni0))))
         Ju_h, st_h = grouped_I(x, Fx, s, 1.0); Ju1 = np.array(Jy, float, copy=True); Ju1[:, s["I"]] = Ju_h[:, s["I"]]
@@ -342,9 +342,9 @@ def stage_b(s, anchors):
             if status == "ok":
                 col_y = (vals - F) / step_y; rec["y_vs_group"], rec["y_vs_group_flag"] = rel_col(col_y, Jy[:, c], s["W"])
                 rec["B0_from_y"] = col_y / D[c] if c in set(s["I"].tolist()) and D[c] else col_y
-            col_p, dxp = col_phys(x, Fx, c, h[c], s) if c in set(s["I"].tolist()) else (None, None)
+            col_p, dxp = col_phys(x, Fx, c, h[c], s, full=True) if c in set(s["I"].tolist()) else (None, None)
             if col_p is not None:
-                rec["B1_vs_group"], rec["B1_vs_group_flag"] = rel_col(col_p[:, c] if col_p.ndim == 2 else col_p, Ju1[:, c], s["W"])
+                rec["B1_vs_group"], rec["B1_vs_group_flag"] = rel_col(col_p, Ju1[:, c], s["W"])
             probes = []
             if x[c] > 0.0:
                 for rel in (2.0 ** -8, 2.0 ** -12, 2.0 ** -16):
@@ -362,7 +362,7 @@ def stage_b(s, anchors):
                         stable, ref = True, secs[2]
                 rec["stable"] = stable
                 if stable:
-                    e0, _ = rel_col(Ju0[:, c], ref, s["W"]); e1, _ = rel_col(Ju1[:, c], ref, s["W"])
+                    e0, _ = rel_ref(Ju0[:, c], ref, s["W"]); e1, _ = rel_ref(Ju1[:, c], ref, s["W"])
                     rec["B0_err"], rec["B1_err"] = e0, e1
                     rec["B0_flag"] = "secant" if e0 is None or e0 > 0.10 else "ok"
                     rec["B1_flag"] = "secant" if e1 is None or e1 > 0.10 else "ok"
@@ -373,23 +373,22 @@ def stage_b(s, anchors):
                     xp = np.array(x, float); xp[c] = x[c] + probes[-1]["dx"]; Fp, stp, _ = eval_x(xp, s)
                     if stm == "ok" and stp == "ok": rec["sym"] = (Fp - Fm) / (2.0 * probes[-1]["dx"])
             rec["probes"] = [{k: v for k, v in p.items() if k != "sec"} | ({"sec_norm": None if p.get("sec") is None else float(np.linalg.norm(s["W"] * p["sec"]))} ) for p in probes]
-            rec["coord_unchanged"] = bool(c in set(s["I"].tolist()) and x[c] == y[c])
-            rec["x_unchanged_h"] = bool(((x[c] + h[c]) - x[c]) == 0.0) if c in set(s["I"].tolist()) else None
+            rec.update(coord_unchanged=bool(ytrial[c] == y[c]), x_unchanged_y=bool(s["tr"].to_x(ytrial)[c] == x[c]),
+                       F_unchanged_y=None if status != "ok" else bool(np.array_equal(vals, F)),
+                       x_unchanged_h=None if c not in set(s["I"].tolist()) else bool(((x[c] + h[c]) - x[c]) == 0.0))
             deep.append(rec)
         summary[tag] = {"B0": b0, "B1": {"rel": rel_f, "err": err_f, "zero_cols": [s["names"][i] for i in zc1],
                                          "zero_rows": [s["names"][i] for i in zr1], "stats": st_h, "sens": sens,
                                          "du": None if du_f is None else du_f, "flip": None if (delta is None or du_f is None) else int(np.count_nonzero(np.sign(du_f[s["I"]]) != np.sign((D * delta)[s["I"]])))},
                         "Ju0": Ju0, "Ju1": Ju1, "Cu": Cu, "D": D, "obs": obs}
         dump(out / f"{tag}.json", {"B0": {k: v for k, v in b0.items() if k != "Ddy"}, "B1": {k: v for k, v in summary[tag]["B1"].items() if k != "du"},
-                                   "deep": [{k: v for k, v in r.items() if k != "sym"} | ({"sym_norm": None if r.get("sym") is None else float(np.linalg.norm(s["W"] * r["sym"]))} ) for r in deep if r["point"] == tag]})
-        np.savez(out / f"{tag}.npz", Ju0=Ju0, Ju1=Ju1, Cu=Cu, D=D, du_f=np.array([] if du_f is None else du_f),
-                 Ddy=np.array([] if delta is None else D * delta))
+                                   "deep": [{k: v for k, v in r.items() if k not in ("sym", "B0_from_y")} | {"sym_norm": None if r.get("sym") is None else float(np.linalg.norm(s["W"] * r["sym"])),
+                                            "B0_from_y_norm": None if r.get("B0_from_y") is None else float(np.linalg.norm(s["W"] * np.asarray(r["B0_from_y"])))} for r in deep if r["point"] == tag]})
+        np.savez(out / f"{tag}.npz", Ju0=Ju0, Ju1=Ju1, Cu=Cu, D=D, du_f=np.array([] if du_f is None else du_f), Ddy=np.array([] if delta is None else D * delta))
     with (HERE / "col_resolution.csv").open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(table[0].keys()), lineterminator="\n"); w.writeheader(); w.writerows(table)
-    dump(out / "summary.json", {"budget": BUD.snap(), "points": {k: {"B1_rel": summary[k]["B1"]["rel"], "B1_err": summary[k]["B1"]["err"],
-                                                                    "zero_cols": summary[k]["B1"]["zero_cols"]} for k in summary}})
+    dump(out / "summary.json", {"budget": BUD.snap(), "points": {k: {"B1_rel": summary[k]["B1"]["rel"], "B1_err": summary[k]["B1"]["err"], "zero_cols": summary[k]["B1"]["zero_cols"]} for k in summary}})
     return summary
-
 def successor(kind, state, s):
     if state is None: return {"status": "missing"}
     x, F = state["x"], state["F"]
@@ -408,28 +407,38 @@ def successor(kind, state, s):
         return rec
     if kind == "X":
         if np.any(x[s["I"]] <= 0.0): return {"status": "irreversible", "kind": "X"}
-        y = y_from_u(to_u(x, state.get("y", state.get("u")), s["I"]), s["I"])
+        y = state.get("y")
+        if y is None: y = y_from_u(state["u"], s["I"])
         vals, sty, rsy = eval_y(y, s, trial=False)
         if sty != "ok": return {"status": "reject", "reason": rsy}
-        J, _ = prod_J(y, vals, s); D = diag_D(x, s["I"]); Ju = map_Ju(J, D, s["I"])
+        okY, dY, bitY = close_array(vals, F)
+        rec.update(eval_y_vs_main=bool(okY), eval_y_diff=dY, eval_y_bit=bitY)
+        J, _ = prod_J(y, vals, s); D = diag_D(s["tr"].to_x(y), s["I"]); Ju = map_Ju(J, D, s["I"])
         delta, rel, err = solve_y(J, vals, y, s)
         rec.update(kind="X", solvable=err is None, err=err, rel=rel, zero_cols=[s["names"][i] for i in zero_sets(J)[0]])
         if delta is not None:
-            du = D * delta; rec["alpha"] = bound_info(to_u(x, y, s["I"]), du, np.concatenate([s["I"], s["U"]]), s["names"])
+            du = D * delta; rec["alpha"] = bound_info(to_u(s["tr"].to_x(y), y, s["I"]), du, np.concatenate([s["I"], s["U"]]), s["names"])
             rec["finite"] = bool(np.isfinite(du).all()); rec["lin_ok"] = rel is not None and rel <= 1e-8
         return rec
-    y = state.get("y")
-    if y is None: y = y_from_u(state["u"], s["I"])
-    Ju = mixed_Ju(x, y, F2, s, 1.0); Cu = C_uni(x, y, s)
-    du, z, rel, err = solve_u(Ju, F2, Cu, s)
-    rec.update(kind=kind, solvable=err is None, err=err, rel=rel, zero_cols=[s["names"][i] for i in zero_sets(Ju)[0]])
+    u = state.get("u")
+    if u is None: u = to_u(x, state["y"], s["I"])
+    Fu, stu, rsu = eval_u(u, s)
+    if stu != "ok": return {"status": "reject", "reason": rsu}
+    okU, dU, bitU = close_array(Fu, F)
+    rec.update(u_vs_main=bool(okU), u_diff=dU, u_bit=bitU)
+    Ju = mixed_Ju(u, Fu, s, 1.0); y = y_from_u(u, s["I"]); Cu = C_uni(u_to_x(u, s["tr"], s["I"]), y, s)
+    du, z, rel, err = solve_u(Ju, Fu, Cu, s)
+    rec.update(kind=kind, solvable=err is None, err=err, rel=rel, zero_cols=[s["names"][i] for i in zero_sets(Ju)[0]],
+               du_unconst=None if du is None else du)
     if du is not None:
-        rec["alpha"] = bound_info(to_u(x, y, s["I"]), du, np.concatenate([s["I"], s["U"]]), s["names"])
+        rec["alpha_unconst"] = bound_info(u, du, np.concatenate([s["I"], s["U"]]), s["names"])
         rec["finite"] = bool(np.isfinite(du).all()); rec["lin_ok"] = rel is not None and rel <= 1e-8
+        rec["alpha"] = rec["alpha_unconst"]
     if kind == "G":
-        rec["G"] = solve_G(Ju, F2, Cu, to_u(x, y, s["I"]), s)
+        g = solve_G(Ju, Fu, Cu, u, s); rec["G"] = g
+        rec["alpha"] = bound_info(u, g["du"], np.concatenate([s["I"], s["U"]]), s["names"])
+        rec["actual_neg"] = int(np.count_nonzero((u + g["du"])[np.concatenate([s["I"], s["U"]])] < 0.0))
     return rec
-
 def solve_G(Ju, F, C, u, s):
     BUD.lin += 1
     W = s["W"]; A = (W[:, None] * Ju) * C[None, :]; b = -W * F
@@ -438,17 +447,20 @@ def solve_G(Ju, F, C, u, s):
     res = lsq_linear(A, b, bounds=(lb, ub), method="bvls", tol=1e-10, max_iter=None)
     z = np.asarray(res.x, float); du = C * z
     pred = phi_of(F, W) - phi_of(F + Ju @ du, W)
-    unb = res.unbounded_sol
+    unb = res.unbounded_sol; margin = z[iu] - lb[iu]
+    overshoot = float(max(0.0, -np.min(u[iu] + du[iu])))
+    unresolved = bool(int(res.status) == 2 and float(res.optimality) > 1e-10)
+    ok = bool(res.success and np.isfinite(du).all() and np.all(margin >= 0.0) and overshoot == 0.0
+              and pred > 0.0 and float(res.optimality) <= 1e-10 and not unresolved)
     return {"status": int(res.status), "nit": int(res.nit), "cost": float(res.cost), "optimality": float(res.optimality),
             "success": bool(res.success), "message": str(res.message), "finite": bool(np.isfinite(du).all()),
-            "min_margin": float(np.min(z[iu] - lb[iu])), "pred_drop": float(pred),
-            "active": int(np.count_nonzero(res.active_mask[iu] != 0)), "unbounded_rank": int(unb[2]),
-            "unbounded_z": unb[0], "du": du, "z": z,
-            "unresolved": bool(int(res.status) == 2 and float(res.optimality) > 1e-10),
-            "ok": bool(np.isfinite(du).all() and np.all(z[iu] >= lb[iu] - 1e-12) and pred > 0.0 and float(res.optimality) <= 1e-10)}
-
-def stage_c(s, anchors, bsum):
-    out = exclusive(SCR / "c"); paths, table = {}, []
+            "min_margin": float(np.min(margin)), "pred_drop": float(pred), "overshoot": overshoot,
+            "active": int(np.count_nonzero(res.active_mask[iu] != 0)),
+            "active_idx": [int(i) for i in iu[res.active_mask[iu] != 0][:16]],
+            "unbounded_rank": int(unb[2]), "unbounded_z": unb[0], "du": du, "z": z,
+            "unresolved": unresolved, "ok": ok}
+def stage_c(s, anchors, bsum, out=None):
+    out = exclusive(SCR / "c" if out is None else out); paths, table = {}, []
     for tag in ("P0", "Pq", "PF"):
         a = anchors[tag]; x, y, F, Jy, delta = a["x"], a["y"], a["F"], a["J"], a["delta"]
         D = bsum[tag]["D"]; Ju1, Cu = bsum[tag]["Ju1"], bsum[tag]["Cu"]
@@ -458,12 +470,16 @@ def stage_c(s, anchors, bsum):
         du_f, _, rel_f, err_f = solve_u(Ju1, F, Cu, s)
         if du_f is not None: dirs["F"] = ("F", Ju1, du_f)
         g = solve_G(Ju1, F, Cu, to_u(x, y, s["I"]), s); dirs["G"] = ("G", Ju1, g["du"])
-        point = {"G_solve": {k: v for k, v in g.items() if k not in ("unbounded_z", "du", "z")},
-                 "F_err": err_f, "F_rel": rel_f}
+        point = {"G_solve": slim_g(g), "F_err": err_f, "F_rel": rel_f, "G_du": g["du"], "F_du": du_f}
         if du_f is not None:
             uz = g["unbounded_z"]; du_u = Cu * uz
             point["solver_gap"] = float(np.max(np.abs(du_u - du_f)))
             point["solver_rank"] = g["unbounded_rank"]
+            point["unbounded_pred"] = phi_of(F, s["W"]) - phi_of(F + Ju1 @ du_u, s["W"])
+            point["F_pred"] = phi_of(F, s["W"]) - phi_of(F + Ju1 @ du_f, s["W"])
+            point["unbounded_bound"] = bound_info(to_u(x, y, s["I"]), du_u, np.concatenate([s["I"], s["U"]]), s["names"])
+            point["F_bound"] = bound_info(to_u(x, y, s["I"]), du_f, np.concatenate([s["I"], s["U"]]), s["names"])
+            point["G_bound"] = bound_info(to_u(x, y, s["I"]), g["du"], np.concatenate([s["I"], s["U"]]), s["names"])
         for kind, (_lab, J, direc) in dirs.items():
             scan = scan_path("L" if kind == "L" else "P", y, x, F, J, direc, s)
             main = scan["main_state"]; succ = successor(kind, main, s)
@@ -476,10 +492,11 @@ def stage_c(s, anchors, bsum):
                 ap = min(1.0, 0.99 * bIU["alpha_max"]); probe = trial_phys(u0, direc, ap, F, J, s)
                 probe = {k: v for k, v in probe.items() if k not in ("x", "y", "u", "F")}
             gsucc = succ.get("G")
-            if isinstance(gsucc, dict):
-                succ = dict(succ); succ["G"] = {k: v for k, v in gsucc.items() if k not in ("unbounded_z", "du", "z")}
-            rec = {"point": tag, "path": kind, "main": scan["main"], "succ": {k: v for k, v in succ.items() if k not in ("du",)},
-                   "bound_I": bI, "bound_U": bU, "bound_IU": bIU, "probe": probe, "n_rows": len(scan["rows"])}
+            if isinstance(gsucc, dict): succ = dict(succ); succ["G"] = slim_g(gsucc)
+            rec = {"point": tag, "path": kind, "main": scan["main"], "succ": {k: v for k, v in succ.items() if k not in ("du", "du_unconst")},
+                   "bound_I": bI, "bound_U": bU, "bound_IU": bIU, "probe": probe, "n_rows": len(scan["rows"]),
+                   "rows": scan["rows"], "first_eval": scan["first_eval"], "first_descent": scan["first_descent"],
+                   "direction": np.asarray(direc, float), "G_current_ok": None if kind != "G" else bool(g.get("ok"))}
             if kind == "X" and delta is not None:
                 neg = [( -1.0 / delta[i], s["names"][int(i)]) for i in s["I"] if delta[i] < 0.0]
                 rec["alpha_max_I_from_dy"] = min(neg)[0] if neg else float("inf")
@@ -501,7 +518,6 @@ def stage_c(s, anchors, bsum):
         w = csv.DictWriter(fh, fieldnames=list(table[0].keys()), lineterminator="\n"); w.writeheader(); w.writerows(table)
     dump(out / "summary.json", {"budget": BUD.snap(), "paths": {k: {"alpha": (v["main"] or {}).get("alpha"), "phi_rel": (v["main"] or {}).get("phi_rel")} for k, v in paths.items()}})
     return paths
-
 def qualify(tag, kind, paths):
     rec = paths.get(f"{tag}_{kind}")
     if not rec or not rec.get("main"): return False, "no_main"
@@ -509,45 +525,65 @@ def qualify(tag, kind, paths):
     if m.get("neg_gas"): return False, "neg_gas"
     if not (m.get("phi_rel") is not None and m["phi_rel"] >= 0.01): return False, "microstep"
     if kind == "X" and succ.get("status") == "irreversible": return False, "irreversible"
+    if kind == "X" and succ.get("eval_y_vs_main") is False: return False, "X_base"
     if not succ.get("solvable") and kind != "G": return False, "succ_unsolvable"
     alpha = None
     if kind == "L": alpha = (succ.get("alpha_I") or {}).get("alpha_max")
     else: alpha = (succ.get("alpha") or {}).get("alpha_max")
     if kind == "G":
+        if not rec.get("G_current_ok"): return False, "G_current"
         g = succ.get("G") or {}
         if not g.get("ok"): return False, "G_succ"
+        if not succ.get("F_ok", True) or not succ.get("u_vs_main", True): return False, "G_base"
         alpha = (succ.get("alpha") or {}).get("alpha_max")
     if alpha is None or not (alpha >= 2.0 ** -30): return False, "succ_step"
     if kind != "G" and not succ.get("lin_ok"): return False, "succ_lin"
     return True, "ok"
-
 def decide(paths, bsum):
-    notes = []
     q = {k: {p: qualify(p, k, paths) for p in ("P0", "Pq")} for k in ("X", "F", "G")}
-    pick = None
-    if all(q["X"][p][0] for p in ("P0", "Pq")): pick = "X"
-    elif all(q["F"][p][0] for p in ("P0", "Pq")) and (not all(q["X"][p][0] for p in ("P0", "Pq"))):
-        pick = "F_candidate"
-    elif (not q["F"]["Pq"][0] or not q["F"]["P0"][0]) and all(q["G"][p][0] for p in ("P0", "Pq")):
-        pick = "G_candidate"
-    unresolved = pick in (None, "F_candidate", "G_candidate")
-    if pick == "F_candidate":
+    pick = "X" if all(q["X"][p][0] for p in ("P0", "Pq")) else None
+    notes = []
+    if pick is None and all(q["F"][p][0] for p in ("P0", "Pq")):
         notes.append("F 两点合格且 X 至少一处失败；须再核 B2 误差与边界结论后才能把差分构造列为建议")
-        pick = None
-    if pick == "G_candidate":
+    if pick is None and (not q["F"]["Pq"][0] or not q["F"]["P0"][0]) and all(q["G"][p][0] for p in ("P0", "Pq")):
         notes.append("G 候选须排除求解器差异并给出限制槽与活动集对应；当前只登记观察")
-        pick = None
-    if pick is None and not any(q[k][p][0] for k in q for p in q[k]):
-        verdict = "全部否定或证据不足"
-    elif pick is None:
-        verdict = "未决"
-    else:
-        verdict = pick
+    verdict = pick or ("全部否定或证据不足" if not any(q[k][p][0] for k in q for p in q[k]) else "未决")
     return {"qualify": {k: {p: {"ok": q[k][p][0], "why": q[k][p][1]} for p in q[k]} for k in q},
-            "recommend": pick, "verdict": verdict, "notes": notes, "unresolved": unresolved}
-
+            "recommend": pick, "verdict": verdict, "notes": notes, "unresolved": pick is None}
+def revise():
+    prior = {"residual": 1911, "trial": 148, "J": 18, "lin": 27, "elapsed_s": 142.682953166}
+    BUD.residual, BUD.trial, BUD.J, BUD.lin = prior["residual"], prior["trial"], prior["J"], prior["lin"]
+    BUD.t0 = time.monotonic() - prior["elapsed_s"]; exclusive(SCR / "rev")
+    s = load_all(); anc = np.load(SCR / "a/anchors.npz")
+    anchors = {tag: {"x": anc[f"{tag}_x"], "y": anc[f"{tag}_y"], "F": anc[f"{tag}_F"], "J": anc[f"{tag}_J"],
+                     "delta": None if tag == "PF" else anc["P0_delta" if tag == "P0" else "Pq_delta"]} for tag in ("P0", "Pq", "PF")}
+    rows = []
+    out = exclusive(SCR / "rev/b2")
+    for tag in ("P0", "Pq", "PF"):
+        b = np.load(SCR / "b" / f"{tag}.npz"); x, F = anchors[tag]["x"], anchors[tag]["F"]
+        for rec0 in json.loads((SCR / "b" / f"{tag}.json").read_text())["deep"]:
+            c = s["names"].index(rec0["slot"]); item = {"point": tag, "slot": rec0["slot"], "stable": bool(rec0.get("stable"))}
+            if rec0.get("stable"):
+                secs = []
+                for rel in (2.0 ** -8, 2.0 ** -12, 2.0 ** -16):
+                    xt = np.array(x, float); xt[c] = x[c] * (1.0 + rel); dx = float(xt[c] - x[c]); Ft, st, _ = eval_x(xt, s)
+                    if st != "ok" or dx == 0.0: secs = []; break
+                    secs.append((Ft - F) / dx)
+                if len(secs) == 3:
+                    e0, _ = rel_ref(b["Ju0"][:, c], secs[2], s["W"]); e1, _ = rel_ref(b["Ju1"][:, c], secs[2], s["W"])
+                    f0 = "secant" if e0 is None or e0 > 0.10 else "ok"; f1 = "secant" if e1 is None or e1 > 0.10 else "ok"
+                    item.update(B0_err=e0, B1_err=e1, B0_flag=f0, B1_flag=f1, flag_flip=bool(rec0.get("B0_flag") != f0 or rec0.get("B1_flag") != f1))
+            rows.append(item)
+    dump(out / "errors.json", {"rows": rows, "budget": BUD.snap()})
+    bsum = {tag: {k: np.load(SCR / "b" / f"{tag}.npz")[k] for k in ("Ju0", "Ju1", "Cu", "D")} for tag in ("P0", "Pq", "PF")}
+    paths = stage_c(s, anchors, bsum, out=SCR / "rev/c"); decision = decide(paths, bsum)
+    dump(SCR / "rev/final.json", {"b2": rows, "decision": decision, "budget": BUD.snap(), "prior": prior,
+                                  "flag_flips": [r for r in rows if r.get("flag_flip")]})
+    print(json.dumps(jsonable({"ok": True, "verdict": decision["verdict"], "budget": BUD.snap()}), ensure_ascii=False))
 def main():
     signal.signal(signal.SIGALRM, on_alarm); signal.alarm(int(WALL_S) + 60)
+    if len(sys.argv) > 1 and sys.argv[1] == "--revise":
+        revise(); return
     BUD.t0 = time.monotonic(); bad = check_hashes()
     if bad: raise Stop("输入漂移：" + ",".join(bad))
     sc = json.loads((SCR / "gate/selfcheck.json").read_text()) if (SCR / "gate/selfcheck.json").is_file() else {}
@@ -561,7 +597,6 @@ def main():
               "csv_next": sha(R / "reports/t50-newton-globalization/d3_next_dir.csv")}
     dump(SCR / "c/final.json", report)
     print(json.dumps(jsonable({"ok": True, "verdict": decision["verdict"], "budget": BUD.snap(), "stages_s": stages}), ensure_ascii=False))
-
 if __name__ == "__main__":
     try:
         main()
