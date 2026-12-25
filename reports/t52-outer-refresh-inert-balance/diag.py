@@ -14,7 +14,7 @@ HERE, OUT = Path(__file__).resolve().parent, ROOT / ".scratch/t52"
 CASE, T31, T50 = ROOT / "data/cases/vtt_pressurized.json", ROOT / ".scratch/t31", ROOT / ".scratch/t50/a"
 RELEASE, RELEASE_SHA = ".scratch/t35/1x/release.pkl", "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c"
 LIMIT_RES, WALL_S = 600, 1800.0
-ALARM = {"selfcheck": 60, "c1": 900, "c2": 300, "d": 300}
+ALARM = {"selfcheck": 60, "c1": 900, "c2": 300, "d": 300, "d_rev": 300}
 C1_IN = ["data/cases/vtt_pressurized.json", ".scratch/t31/state.npz", ".scratch/t31/frozen.pkl", ".scratch/t31/run.json", RELEASE]
 D_IN = [f".scratch/t50/a/{n}" for n in ("frozen_07.pkl", "frozen_08.pkl", "state_07.pkl", "state_08.pkl", "round_3_end.npz", "r4_step.npz",
                                          "r4_blocks.json", "r4_transform.json", "r4_names.pkl", "precalc_log.json", "round_cmp.json")]
@@ -334,8 +334,8 @@ def _structure(J, names, category):
     return out
 
 # ---------------------------------------------------------------- D
-def d_stage():
-    folder, budget = start("d"); report = {"inputs": verify(D_IN)}
+def d_stage(stage="d"):
+    folder, budget = start(stage); report = {"inputs": verify(D_IN)}
     from hamel.solver.newton import Transform, _column_scale, _newton_step, _row_weights
     from hamel.solver.gates import ResidualBlocks
     from hamel.solver.vector import pack_state, unknown_slots
@@ -366,6 +366,8 @@ def d_stage():
             "F3_full": norms(F3 * weights(names3, refs), names3), "F0_full": norms(F0 * w4, names4), "F0_full_sub": norms(F0 * w4, names4, sub)}
     top = jump["F0_full"]; worst = max(top.values(), key=lambda v: v["inf"])["argmax"]
     jump["max_row_chain"] = _chain(worst, names3, names4, F3, F0, frozen, state, r3["x"], x_entry)
+    jump["block_max_chains"] = {b: _chain(v["argmax"], names3, names4, F3, F0, frozen, state, r3["x"], x_entry) for b, v in top.items()}
+    entry["state08_eq_unpack_x3_under_frozen07"] = all(np.asarray(getattr(state[8], f.name)).tobytes() == np.asarray(getattr(_unpack(r3["x"], frozen[7]), f.name)).tobytes() for f in fields(state[8]))
     blocks = ResidualBlocks(np.array(bj["gas"]), np.array(bj["solid"]), np.array(bj["energy"]), *refs)
     J1, scales = step["J1"], step["scales"]
     budget.take("linear_solves"); delta = _newton_step(J1, F0, y0, scales, blocks)
@@ -406,6 +408,10 @@ def d_stage():
                       "solid_share": jump["solid_share"], "screen": screen, "worst_row": worst}, ensure_ascii=False, default=_plain))
     return 0
 
+def _unpack(x, frozen):
+    from hamel.solver.vector import unpack_state
+    return unpack_state(x, frozen)
+
 def _classes(n, tr):
     log, power = np.zeros(n, bool), np.zeros(n, bool); log[tr.log] = True; power[tr.power] = True
     return {"log": log, "power": power, "identity": ~(log | power)}
@@ -417,24 +423,28 @@ def _tangent(i, y, d, tr):
     if where.size: n = float(tr.order[where[0]]); return abs(y[i]) ** (1.0 / n - 1.0) / n * d[i]
     return d[i]
 
+BED_KEYS = ("k_auf_per_s", "m_dot_ab_kg_s", "geometric_mass_kg", "k_bd_per_s", "v_bubble_exchange_m3", "v_suspension_m3", "v_bubble_m3",
+            "pyro_bed_mol_s", "char_gen_bed_kg_s", "ash_gen_bed_kg_s", "fuel_bed_kg", "fuel_up_bed_kg_s", "fuel_down_bed_kg_s", "fuel_exit_bed_kg_s", "u_r_bed_m_s")
+FREE_KEYS = ("a_free_per_s", "b_free_per_s", "c_up_per_s", "c_down_per_s", "theta_up", "theta_down", "drift_free_per_s", "drift_hover_per_s",
+             "migration_mu_per_s", "ash_gen_free_kg_s", "ash_gen_hover_kg_s", "char_gen_free_kg_s", "hover", "free_absent", "fuel_up_free_kg_s",
+             "fuel_down_free_kg_s", "pyro_freeboard_mol_s")
+
 def _chain(name, names3, names4, F3, F0, frozen, state, x3, x4):
-    """最大行所在格与粒级的冻结系数和状态，各取自己那轮，不拼接两套冻结量。"""
+    """同一状态（第三轮末解，即 state_08）分别配第 7、8 次冻结量时，该行所在格的系数。不拼接两套冻结量。"""
     head = name.split("].", 1)[0]; zone = head.split("[")[0]; cell = int(head.split("b=")[1].split(",")[0])
     klass = int(name.rsplit(".k", 1)[1]) - 1 if ".k" in name else None
     out = {"slot": name, "F3": float(F3[names3.index(name)]) if name in names3 else None, "F0": float(F0[names4.index(name)]),
            "x3": float(x3[names3.index(name)]) if name in names3 else None, "x_entry": float(x4[names4.index(name)]), "terms": {}}
-    keys = ("a_free_per_s", "b_free_per_s", "c_up_per_s", "c_down_per_s", "theta_up", "theta_down", "drift_free_per_s", "drift_hover_per_s",
-            "migration_mu_per_s", "ash_gen_free_kg_s", "ash_gen_hover_kg_s", "char_gen_free_kg_s", "hover", "free_absent", "fuel_down_free_kg_s")
+    s = state[8]
     for i in (7, 8):
-        f, s = frozen[i], state[i]; row = {}
-        if zone == "freeboard" and klass is not None:
-            for k in keys: row[k] = _plain(np.asarray(getattr(f, k))[cell, klass])
-            row["ash_free_kg"], row["ash_hover_kg"] = float(s.freeboard_ash_free_kg[cell, klass]), float(s.freeboard_ash_hover_kg[cell, klass])
-            row["char_free_kg"], row["char_hover_kg"] = float(s.freeboard_char_free_kg[cell, klass]), float(s.freeboard_char_hover_kg[cell, klass])
-            if cell == f.n_freeboard - 1:
-                inert0 = float(f.geometric_mass_kg[0] - s.bed_char_kg[0].sum() - f.fuel_bed_kg[0].sum())
-                row.update(k_auf_top_bed=float(f.k_auf_per_s[0]), bed_inert_top_kg=inert0, fine_share=float(f.bed_ash_fine_share))
-        row.update(m_tot=float(f.geometric_mass_kg.sum()), ash_target=float(f.ash_target_kg_s))
+        f, row = frozen[i], {}
+        for k in (BED_KEYS if zone == "bed" else FREE_KEYS):
+            value = np.asarray(getattr(f, k))[cell]
+            row[k] = _plain(value[klass] if klass is not None and value.ndim == 1 and value.size == f.n_class else value.sum() if value.ndim else value)
+        inert = f.geometric_mass_kg - s.bed_char_kg.sum(axis=1) - f.fuel_bed_kg.sum(axis=1)
+        row.update(bed_inert_top_kg=float(inert[0]), k_auf_top_bed=float(f.k_auf_per_s[0]), fine_share=float(f.bed_ash_fine_share),
+                   coarse_ejection_to_free_bottom_kg_s=float(f.k_auf_per_s[0] * (1.0 - f.bed_ash_fine_share) * inert[0]),
+                   bed_inert_cell_kg=float(inert[cell]) if zone == "bed" else None, m_tot=float(f.geometric_mass_kg.sum()), ash_target=float(f.ash_target_kg_s))
         out["terms"][f"precalc_{i}"] = row
     return out
 
@@ -454,7 +464,8 @@ def _physical(frozen, state):
 
 # ---------------------------------------------------------------- finalize
 def finalize():
-    c1r, c2r, dr = (load(OUT / s / f"{s}.json") for s in ("c1", "c2", "d"))
+    c1r, c2r = (load(OUT / s / f"{s}.json") for s in ("c1", "c2"))
+    dr = load(OUT / "d_rev/d.json") if (OUT / "d_rev/d.json").exists() else load(OUT / "d/d.json")
     budget = load(OUT / "budget.json")
     rows = list(csv.DictReader((HERE / "refresh.csv").open(encoding="utf-8")))
     measured = ("bitwise", "max_abs", "at", "max_rel_nonzero_ref", "zero_to_nonzero", "nonzero_to_zero", "t51_tol", "changed")
@@ -492,6 +503,6 @@ def finalize():
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
-    table = {"selfcheck": selfcheck, "c1": c1, "c2": c2, "d": d_stage, "finalize": finalize}
+    table = {"selfcheck": selfcheck, "c1": c1, "c2": c2, "d": d_stage, "d_rev": lambda: d_stage("d_rev"), "finalize": finalize}
     if command not in table: raise SystemExit(f"用法：diag.py {{{'|'.join(table)}}}")
     raise SystemExit(table[command]())
