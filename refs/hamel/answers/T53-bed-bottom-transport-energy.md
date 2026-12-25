@@ -1,10 +1,10 @@
 # T53 原文答卷：床底界面固体输运与能量耦合
 
-- 任务卡：[T53](../../docs/tasks/T53-bed-bottom-transport-energy.md)，阶段 A（原文答卷）
+- 任务卡：[T53](../../../docs/tasks/T53-bed-bottom-transport-energy.md)，阶段 A（原文答卷）
 - 执行者：cursor（主执行者）。**全新会话**：本会话在本卡中只接触任务卡允许的材料，不沿用其它会话的结论。
 - 日期：2026-12-25
 - 基线 SHA：`b8813fd`（PR #230 合并后的 `origin/main`）；执行分支 `task/T53-bed-bottom-audit`
-- 冻结摘录：[`reports/t53-bed-bottom-transport-energy/source_excerpt.md`](../../reports/t53-bed-bottom-transport-energy/source_excerpt.md)，提交 `f1dc078`。冻结后未改写；冻结后补看的页面与笔误登记在第 9 节。
+- 冻结摘录：[`reports/t53-bed-bottom-transport-energy/source_excerpt.md`](../../../reports/t53-bed-bottom-transport-energy/source_excerpt.md)，提交 `f1dc078`。冻结后未改写；冻结后补看的页面与笔误登记在第 9 节。
 - 读法：式、上下标、单位按 `refs/hamel/pages/NNN.png` 页面图像核对；OCR 只用于检索定位。裁图只放在已忽略的 `.scratch/t53/pages/`。
 - 本轮范围：只做阶段 A。生产代码改动、诊断脚本、预计算、生产残差调用、建阵、牛顿步、全炉求解均为 0；未解包 `.scratch/` 快照，未做任何数值核账。
 - 判断标注：**原文明示**（页面写出）、**原文可推导**（由页面直接推出，不引入新选择）、**已批解释**（已批准 ADR 的解释性选择或求解手段，不是原文）、**代码实现**（文件与行号，只读核对）、**原文未说明**。
@@ -19,30 +19,30 @@
 
 | ADR | 与本界面的关系 | 条款 |
 |---|---|---|
-| [0002](../../docs/adr/0002-damped-newton-solver.md) | Wirsum 1998 的采用范围 | 式 2.8 的“物流携带能量写法”在采用范围内 |
-| [0005](../../docs/adr/0005-vtt-pressurized-cited-fields.md) | 进料高度 0.12 m 的 cited 来源 | — |
-| [0007](../../docs/adr/0007-solid-balance-variable.md) | 粒级输运按存量份额闭合；整体流与存量内层冻结 | 裁定 1–3；假定 A1–A3 |
-| [0008](../../docs/adr/0008-eq26-size-class-subscript.md) | 式 2.6 第二行 `ṁ_auf,j,i+1` 按带 k 处理 | — |
-| [0009](../../docs/adr/0009-bed-solids-transport-inventory.md) | 床内上行取尾涡通量、下行由整体守恒递推、几何存量、惰性料校正、式 2.8 的 s、排灰 | 第 1–6 项；有效域第 1–5 条 |
-| [0011](../../docs/adr/0011-balances-hydrodynamics-source-gaps.md) | 式 2.8 的 s 转引 0009 | 第 4 条 |
-| [0012](../../docs/adr/0012-convergence-and-balance-thresholds.md) | 外层 2(b) 用最终单元解重算全部预计算输出 | 第 2 项 (b) |
-| [0014](../../docs/adr/0014-vtt1-input-rulings.md) | VTT 修订：惰性料按燃料灰、s 为灰、ρ_P 由压降反求、排灰 A5、8+8 分格 B | “对 ADR 0009 的 VTT 适用修订”第 1–3 项；A4、A5、B |
-| [0015](../../docs/adr/0015-pyrolysis-source-gaps.md) | 燃料两库存随输运闭合分布，释放沿高度进入各格 | 第 10 项 |
-| [0016](../../docs/adr/0016-freeboard-source-gaps.md) | 床面回落 = 自由空间最下格向下流，进入床顶格 | 第 10 条 |
-| [0017](../../docs/adr/0017-solver-open-interfaces.md) | 预计算四步每次外层全部重算；外层起点取上一轮单元解；床底余差容差；每格一个温度 | 第 2、5、10、13 项 |
-| [0018](../../docs/adr/0018-property-data-sources.md) | 燃料生成焓、焦炭焓取石墨、灰比热 | 第 4、5、6 项 |
-| [0026](../../docs/adr/0026-freeboard-hover-closure.md)、[0038](../../docs/adr/0038-hover-sensitivity-b-c-closure.md) | 悬停闭合 A；B、C 改送只用于敏感性（本卡工况为 A） | 0026 第 6 项；0038 |
-| [0029](../../docs/adr/0029-vtt-wall-heat-loss.md) | 壁面散热 k_W 的计算形式 | 第 4 项 |
-| [0031](../../docs/adr/0031-char-size-class-migration.md) | 焦炭缩粒迁移 `ṁ_←`、`ṁ_→` | 第 1 项 |
-| [0032](../../docs/adr/0032-fuel-inventories-hover.md) | 未转化燃料计入几何存量扣除与能量衡算；燃料回落 | 第 4 项 |
-| [0039](../../docs/adr/0039-sensitivity-parameter-fields.md) | S16 网格 16×0.075 m | §2 |
-| [0044](../../docs/adr/0044-char-particle-count.md) | 焦炭消耗、迁移按单位焦炭质量系数乘存量 | 第 3、4 项 |
-| [0048](../../docs/adr/0048-within-class-trajectory-sampling.md) | 床面抛出进入自由空间最下格的拆分 | 第 2 项 |
-| [0053](../../docs/adr/0053-bed-downflow-release-and-fuel-exit.md) | 下行递推补入干燥热解失重与随排灰离开的燃料；两项取**上一次预计算**的值 | 第 1–3 项 |
-| [0054](../../docs/adr/0054-consolidated-solver-path.md) | 初值构造交替中回馈反应汇、排灰、燃料回落与改送；外层规则不变 | 第 3、4 项 |
-| [0055](../../docs/adr/0055-bed-ash-fly-bottom-split.md) | 灰 = M − Σ焦炭 − 燃料；飞灰份额 φ；w_f 的惰性料校正；φ = 1 时排灰为 0 | 第 1–4、6 项 |
-| [0060](../../docs/adr/0060-restart-and-exchange-continuation.md)、[0064](../../docs/adr/0064-s16-nested-initialization.md) | 热启动与 S16 嵌套起点的反馈取值（`drain`、`fuel_return`、`fine` 取自冻结量；S16 探查反馈取零） | 0060；0064 §7 |
-| [0065](../../docs/adr/0065-gas-initialization-release-consistency.md) | 冷启动气相初值与释放一致 | — |
+| [0002](../../../docs/adr/0002-damped-newton-solver.md) | Wirsum 1998 的采用范围 | 式 2.8 的“物流携带能量写法”在采用范围内 |
+| [0005](../../../docs/adr/0005-vtt-pressurized-cited-fields.md) | 进料高度 0.12 m 的 cited 来源 | — |
+| [0007](../../../docs/adr/0007-solid-balance-variable.md) | 粒级输运按存量份额闭合；整体流与存量内层冻结 | 裁定 1–3；假定 A1–A3 |
+| [0008](../../../docs/adr/0008-eq26-size-class-subscript.md) | 式 2.6 第二行 `ṁ_auf,j,i+1` 按带 k 处理 | — |
+| [0009](../../../docs/adr/0009-bed-solids-transport-inventory.md) | 床内上行取尾涡通量、下行由整体守恒递推、几何存量、惰性料校正、式 2.8 的 s、排灰 | 第 1–6 项；有效域第 1–5 条 |
+| [0011](../../../docs/adr/0011-balances-hydrodynamics-source-gaps.md) | 式 2.8 的 s 转引 0009 | 第 4 条 |
+| [0012](../../../docs/adr/0012-convergence-and-balance-thresholds.md) | 外层 2(b) 用最终单元解重算全部预计算输出 | 第 2 项 (b) |
+| [0014](../../../docs/adr/0014-vtt1-input-rulings.md) | VTT 修订：惰性料按燃料灰、s 为灰、ρ_P 由压降反求、排灰 A5、8+8 分格 B | “对 ADR 0009 的 VTT 适用修订”第 1–3 项；A4、A5、B |
+| [0015](../../../docs/adr/0015-pyrolysis-source-gaps.md) | 燃料两库存随输运闭合分布，释放沿高度进入各格 | 第 10 项 |
+| [0016](../../../docs/adr/0016-freeboard-source-gaps.md) | 床面回落 = 自由空间最下格向下流，进入床顶格 | 第 10 条 |
+| [0017](../../../docs/adr/0017-solver-open-interfaces.md) | 预计算四步每次外层全部重算；外层起点取上一轮单元解；床底余差容差；每格一个温度 | 第 2、5、10、13 项 |
+| [0018](../../../docs/adr/0018-property-data-sources.md) | 燃料生成焓、焦炭焓取石墨、灰比热 | 第 4、5、6 项 |
+| [0026](../../../docs/adr/0026-freeboard-hover-closure.md)、[0038](../../../docs/adr/0038-hover-sensitivity-b-c-closure.md) | 悬停闭合 A；B、C 改送只用于敏感性（本卡工况为 A） | 0026 第 6 项；0038 |
+| [0029](../../../docs/adr/0029-vtt-wall-heat-loss.md) | 壁面散热 k_W 的计算形式 | 第 4 项 |
+| [0031](../../../docs/adr/0031-char-size-class-migration.md) | 焦炭缩粒迁移 `ṁ_←`、`ṁ_→` | 第 1 项 |
+| [0032](../../../docs/adr/0032-fuel-inventories-hover.md) | 未转化燃料计入几何存量扣除与能量衡算；燃料回落 | 第 4 项 |
+| [0039](../../../docs/adr/0039-sensitivity-parameter-fields.md) | S16 网格 16×0.075 m | §2 |
+| [0044](../../../docs/adr/0044-char-particle-count.md) | 焦炭消耗、迁移按单位焦炭质量系数乘存量 | 第 3、4 项 |
+| [0048](../../../docs/adr/0048-within-class-trajectory-sampling.md) | 床面抛出进入自由空间最下格的拆分 | 第 2 项 |
+| [0053](../../../docs/adr/0053-bed-downflow-release-and-fuel-exit.md) | 下行递推补入干燥热解失重与随排灰离开的燃料；两项取**上一次预计算**的值 | 第 1–3 项 |
+| [0054](../../../docs/adr/0054-consolidated-solver-path.md) | 初值构造交替中回馈反应汇、排灰、燃料回落与改送；外层规则不变 | 第 3、4 项 |
+| [0055](../../../docs/adr/0055-bed-ash-fly-bottom-split.md) | 灰 = M − Σ焦炭 − 燃料；飞灰份额 φ；w_f 的惰性料校正；φ = 1 时排灰为 0 | 第 1–4、6 项 |
+| [0060](../../../docs/adr/0060-restart-and-exchange-continuation.md)、[0064](../../../docs/adr/0064-s16-nested-initialization.md) | 热启动与 S16 嵌套起点的反馈取值（`drain`、`fuel_return`、`fine` 取自冻结量；S16 探查反馈取零） | 0060；0064 §7 |
+| [0065](../../../docs/adr/0065-gas-initialization-release-consistency.md) | 冷启动气相初值与释放一致 | — |
 
 ---
 
@@ -89,8 +89,8 @@
 
 **代码实现**（只读核对）
 
-- 焦炭上行 `k_auf_per_s[:, None] * bed_char_kg`、下行 `m_dot_ab_kg_s[:, None] * bed_char_kg / geometric_mass_kg[:, None]`：[`hamel/solver/residual.py`](../../hamel/solver/residual.py) 第 290–291 行；残差按式 2.6 组装：第 302 行；衡算函数 [`hamel/balances/solid.py`](../../hamel/balances/solid.py) 第 24–77 行。
-- 燃料上下行：[`hamel/pyrolysis/release.py`](../../hamel/pyrolysis/release.py) 第 400–403 行，`k_auf/k_ab × (湿燃料 + (1−水分)×干燥后燃料当量存量)`，冻结进 `fuel_up_bed_kg_s`、`fuel_down_bed_kg_s`（[`precalc.py`](../../hamel/solver/precalc.py) 第 951–952、973 行）。
+- 焦炭上行 `k_auf_per_s[:, None] * bed_char_kg`、下行 `m_dot_ab_kg_s[:, None] * bed_char_kg / geometric_mass_kg[:, None]`：[`hamel/solver/residual.py`](../../../hamel/solver/residual.py) 第 290–291 行；残差按式 2.6 组装：第 302 行；衡算函数 [`hamel/balances/solid.py`](../../../hamel/balances/solid.py) 第 24–77 行。
+- 燃料上下行：[`hamel/pyrolysis/release.py`](../../../hamel/pyrolysis/release.py) 第 400–403 行，`k_auf/k_ab × (湿燃料 + (1−水分)×干燥后燃料当量存量)`，冻结进 `fuel_up_bed_kg_s`、`fuel_down_bed_kg_s`（[`precalc.py`](../../../hamel/solver/precalc.py) 第 951–952、973 行）。
 - 灰：床区灰不逐格求解，只在床面抛出与排灰处用 `m_inert`（`residual.py` 第 97、396 行）。
 
 ❓ **Q5 原文空白**：见上“原文未说明”1–5。
@@ -129,7 +129,7 @@
 
 **代码实现**
 
-- 上行：`upflow = bed_upflow((1.0 - ejection.direct) * ejection.mass_flow, profile.internal_wake_upflow)`，`k_up = upflow / masses`（`precalc.py` 第 190–192 行）。床内界面取 `internal_wake_upflow`，即各格**上边界**处的尾涡通量 `f_w·ε_b·u_b·ρ_P·(1−ε_d)·A`（[`hamel/hydrodynamics/bed.py`](../../hamel/hydrodynamics/bed.py) 第 620–622、669–687 行）；床顶格取床面抛出。因此 `b15 → b14` 上行用的是 `b15` 上边界（0.075 m）处的气泡量。
+- 上行：`upflow = bed_upflow((1.0 - ejection.direct) * ejection.mass_flow, profile.internal_wake_upflow)`，`k_up = upflow / masses`（`precalc.py` 第 190–192 行）。床内界面取 `internal_wake_upflow`，即各格**上边界**处的尾涡通量 `f_w·ε_b·u_b·ρ_P·(1−ε_d)·A`（[`hamel/hydrodynamics/bed.py`](../../../hamel/hydrodynamics/bed.py) 第 620–622、669–687 行）；床顶格取床面抛出。因此 `b15 → b14` 上行用的是 `b15` 上边界（0.075 m）处的气泡量。
 - 下行：`bed_downflow`（`precalc.py` 第 769–788 行）→ `downward_mass_flow`（第 83–101 行），从 `b0` 递推到 `b14`，`b15` 的下行为 0；回落 `returned` 在第 194–197 行，失重与燃料出口在第 198 行取 `previous_release`。
 - 进料落格：`_fuel_feed_balance_index`（第 871–877 行）与 `feed_cell_index`（`release.py` 第 65–74 行）；`bed_downflow` 按 `fuel_index` 加入（第 777–782 行）。
 - 差额灰：预计算 `inert = masses − bed_char.sum − fuel_bed`（第 212–214 行）；残差中 `m_inert`（`residual.py` 第 97 行）。
@@ -185,7 +185,7 @@
 
 - `_bed_enthalpy`（`residual.py` 第 609–633 行）：每格以本格温度 `state.bed_temperature_k[cell]` 计算上行与下行焓流；上行含气、焦炭、灰、燃料，下行含焦炭、灰、燃料（第 619–625 行）；`b15` 另计排灰与一次风（第 626–628 行）；燃料进料焓加在进料格（第 631–632 行）。
 - 焓函数：`_stream_enthalpy`（第 747–750 行）、`_fuel_enthalpy`（第 743–745 行）。灰只计显热，焦炭、气体、燃料含生成焓。
-- 能量残差：第 371 行调用 [`hamel/balances/energy.py`](../../hamel/balances/energy.py) 第 27–72 行，界面入流取相邻格的出流（第 61–62 行）。
+- 能量残差：第 371 行调用 [`hamel/balances/energy.py`](../../../hamel/balances/energy.py) 第 27–72 行，界面入流取相邻格的出流（第 61–62 行）。
 - 壁损：`_wall`（第 600–608 行）。
 
 **哪些随物料带入，哪些另列**（按代码）：随物料带入的是一次风、燃料进料、界面气固焓流、排灰焓流；另列的只有壁损。生成焓随气体、焦炭、燃料的焓进入，反应热不另加，因此不重复入账——这一点须在阶段 B 以同一状态逐项核对，本卷不作数值判断。
@@ -262,7 +262,7 @@
 
 **代码实现**（外层一轮的取值）
 
-- `refresh` 调用 `_precalc(iteration, consistency)`（[`driver.py`](../../hamel/solver/driver.py) 第 251–257 行），状态取 `holder["state"]`，即上一轮内层解（第 200 行；`monitor_from` 第 286 行写入）。
+- `refresh` 调用 `_precalc(iteration, consistency)`（[`driver.py`](../../../hamel/solver/driver.py) 第 251–257 行），状态取 `holder["state"]`，即上一轮内层解（第 200 行；`monitor_from` 第 286 行写入）。
 - 反应汇与改送在每轮内层收敛后由 `monitor_from` 更新（第 289–290 行）；一致性复核时由 `_feedback` 按最终解更新（第 195–202、446–452 行）。
 - 排灰、燃料回落、释放分布、w_f 在每次预计算结束时更新（第 221–225 行）。因此第 r 轮预计算使用：上一轮内层解；上一轮内层解上的反应汇；**上一次预计算**输出的排灰、燃料回落、释放分布（失重与燃料出口）与 w_f。
 - 预计算内部顺序：上行与 `k_up`（`precalc.py` 第 190–192 行）→ 下行递推（第 194–199 行）→ `k_down`（第 207 行）→ 释放分布（第 211 行）→ 差额灰（第 213 行）→ 排灰（第 216 行）→ 冻结（第 218 行）→ w_f 更新（第 221–230 行）。所以同一次预计算中，释放分布用的是本次的 `k_up`、`k_down`，而下行递推用的是上一次的释放分布。
