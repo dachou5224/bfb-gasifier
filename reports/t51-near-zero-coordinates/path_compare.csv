@@ -1,11 +1,11 @@
-point,path,alpha,merit,phi_rel,rule2,neg_gas,succ,alpha_max
-P0,L,0.25,1.446484598318527,0.4348562552100191,True,False,True,0.010120439750726906
-P0,X,0.0078125,1.9090890596496566,0.015572640669050683,True,False,True,0.010120439750726906
-P0,F,0.0009765625,1.9222351561210618,0.0019683150871768265,True,False,True,0.0012881560411093593
-P0,G,0.5,0.9678765525206457,0.7469704545762954,True,False,True,0.999999999998733
-Pq,L,0.5,0.7431971745748154,0.736014257252474,True,False,False,8.001109445784126e-05
-Pq,X,6.103515625e-05,1.44639629769684,0.0001220862311774365,True,False,True,8.001109445784126e-05
-Pq,F,,,,False,,missing,4.712797085458486e-11
-Pq,G,0.5,0.7383112233628114,0.7394738550832033,True,False,True,0.9999999999999999
-PF,F,,,,False,,missing,7.238853843290995e-43
-PF,G,,,,False,,missing,0.9999999999979571
+point,path,source,alpha,merit,phi_rel,rule2,neg_gas,current_status,current_ok,succ_status,succ_solvable,succ_qualified,qualified,alpha_max,succ_alpha_max,note
+P0,L,revision,0.25,1.446484598318527,0.4348562552100191,True,False,accepted,True,solved,True,False,False,0.010120439750726906,8.001109445784126e-05,regression control
+P0,X,revision,0.0078125,1.9090890596496566,0.015572640669050683,True,False,accepted,True,solved,True,True,True,0.010120439750726906,0.011104830463944459,qualified
+P0,F,revision,0.0009765625,1.9222351561210618,0.0019683150871768265,True,False,accepted,True,solved,True,False,False,0.0012881560411093593,0.0006386989198682446,microstep
+P0,G,C2,0.5,0.9678765525206457,0.7469704545762954,True,False,unresolved,False,unresolved,True,False,False,0.999999999998733,1.0,"current and successor BVLS status=2, optimality unmet"
+Pq,L,revision,0.5,0.7431971745748154,0.736014257252474,True,False,accepted,True,failed,False,False,False,8.001109445784126e-05,,successor singular
+Pq,X,revision,6.103515625e-05,1.44639629769684,0.0001220862311774365,True,False,accepted,True,solved,True,False,False,8.001109445784126e-05,3.8968136937776e-05,microstep
+Pq,F,revision,,,,False,,missing,False,missing,,False,False,4.712797085458486e-11,,no rule-2 main point
+Pq,G,C2,0.5,0.7383112233628114,0.7394738550832033,True,False,unresolved,False,unresolved,True,False,False,0.9999999999999999,0.999999999999958,"current and successor BVLS status=2, optimality unmet"
+PF,F,first_C,,,,False,,missing,False,missing,,False,False,7.238853843290995e-43,,no rule-2 main point
+PF,G,first_C,,,,False,,missing,False,missing,,False,False,0.9999999999979571,,no rule-2 main point

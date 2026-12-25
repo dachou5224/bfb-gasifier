@@ -75,6 +75,10 @@
     "Pq_succ_opt": 0.48975968163576966,
     "P0_succ_opt": 1.4509909117741744e-07,
     "succ_alpha": {"P0": 1.0, "Pq": 0.999999999999958},
+    "Pq_current_scaled_margin": 0.0,
+    "Pq_current_fullstep_overshoot": 8.271806125530277e-25,
+    "Pq_current_fullstep_neg_slots": 3,
+    "Pq_current_feasible": false,
     "mechanism": "未决",
     "scale_rank_drop": false
   },

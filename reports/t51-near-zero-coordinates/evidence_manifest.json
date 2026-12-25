@@ -36,13 +36,13 @@
   },
   {
    "path": "reports/t51-near-zero-coordinates/ledger.json",
-   "sha256": "ea257b6fba814fce5e9fde755c303bcf4e0d406b42b6c60d68a1f5c24ba6b8fb",
-   "bytes": 2612
+   "sha256": "5f05cb2ed30db4281d4f793589c1dab73d884caca914c7b28f9f70372fd33a33",
+   "bytes": 2783
   },
   {
    "path": "reports/t51-near-zero-coordinates/path_compare.csv",
-   "sha256": "d2c002709767b134b556b49ed791a27b04f64ed2b2ffc6493347e0d5f2d65d92",
-   "bytes": 811
+   "sha256": "05901a6dd52ffced8e2340db8f0e0adf52d23eda055a4ce3a977ae343df6ee39",
+   "bytes": 1664
   },
   {
    "path": "reports/t51-near-zero-coordinates/plan.md",
@@ -51,8 +51,8 @@
   },
   {
    "path": "reports/t51-near-zero-coordinates/report.md",
-   "sha256": "e32cc09147ab9394b1555d1c3c0d9fab715159bd54eb6e8aef601844a000ad10",
-   "bytes": 13263
+   "sha256": "d9030abc71e7f43b030e146388fdc6124d8f3b5f3593df17dab95f22586ffd28",
+   "bytes": 13947
   },
   {
    "path": "reports/t51-near-zero-coordinates/selfcheck.py",
@@ -340,6 +340,16 @@
    "J": 26,
    "lin": 46,
    "elapsed_s": 285.271799875
+  }
+ },
+ "c2_offline_revision": {
+  "date": "2026-12-25",
+  "baseline": "f7a04cf",
+  "new_compute": false,
+  "budget_unchanged": {
+   "J": 26,
+   "residual": 2937,
+   "lin": 46
   }
  }
 }
