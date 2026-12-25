@@ -1,0 +1,39 @@
+{
+ "task": "T53 stage B",
+ "plan_commit": "ac89a7e",
+ "stage_b_start": "ab30ee2",
+ "command": ".venv/bin/python reports/t53-bed-bottom-transport-energy/balance.py",
+ "script_lines": 231,
+ "script_sha256": "14fd94a72977e2c5233b3d126345a37d48ef30060736bd8c119e91e546dd3f7d",
+ "inputs_sha256": {
+  ".scratch/t50/a/precalc_log.json": "615b6c94a3a884753524ebbaad64db851965bfa7e665903e13b0b1d452e818bc",
+  ".scratch/t50/a/state_07.pkl": "314e43653ef7aa5c94033a56053d8729dc0a553a357dc8b76bec2be900b66970",
+  ".scratch/t50/a/state_08.pkl": "4b31bc31b9dba7e44f3e4d85efa655cb3f239fed1505549c005e7f1d732e0466",
+  ".scratch/t50/a/frozen_06.pkl": "1128d728cacefb42a238b218340327826274920f052116f21aad67e299902e29",
+  ".scratch/t50/a/frozen_07.pkl": "106e907283ec21baf4731c96d73960630340bd57284f935b1b6ad62ec4d96477",
+  ".scratch/t50/a/frozen_08.pkl": "50285b42d3df80db3d2c9f37ed238405475f9ded1c399d39767085d32dbc3d47",
+  ".scratch/t50/a/round_2_end.npz": "7183a3aa2505535c5015b6bb134eb087739e43f7ee6ad4bc13e9876f9f0e2587",
+  ".scratch/t50/a/round_3_end.npz": "1ef7b0aaa8325062bf26f1cd4dda63a7fb32092039b1754a8a3df09f355c4c01",
+  ".scratch/t50/a/r4_step.npz": "80ae608800ebaa25d7d836d97660c3c8e451eb6b2ce06b20e78955c50e19439c",
+  ".scratch/t50/a/r4_names.pkl": "8837035402f5fd6996ba5bad54638b4e099f98dbc49d31ee5bece27c82e7865f",
+  ".scratch/t48/s16_case.json": "95c3ce55ece29319df626db87cccb2fa87d064fa265896feed4478f0e876a3b6"
+ },
+ "counts": {
+  "production_changes": 0,
+  "precalc": 0,
+  "evaluate_residual": 0,
+  "jacobian": 0,
+  "newton": 0,
+  "full_solve": 0,
+  "script_runs": 5
+ },
+ "wall_clock_s_last_run": 0.0417805,
+ "wall_clock_s_cumulative_estimate": "< 1",
+ "checks_passed": 22,
+ "checks_total": 22,
+ "outputs": {
+  "reports/t53-bed-bottom-transport-energy/balance.csv": "62aa25aade94b23770ec2e51fbea3d1cd1942049f6bd210333aeab3e9f954515",
+  ".scratch/t53/balance_raw.json": "6cecc3626db95100d7ddfb23bb9dfc0b9fe4e0918e2c6987044ac6b7b0c26976"
+ },
+ "revision": "PR #231 终审 P2 修订：补逐向逐物种焓流；报告 §5 括注改正"
+}
