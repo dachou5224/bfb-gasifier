@@ -86,3 +86,35 @@ VTT 加压褐煤 1，S16，闭合 A，第四轮 `frozen_08.pkl`。未知量 1034
 原始输出只写新建 `.scratch/t51/{gate,a,b,c}/`。目录或关键文件已存在则拒绝覆盖。超额前停，保留部分结果。下列情况立即停，不作数值结论：A 复现失败、输入漂移、脚本异常、超预算、pytest 出现预授权例外以外的失败、需要改生产代码或越出任务卡。B/C 的预期奇异、不可行或候选未达标按观测交付，不把缺测计作失败。
 
 阶段 A 通过后才允许 B；B 完成后才允许 C。不得从试探点再沿新方向迭代，不得评价后继方向上的试探。
+
+## 7. C2 增补（2026-12-25 冻结，数值执行前）
+
+基线提交 `ea6e120`。任务卡 `71bbe73` §5.4。不重跑 A/B/C，不覆盖 `.scratch/t51/{gate,a,b,c,rev}/` 与既有 `fuse.json`。独占 `.scratch/t51/c2/`。
+
+计数起点取 `rev/final.json` 与 `fuse.json` 的较大账：整阵 24、残差 2,663、试探 227、线性求解 38、墙钟 222.954651458 s。
+
+C2 输入哈希（执行前核对，漂移即停）：
+
+| 文件 | SHA-256 |
+|---|---|
+| `.scratch/t51/a/anchors.npz` | `2a57943b991669e915cce5c7b4e024ef7bf4b34ad5bf30b16774e3e3f38e6325` |
+| `.scratch/t51/b/P0.npz` | `9f13cd951fe86c8ec04623458b90699dbad4b38e2d368806a2ca1d37d2b19925` |
+| `.scratch/t51/b/Pq.npz` | `9afd1898650ded7027a8c2ab197eae1f9152edd5b111e3096a0ed5043cd6ec01` |
+| `.scratch/t51/c/Pq.json` | `1dd6a7b23fbb958f1102baa572b3571bb42fe62b11039e5d827bfc182cddb351` |
+| `.scratch/t51/c/Pq_G.json` | `ae597eaac686df3a7e5e95a13b4ef3d47feb957e0251e266426da106051f1663` |
+| `.scratch/t51/rev/c/P0.json` | `0c04db22a9da75f8f129e01e1f51f5e5097a075501063c4ea613f61857f41a42` |
+| `.scratch/t51/rev/c/P0_G.json` | `4466eaf01173ff98d53bba7db56c6d44803764543ef4fd662cd48fb91235adf5` |
+| `.scratch/t51/rev/final.json` | `9ced23869ba8678708b08d7a6193a170803493a0e09273ccd069da69a6cb2bf2` |
+| `.scratch/t51/fuse.json` | `9d65c276e2d03957609ffd4684a3fcbce8f34092d06dd4098d4d52a9ff798e4d` |
+| `reports/t51-near-zero-coordinates/evidence_manifest.json` | `7a3c791cec5af57eb58c2d1ce5d6d7576a2e6d8546674ba9993ed141f5ebe882` |首次 C 终账残差 1,909；修订起算 1,911。差额 2 次来自修订前对 P0 F 主点对数往返的只读核对，无法从首次进程账本逐条回放，保守沿用 1,911。C2 整阵上限 26：第 25 阵只用于 P¼ G 后继，第 26 阵只用于 P0 G 后继。
+
+```bash
+caffeinate -i .venv/bin/python reports/t51-near-zero-coordinates/selfcheck.py --c2
+caffeinate -i .venv/bin/python -m pytest -q
+caffeinate -i .venv/bin/python reports/t51-near-zero-coordinates/audit.py --c2
+.venv/bin/python tools/check_citations.py
+.venv/bin/python tools/drift_check.py
+git diff --check origin/main...HEAD
+```
+
+历史命令 `selfcheck.py`、`audit.py`、`audit.py --revise` 保留。C2 只复用 A 锚点、B1 主矩阵与尺度、首次/修订版 C 记录。两个当前点先落盘，再按 u 重建后继矩阵。后继只解线性方向，不评价后继方向上的非线性试探。BVLS 仍为 `method="bvls", tol=1e-10, max_iter=None`。SciPy 1.10.1 的 `compute_kkt_optimality` 对自由列取 `|g_i|`，对活动界列取 `g_i * on_bound`；本卡另按自由列 `|g_i|`、下界列 `max(0,-g_i)` 复算，并与返回的 `optimality` 对照。`status=2` 只表示相对代价变化小于 `tol`，返回值不含末次代价变化的正负。

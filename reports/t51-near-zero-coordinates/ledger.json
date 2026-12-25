@@ -10,7 +10,7 @@
   "multistep_replay": 0,
   "hamel_delta": 0,
   "tools_delta": 0,
-  "python_lines": 799,
+  "python_lines": 783,
   "python_limit": 800,
   "verdict": "未决",
   "recommend": null,
@@ -24,15 +24,16 @@
     "phase_a_bitwise": true
   },
   "budget": {
-    "elapsed_s": 222.954651458,
+    "elapsed_s": 285.271799875,
     "A_s": 8.333275667,
     "B_s": 19.759356708,
     "C_s": 114.566793125,
-    "residual": 2663,
-    "trial": 227,
-    "J": 24,
-    "lin": 38,
-    "J_limit": 24,
+    "C2_s": 62.317148417,
+    "residual": 2937,
+    "trial": 229,
+    "J": 26,
+    "lin": 46,
+    "J_limit": 26,
     "residual_limit": 6000,
     "wall_limit_s": 2700
   },
@@ -67,6 +68,15 @@
     "Pq_F_alpha_max": 4.712797085458486e-11,
     "G_bvls_status": 2,
     "G_optimality_tol_met": false
+  },
+  "C2": {
+    "P0_current_opt": 0.00039951474218085617,
+    "Pq_current_opt": 7.916971287647732,
+    "Pq_succ_opt": 0.48975968163576966,
+    "P0_succ_opt": 1.4509909117741744e-07,
+    "succ_alpha": {"P0": 1.0, "Pq": 0.999999999999958},
+    "mechanism": "未决",
+    "scale_rank_drop": false
   },
   "units": {
     "gas": "mol/s",

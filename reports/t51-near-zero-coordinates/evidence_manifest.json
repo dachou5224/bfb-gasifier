@@ -21,8 +21,8 @@
  "artifacts": [
   {
    "path": "reports/t51-near-zero-coordinates/audit.py",
-   "sha256": "2487bab667ca1dbb5af84b9fcd164a3d06238c84c17e377e59424673e7edb025",
-   "bytes": 41850
+   "sha256": "669b86cc5d0529370430c618914c835035bfeb4303d74bb5661431111ddeb7ff",
+   "bytes": 50940
   },
   {
    "path": "reports/t51-near-zero-coordinates/col_resolution.csv",
@@ -31,13 +31,13 @@
   },
   {
    "path": "reports/t51-near-zero-coordinates/common.py",
-   "sha256": "de24776917d1cf9168a8cf2569486003c8d1da071ac830bd6cea994471d609bb",
-   "bytes": 7424
+   "sha256": "3f598537cc30632c0958f4e5d2ddedc40a0498264933c425d32dcfa6aee4e8f2",
+   "bytes": 7431
   },
   {
    "path": "reports/t51-near-zero-coordinates/ledger.json",
-   "sha256": "30f2aa535acb7514f607aafbecc2003c1e76eeec2de798f41edc775d1aba9d5c",
-   "bytes": 2289
+   "sha256": "ea257b6fba814fce5e9fde755c303bcf4e0d406b42b6c60d68a1f5c24ba6b8fb",
+   "bytes": 2612
   },
   {
    "path": "reports/t51-near-zero-coordinates/path_compare.csv",
@@ -46,18 +46,18 @@
   },
   {
    "path": "reports/t51-near-zero-coordinates/plan.md",
-   "sha256": "389f59d4934e12d2ceef4a3d72b57a4abb71806d41e21ea9faa94ec36f82e36e",
-   "bytes": 8241
+   "sha256": "8f4fe58c4f4c2ec8611e1c7afddf97a7c67c272e50bcf7e7c69a20f0f0db7af1",
+   "bytes": 10990
   },
   {
    "path": "reports/t51-near-zero-coordinates/report.md",
-   "sha256": "5ca3f5a12285bf301c79e054d39d6ffab7ef62eaed297d07211a188b92917557",
-   "bytes": 10700
+   "sha256": "e32cc09147ab9394b1555d1c3c0d9fab715159bd54eb6e8aef601844a000ad10",
+   "bytes": 13263
   },
   {
    "path": "reports/t51-near-zero-coordinates/selfcheck.py",
-   "sha256": "a91feb82ca46ed731aea3f9828c51a49d4190192649e94514654dbb111c03724",
-   "bytes": 3604
+   "sha256": "bfa4412db153197f1c0499f03f5f7c54053249c2cd18a225a2ca5aa26657e252",
+   "bytes": 4295
   },
   {
    "path": ".scratch/t51/a/anchors.npz",
@@ -238,6 +238,81 @@
    "path": ".scratch/t51/rev/c/Pq_F.json",
    "sha256": "92bfb049a2fc3daa7d288a477dde684d616f67bc36b3b428e635b6c43b1de563",
    "bytes": 37017
+  },
+  {
+   "path": ".scratch/t51/c2/P0_current.json",
+   "sha256": "e3da592af6ea7552f78dd56ccfb86f1e07c4c2e64351ba29d4a1c6266fa81faa",
+   "bytes": 7545
+  },
+  {
+   "path": ".scratch/t51/c2/P0_current.npz",
+   "sha256": "120f56faee6a6edf5246748578f034df63ad5777829aa1c9e330c74b09120784",
+   "bytes": 8655618
+  },
+  {
+   "path": ".scratch/t51/c2/P0_current_cols.json",
+   "sha256": "144e9e5240b114920bcfb33cf4d1a193c08015f475b4941fe695a691b10c611f",
+   "bytes": 341471
+  },
+  {
+   "path": ".scratch/t51/c2/P0_succ.json",
+   "sha256": "f2627e569ec055075cf7c060b19a1881bfedae1bd2c2837bfb3d31ae42460399",
+   "bytes": 7605
+  },
+  {
+   "path": ".scratch/t51/c2/P0_succ.npz",
+   "sha256": "9c1661ac1bfef16bd121d78af1398e1d51b2a69c32123a59cba4f6ee36a04b58",
+   "bytes": 8655618
+  },
+  {
+   "path": ".scratch/t51/c2/P0_succ_cols.json",
+   "sha256": "0e1f1810ebb53945a9218f2d09f41d5612cd77ec6efc773df7573cf83c03d596",
+   "bytes": 349183
+  },
+  {
+   "path": ".scratch/t51/c2/Pq_current.json",
+   "sha256": "c262b35edf7134fbd68e35550cdf53f1a7b60794c7d6134fc80ed5d5f9b9f5b9",
+   "bytes": 7068
+  },
+  {
+   "path": ".scratch/t51/c2/Pq_current.npz",
+   "sha256": "0fd42b1b9a55a96c175167c3438b9ac78e654a55c33b02d2803d7e77149ae5d0",
+   "bytes": 8655618
+  },
+  {
+   "path": ".scratch/t51/c2/Pq_current_cols.json",
+   "sha256": "12022e4f06f04f69d3befd2696723055cae0dfce3e1ee172868e4cae249021f9",
+   "bytes": 341421
+  },
+  {
+   "path": ".scratch/t51/c2/Pq_succ.json",
+   "sha256": "05bd64029b6d5af082f8d8906de8d3d3d0a0eff03adf83d1d66315376d26a135",
+   "bytes": 7026
+  },
+  {
+   "path": ".scratch/t51/c2/Pq_succ.npz",
+   "sha256": "d0963e33024df2445c4c2728fb1d53a7adfb90e05d72ecf289d411719ccc8dd2",
+   "bytes": 8655618
+  },
+  {
+   "path": ".scratch/t51/c2/Pq_succ_cols.json",
+   "sha256": "99da55ac9398beb586e3ff8c02d44edb9e634a4d6a4d234e69e898575491e985",
+   "bytes": 343840
+  },
+  {
+   "path": ".scratch/t51/c2/current_done.json",
+   "sha256": "beeb24a56b4957e98d530579169eaa93297da77c0a77d42bd3ab2ad5e7d2ace2",
+   "bytes": 176
+  },
+  {
+   "path": ".scratch/t51/c2/final.json",
+   "sha256": "fd413c183164f24cc37a3800f6fefc815e7da949412c6af38e2e5318aff42aa3",
+   "bytes": 464
+  },
+  {
+   "path": ".scratch/t51/c2gate/selfcheck.json",
+   "sha256": "3c43c3c867f22792cdaca52b065fcf4d674eaede0c3e957907136197846b8c3a",
+   "bytes": 274
   }
  ],
  "revision": {
@@ -254,5 +329,17 @@
    "Pq_G successor",
    "PF C revision"
   ]
+ },
+ "c2": {
+  "date": "2026-12-25",
+  "baseline": "ea6e120",
+  "task_card": "71bbe73",
+  "budget": {
+   "residual": 2937,
+   "trial": 229,
+   "J": 26,
+   "lin": 46,
+   "elapsed_s": 285.271799875
+  }
  }
 }

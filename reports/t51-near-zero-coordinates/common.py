@@ -4,11 +4,8 @@ from __future__ import annotations
 import hashlib, json, math, time
 from pathlib import Path
 import numpy as np
-HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]
-SCR, T50 = ROOT / ".scratch/t51", ROOT / ".scratch/t50"
-A_DIR, B_DIR, D1A, D1B = T50 / "a", T50 / "b", T50 / "d/d1a", T50 / "d/d1b"
-ATOL, RTOL, RELZ = 1e-14, 1e-10, 1e-8
-EPS = float(np.finfo(float).eps); SQRT_EPS = math.sqrt(EPS)
+HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; SCR, T50 = ROOT / ".scratch/t51", ROOT / ".scratch/t50"
+A_DIR, B_DIR, D1A, D1B = T50 / "a", T50 / "b", T50 / "d/d1a", T50 / "d/d1b"; ATOL, RTOL, RELZ = 1e-14, 1e-10, 1e-8; EPS = float(np.finfo(float).eps); SQRT_EPS = math.sqrt(EPS)
 ZERO3 = ("bed[b=15,geo=0].gas_outflow.bubble.H2", "bed[b=15,geo=0].gas_outflow.bubble.C6H6",
          "bed[b=15,geo=0].gas_outflow.bubble.C10H8")
 NEED = {
@@ -23,8 +20,7 @@ NEED = {
     ".scratch/t50/d/d1b/journal.json": "5e0b811b9d1358ca65a275f045e08df09beff8da519d14b608fad492fdd1720c",
     "reports/t50-newton-globalization/d3_scan.csv": "b50ca548d941a54f2e28c2309bdb0689f5cdd455ca2dd6ca0cd14cae3e270c16",
 }
-CSV_NEXT = ("reports/t50-newton-globalization/d3_next_dir.csv", "f112704b773b4748a3e79fb5c12d58fb11e5a166ef2dd44a0c25136e15605d77")
-J_MAX, RES_MAX, WALL_S = 24, 6000, 45.0 * 60.0
+CSV_NEXT = ("reports/t50-newton-globalization/d3_next_dir.csv", "f112704b773b4748a3e79fb5c12d58fb11e5a166ef2dd44a0c25136e15605d77"); J_MAX, RES_MAX, WALL_S = 24, 6000, 45.0 * 60.0
 class Stop(Exception):
     """执行熔断。"""
 def sha(path):
@@ -36,8 +32,7 @@ def jsonable(v):
     if isinstance(v, (list, tuple)): return [jsonable(x) for x in v]
     return v
 def dump(path, payload):
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(jsonable(payload), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    Path(path).parent.mkdir(parents=True, exist_ok=True); Path(path).write_text(json.dumps(jsonable(payload), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 def exclusive(path):
     path = Path(path)
     if path.exists(): raise Stop(f"拒绝覆盖已有输出：{path}")
@@ -62,22 +57,18 @@ def near_zero_ok(got, ref):
         return False, "rel"
     return True, 0.0
 def weights(n, blocks):
-    w = np.ones(int(n), dtype=float)
-    w[np.asarray(blocks.gas, int)] = 1.0 / float(blocks.n_dot_ref)
-    w[np.asarray(blocks.solid, int)] = 1.0 / float(blocks.m_dot_ref)
+    w = np.ones(int(n), dtype=float); w[np.asarray(blocks.gas, int)] = 1.0 / float(blocks.n_dot_ref); w[np.asarray(blocks.solid, int)] = 1.0 / float(blocks.m_dot_ref)
     w[np.asarray(blocks.energy, int)] = 1.0 / float(blocks.q_dot_ref)
     return w
 def phi_of(F, W):
     return 0.5 * float(np.sum((W * np.asarray(F, float)) ** 2))
 def block_norms(F, W, blocks):
-    s = W * np.asarray(F, float)
-    out = {k: float(np.linalg.norm(s[np.asarray(getattr(blocks, k), int)])) for k in ("gas", "solid", "energy")}
+    s = W * np.asarray(F, float); out = {k: float(np.linalg.norm(s[np.asarray(getattr(blocks, k), int)])) for k in ("gas", "solid", "energy")}
     out["merit"] = float(np.linalg.norm(s)); out["phi"] = phi_of(F, W); return out
 def project_power(point, transform, project=True):
     point = np.array(point, dtype=float, copy=True); count, overshoot = 0, 0.0
     if project and transform.power.size:
-        power = point[transform.power]; mask = np.isfinite(power) & (power < 0.0)
-        count = int(np.count_nonzero(mask))
+        power = point[transform.power]; mask = np.isfinite(power) & (power < 0.0); count = int(np.count_nonzero(mask))
         if count: overshoot = float(-np.min(power[mask])); point[transform.power[mask]] = 0.0
     return point, count, overshoot
 def zero_sets(J):
@@ -113,13 +104,11 @@ def rel_ref(cand, ref, W):
     return float(np.linalg.norm(W * (np.asarray(cand, float) - np.asarray(ref, float))) / nr), "ok"
 class Budget:
     def __init__(self, t0=None):
-        self.t0 = time.monotonic() if t0 is None else t0
-        self.residual = self.trial = self.J = self.lin = 0
-        self.precalc = self.outer = self.replay = self.solve = 0
+        self.t0 = time.monotonic() if t0 is None else t0; self.residual = self.trial = self.J = self.lin = 0; self.precalc = self.outer = self.replay = self.solve = 0; self.j_max = J_MAX
     def clock(self):
         if time.monotonic() - self.t0 > WALL_S: raise Stop("数值诊断墙钟到点")
     def add_J(self):
-        if self.J >= J_MAX: raise Stop("整阵雅可比超过 24 次")
+        if self.J >= self.j_max: raise Stop(f"整阵雅可比超过 {self.j_max} 次")
         self.J += 1
     def add_res(self):
         if self.residual >= RES_MAX: raise Stop("生产残差评价超过 6000 次")
