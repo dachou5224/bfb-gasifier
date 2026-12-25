@@ -14,7 +14,7 @@ HERE, OUT = Path(__file__).resolve().parent, ROOT / ".scratch/t52"
 CASE, T31, T50 = ROOT / "data/cases/vtt_pressurized.json", ROOT / ".scratch/t31", ROOT / ".scratch/t50/a"
 RELEASE, RELEASE_SHA = ".scratch/t35/1x/release.pkl", "86f364a5a9dfe2b3b6ec7aab8d2a0fe3991a22e35dee66437726a92aa0c0991c"
 LIMIT_RES, WALL_S = 600, 1800.0
-ALARM = {"selfcheck": 60, "c1": 900, "c2": 300, "d": 300, "d_rev": 300}
+ALARM = {"selfcheck": 60, "c1": 900, "c2": 300, "d": 300, "d_rev": 300, "d_review": 120}
 C1_IN = ["data/cases/vtt_pressurized.json", ".scratch/t31/state.npz", ".scratch/t31/frozen.pkl", ".scratch/t31/run.json", RELEASE]
 D_IN = [f".scratch/t50/a/{n}" for n in ("frozen_07.pkl", "frozen_08.pkl", "state_07.pkl", "state_08.pkl", "round_3_end.npz", "r4_step.npz",
                                          "r4_blocks.json", "r4_transform.json", "r4_names.pkl", "precalc_log.json", "round_cmp.json")]
@@ -462,6 +462,43 @@ def _physical(frozen, state):
             "bed_H2O_out_mol_s": state.bed_gas_mol_s[:, :, idx["H2O"]].sum(axis=1), "m_dot_ab_kg_s": frozen.m_dot_ab_kg_s,
             "fuel_down_free_bottom_kg_s": float(frozen.fuel_down_free_kg_s[-1].sum())}
 
+def d_review():
+    """复审补充：Aᵀv = e_i 的逐行贡献；水流与合并摩尔源构成。只用快照，不评残差、不建阵。"""
+    folder, budget = start("d_review"); report = {"inputs": verify(D_IN)}
+    from hamel.properties.data import GAS_SPECIES
+    from hamel.solver.gates import ResidualBlocks
+    from hamel.solver.newton import _column_scale, _row_weights
+    step, bj = np.load(T50 / "r4_step.npz"), load(T50 / "r4_blocks.json")
+    names4 = list(pickle.loads((T50 / "r4_names.pkl").read_bytes())["names"])
+    refs = (bj["n_dot_ref"], bj["m_dot_ref"], bj["q_dot_ref"])
+    blocks = ResidualBlocks(np.array(bj["gas"]), np.array(bj["solid"]), np.array(bj["energy"]), *refs)
+    F0, y0, delta = step["F0"], step["y0"], step["delta1"]
+    C, R = _column_scale(y0, step["scales"]), _row_weights(F0.size, blocks); A = step["J1"] * C * R[:, None]
+    slot = load(OUT / "d_rev/d.json")["observe"]["log_gas"]["slot"]; i = names4.index(slot); e = np.zeros(F0.size); e[i] = 1.0
+    budget.data.setdefault("review_linear_solves", 0); budget.take("review_linear_solves"); v = np.linalg.solve(A.T, e)
+    contrib = C[i] * v * (-R * F0); labels = np.array([part(n) for n in names4])
+    energy = labels == "energy"
+    frozen, state = pickle.loads((T50 / "frozen_08.pkl").read_bytes()), pickle.loads((T50 / "state_08.pkl").read_bytes())
+    bottom = names4.index(next(n for n in names4 if block(n) == "energy" and n.startswith(f"bed[b={frozen.n_bed - 1},")))
+    order = np.argsort(-np.abs(contrib))
+    report["adjoint"] = {"slot": slot, "delta_y": float(delta[i]), "sum": float(contrib.sum()), "transpose_residual": float(np.linalg.norm(A.T @ v - e)),
+                         "by_part": {p: float(contrib[labels == p].sum()) for p in ("gas", "energy", "ash", "other_solid")},
+                         "bed_bottom_energy_row": {"slot": names4[bottom], "contrib": float(contrib[bottom]), "F0_w": float(F0[bottom])},
+                         "other_energy_rows": float(contrib[energy].sum() - contrib[bottom]),
+                         "top_rows": [{"slot": names4[j], "contrib": float(contrib[j])} for j in order[:12]]}
+    sp = {s: k for k, s in enumerate(GAS_SPECIES)}; h2o = sp["H2O"]; pre = int(frozen.secondary_balance_index) + 1
+    report["water"] = {"bed_top_two_phase_mol_s": float(state.bed_gas_mol_s[0, :, h2o].sum()),
+                       "free_before_secondary": {"balance_index": pre, "mol_s": float(state.freeboard_gas_mol_s[pre, h2o])},
+                       "free_secondary_cell_mol_s": float(state.freeboard_gas_mol_s[pre - 1, h2o]), "free_top_mol_s": float(state.freeboard_gas_mol_s[0, h2o])}
+    pyro = frozen.pyro_bed_mol_s; cells = {"fuel_feed": frozen.fuel_feed_index(), "primary": frozen.n_bed - 1}
+    report["merged_source"] = {"bed_total_mol_s": float(pyro.sum()), "free_total_mol_s": float(frozen.pyro_freeboard_mol_s.sum()),
+                               "cells": {k: {"balance_index": c, "total_mol_s": float(pyro[c].sum()), "share_of_bed": float(pyro[c].sum() / pyro.sum()),
+                                             "by_species_mol_s": {s: float(pyro[c, k]) for s, k in sp.items() if pyro[c, k] != 0.0}} for k, c in cells.items()},
+                               "missing": ["H2O 列含干燥水与热解水，S16 快照无 release 对象，无法拆分", "挥发分质量口径的释放份额"]}
+    report["counts"] = dict(budget.data); dump(folder / "d_review.json", report); budget.save(); signal.alarm(0)
+    print(json.dumps({k: report[k] for k in ("adjoint", "water")}, ensure_ascii=False, indent=1, default=_plain))
+    return 0
+
 # ---------------------------------------------------------------- finalize
 def finalize():
     c1r, c2r = (load(OUT / s / f"{s}.json") for s in ("c1", "c2"))
@@ -473,16 +510,16 @@ def finalize():
         got = c1r["fields"].get(row["field"]) if row["group"] == "FrozenQuantities" else None
         for key in measured: row[f"c1_{key}"] = "" if got is None or key not in got else json.dumps(got[key], ensure_ascii=False)
     with (HERE / "refresh.csv").open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys())); writer.writeheader(); writer.writerows(rows)
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()), lineterminator="\n"); writer.writeheader(); writer.writerows(rows)
     with (HERE / "matrix_cost.csv").open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle); writer.writerow(["source", "category", "columns", "zero_columns", "rows_gas", "rows_energy", "rows_solid", "rows_ash", "exclusive_groups"])
+        writer = csv.writer(handle, lineterminator="\n"); writer.writerow(["source", "category", "columns", "zero_columns", "rows_gas", "rows_energy", "rows_solid", "rows_ash", "exclusive_groups"])
         for source, struct in (("8+8 C2", c2r["structure"]), ("S16 J1", c2r["s16_structure"])):
             for cat, v in struct.items():
                 if cat != "_total": writer.writerow([source, cat, v["columns"], v["zero_columns"], v["rows_gas"], v["rows_energy"], v["rows_solid"], v["rows_ash"],
                                                      c2r["exclusive_groups"].get(cat, 0) if source == "8+8 C2" else ""])
     ash, gas = c2r["ash"], c2r["gas"]
     with (HERE / "materials.csv").open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle); writer.writerow(["object", "quantity", "value", "unit"])
+        writer = csv.writer(handle, lineterminator="\n"); writer.writerow(["object", "quantity", "value", "unit"])
         for key, value in ash.items(): writer.writerow(["ash", key, json.dumps(value), "kg 或 kg/s"])
         for species, items in gas.items():
             for key, value in items.items(): writer.writerow([species, key, value, "mol/s 或 个"])
@@ -497,12 +534,13 @@ def finalize():
                                 "python_lines": lines, "selfcheck": load(OUT / "selfcheck/selfcheck.json"),
                                 "c1": {k: c1r[k] for k in ("checks", "feedback", "precalc_s", "mutation", "same_caliber", "mapping", "residuals")},
                                 "c2": {k: c2r[k] for k in ("zero_step_exit", "stats", "jacobian_s", "jacobian_calls", "groups", "exclusive_groups", "categories", "gas", "ash")},
-                                "d": {k: dr[k] for k in ("order", "entry", "jump", "repro", "coverage", "linear", "reconstruction", "observe", "screen", "physical")}})
+                                "d": {k: dr[k] for k in ("order", "entry", "jump", "repro", "coverage", "linear", "reconstruction", "observe", "screen", "physical")},
+                                "d_review": load(OUT / "d_review/d_review.json") if (OUT / "d_review/d_review.json").exists() else None})
     print(json.dumps({"python_lines": lines, "budget": budget}, ensure_ascii=False))
     return 0
 
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
-    table = {"selfcheck": selfcheck, "c1": c1, "c2": c2, "d": d_stage, "d_rev": lambda: d_stage("d_rev"), "finalize": finalize}
+    table = {"selfcheck": selfcheck, "c1": c1, "c2": c2, "d": d_stage, "d_rev": lambda: d_stage("d_rev"), "d_review": d_review, "finalize": finalize}
     if command not in table: raise SystemExit(f"用法：diag.py {{{'|'.join(table)}}}")
     raise SystemExit(table[command]())

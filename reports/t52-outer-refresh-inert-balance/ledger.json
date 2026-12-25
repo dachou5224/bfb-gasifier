@@ -1,5 +1,5 @@
 {
- "head": "c20c2928a2561bd2075d701027f629de662707e7",
+ "head": "1e1ddc667effd187a99879ad058ae25d48a757e4",
  "env": {
   "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
   "numpy": "1.23.5",
@@ -11,7 +11,7 @@
   "jacobian": 1,
   "precalc_internal_residual": 208,
   "linear_solves": 10,
-  "wall_s": 49.510397084,
+  "wall_s": 49.834056126,
   "stages": {
    "c1": {
     "elapsed_s": 47.134381292,
@@ -26,8 +26,12 @@
    },
    "d_rev": {
     "elapsed_s": 0.366290542
+   },
+   "d_review": {
+    "elapsed_s": 0.323659042
    }
-  }
+  },
+  "review_linear_solves": 1
  },
  "limits": {
   "residual": 600,
@@ -35,7 +39,7 @@
   "jacobian": 1,
   "wall_s": 1800.0
  },
- "python_lines": 508,
+ "python_lines": 546,
  "selfcheck": {
   "align": true,
   "partition": true,
@@ -1353,6 +1357,222 @@
     0.0
    ],
    "fuel_down_free_bottom_kg_s": 2.626401496212992e-05
+  }
+ },
+ "d_review": {
+  "inputs": [
+   {
+    "path": ".scratch/t50/a/frozen_07.pkl",
+    "expected": "106e907283ec21baf4731c96d73960630340bd57284f935b1b6ad62ec4d96477",
+    "actual": "106e907283ec21baf4731c96d73960630340bd57284f935b1b6ad62ec4d96477",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/frozen_08.pkl",
+    "expected": "50285b42d3df80db3d2c9f37ed238405475f9ded1c399d39767085d32dbc3d47",
+    "actual": "50285b42d3df80db3d2c9f37ed238405475f9ded1c399d39767085d32dbc3d47",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/state_07.pkl",
+    "expected": "314e43653ef7aa5c94033a56053d8729dc0a553a357dc8b76bec2be900b66970",
+    "actual": "314e43653ef7aa5c94033a56053d8729dc0a553a357dc8b76bec2be900b66970",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/state_08.pkl",
+    "expected": "4b31bc31b9dba7e44f3e4d85efa655cb3f239fed1505549c005e7f1d732e0466",
+    "actual": "4b31bc31b9dba7e44f3e4d85efa655cb3f239fed1505549c005e7f1d732e0466",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/round_3_end.npz",
+    "expected": "1ef7b0aaa8325062bf26f1cd4dda63a7fb32092039b1754a8a3df09f355c4c01",
+    "actual": "1ef7b0aaa8325062bf26f1cd4dda63a7fb32092039b1754a8a3df09f355c4c01",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/r4_step.npz",
+    "expected": "80ae608800ebaa25d7d836d97660c3c8e451eb6b2ce06b20e78955c50e19439c",
+    "actual": "80ae608800ebaa25d7d836d97660c3c8e451eb6b2ce06b20e78955c50e19439c",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/r4_blocks.json",
+    "expected": "cfe31a993f6d970e3000db106c2310c755803693e8bcdbaf91dae693acc5c0a3",
+    "actual": "cfe31a993f6d970e3000db106c2310c755803693e8bcdbaf91dae693acc5c0a3",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/r4_transform.json",
+    "expected": "a40868e7c7a405a6bc19460808b2594279c468a521971db6d5e96a2183fc3a78",
+    "actual": "a40868e7c7a405a6bc19460808b2594279c468a521971db6d5e96a2183fc3a78",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/r4_names.pkl",
+    "expected": "8837035402f5fd6996ba5bad54638b4e099f98dbc49d31ee5bece27c82e7865f",
+    "actual": "8837035402f5fd6996ba5bad54638b4e099f98dbc49d31ee5bece27c82e7865f",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/precalc_log.json",
+    "expected": "615b6c94a3a884753524ebbaad64db851965bfa7e665903e13b0b1d452e818bc",
+    "actual": "615b6c94a3a884753524ebbaad64db851965bfa7e665903e13b0b1d452e818bc",
+    "ok": true
+   },
+   {
+    "path": ".scratch/t50/a/round_cmp.json",
+    "expected": "172e380c4845218442c9e8980ef7f24fa1e8d1f829c6e4ab01cc9fdd1bfe473f",
+    "actual": "172e380c4845218442c9e8980ef7f24fa1e8d1f829c6e4ab01cc9fdd1bfe473f",
+    "ok": true
+   }
+  ],
+  "adjoint": {
+   "slot": "bed[b=15,geo=0].gas_outflow.bubble.C6H6",
+   "delta_y": -98.8099355987149,
+   "sum": -98.80993559888472,
+   "transpose_residual": 6.038590358262572e-10,
+   "by_part": {
+    "gas": 40.41413929471805,
+    "energy": -139.92688822744435,
+    "ash": -3.4712706512249745,
+    "other_solid": 4.174083985066474
+   },
+   "bed_bottom_energy_row": {
+    "slot": "bed[b=15,geo=0].temperature",
+    "contrib": -221.73471271925663,
+    "F0_w": -16920.131303125487
+   },
+   "other_energy_rows": 81.80782449181228,
+   "top_rows": [
+    {
+     "slot": "bed[b=15,geo=0].temperature",
+     "contrib": -221.73471271925663
+    },
+    {
+     "slot": "freeboard[b=15,geo=0].char.free.k5",
+     "contrib": -168.6670713246339
+    },
+    {
+     "slot": "bed[b=0,geo=15].char.bed.k5",
+     "contrib": 141.28128146496795
+    },
+    {
+     "slot": "bed[b=15,geo=0].gas_outflow.bubble.CO",
+     "contrib": 87.69877738246058
+    },
+    {
+     "slot": "bed[b=0,geo=15].char.bed.k6",
+     "contrib": 67.81186061214002
+    },
+    {
+     "slot": "bed[b=15,geo=0].gas_outflow.suspension.CO",
+     "contrib": -67.6201655545435
+    },
+    {
+     "slot": "freeboard[b=14,geo=1].char.free.k5",
+     "contrib": 58.94436694922739
+    },
+    {
+     "slot": "bed[b=15,geo=0].gas_outflow.suspension.CO2",
+     "contrib": 45.402048272753156
+    },
+    {
+     "slot": "bed[b=15,geo=0].gas_outflow.bubble.CO2",
+     "contrib": -42.9675793863716
+    },
+    {
+     "slot": "bed[b=14,geo=1].temperature",
+     "contrib": 42.882850391977136
+    },
+    {
+     "slot": "bed[b=15,geo=0].char.bed.k6",
+     "contrib": -29.464615353990993
+    },
+    {
+     "slot": "freeboard[b=13,geo=2].char.free.k6",
+     "contrib": -20.033363104577194
+    }
+   ]
+  },
+  "water": {
+   "bed_top_two_phase_mol_s": 0.1143084575983768,
+   "free_before_secondary": {
+    "balance_index": 14,
+    "mol_s": 0.09269517939922292
+   },
+   "free_secondary_cell_mol_s": 0.16129986552261152,
+   "free_top_mol_s": 0.11132534153222495
+  },
+  "merged_source": {
+   "bed_total_mol_s": 0.39095091236263013,
+   "free_total_mol_s": 0.00015847843582335967,
+   "cells": {
+    "fuel_feed": {
+     "balance_index": 14,
+     "total_mol_s": 0.14282201280736959,
+     "share_of_bed": 0.3653195536602143,
+     "by_species_mol_s": {
+      "CO": 0.01524098657859219,
+      "CO2": 0.008335082930017676,
+      "H2": 0.032656224240814845,
+      "H2O": 0.07993490988335024,
+      "CH4": 0.0004964799637246134,
+      "C2H4": 2.066631748493196e-09,
+      "NH3": 0.0017284669064206633,
+      "H2S": 0.0002831874137365412,
+      "C6H6": 0.0017067047058664355,
+      "C10H8": 0.0024399681182146397
+     }
+    },
+    "primary": {
+     "balance_index": 15,
+     "total_mol_s": 0.08410852289506858,
+     "share_of_bed": 0.21513832104080868,
+     "by_species_mol_s": {
+      "CO": 0.013984521711585042,
+      "CO2": 0.007647939823424535,
+      "H2": 0.0299640495422737,
+      "H2O": 0.02640582420921577,
+      "CH4": 0.0004555502228330903,
+      "C2H4": 1.8962589073629136e-09,
+      "NH3": 0.0015859723290189227,
+      "H2S": 0.00025984148174560523,
+      "C6H6": 0.0015660042013276392,
+      "C10H8": 0.0022388174773853623
+     }
+    }
+   },
+   "missing": [
+    "H2O 列含干燥水与热解水，S16 快照无 release 对象，无法拆分",
+    "挥发分质量口径的释放份额"
+   ]
+  },
+  "counts": {
+   "residual": 106,
+   "precalc": 1,
+   "jacobian": 1,
+   "precalc_internal_residual": 208,
+   "linear_solves": 10,
+   "wall_s": 49.510397084,
+   "stages": {
+    "c1": {
+     "elapsed_s": 47.134381292,
+     "precalc_s": 46.770936625000004
+    },
+    "c2": {
+     "elapsed_s": 1.665500417,
+     "jacobian_s": 1.369835
+    },
+    "d": {
+     "elapsed_s": 0.34422483299999995
+    },
+    "d_rev": {
+     "elapsed_s": 0.366290542
+    }
+   },
+   "review_linear_solves": 1
   }
  }
 }
