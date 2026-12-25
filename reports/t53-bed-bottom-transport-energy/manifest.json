@@ -3,8 +3,8 @@
  "plan_commit": "ac89a7e",
  "stage_b_start": "ab30ee2",
  "command": ".venv/bin/python reports/t53-bed-bottom-transport-energy/balance.py",
- "script_lines": 217,
- "script_sha256": "1796ed28a85d2e0605170d758e31c138dc2335c6f0037980294b37a58fb983f9",
+ "script_lines": 231,
+ "script_sha256": "14fd94a72977e2c5233b3d126345a37d48ef30060736bd8c119e91e546dd3f7d",
  "inputs_sha256": {
   ".scratch/t50/a/precalc_log.json": "615b6c94a3a884753524ebbaad64db851965bfa7e665903e13b0b1d452e818bc",
   ".scratch/t50/a/state_07.pkl": "314e43653ef7aa5c94033a56053d8729dc0a553a357dc8b76bec2be900b66970",
@@ -25,14 +25,15 @@
   "jacobian": 0,
   "newton": 0,
   "full_solve": 0,
-  "script_runs": 4
+  "script_runs": 5
  },
- "wall_clock_s_last_run": 0.038334624999999956,
+ "wall_clock_s_last_run": 0.0417805,
  "wall_clock_s_cumulative_estimate": "< 1",
- "checks_passed": 18,
- "checks_total": 18,
+ "checks_passed": 22,
+ "checks_total": 22,
  "outputs": {
-  "reports/t53-bed-bottom-transport-energy/balance.csv": "f024cc63037b3b98219e7c3d61cead1256482319ee2567ab1dd049b1dfd530f4",
-  ".scratch/t53/balance_raw.json": "e8742ad6af6de69a76c70e8823280b8bedaa87338016e38174cab2e847d80419"
- }
+  "reports/t53-bed-bottom-transport-energy/balance.csv": "62aa25aade94b23770ec2e51fbea3d1cd1942049f6bd210333aeab3e9f954515",
+  ".scratch/t53/balance_raw.json": "6cecc3626db95100d7ddfb23bb9dfc0b9fe4e0918e2c6987044ac6b7b0c26976"
+ },
+ "revision": "PR #231 终审 P2 修订：补逐向逐物种焓流；报告 §5 括注改正"
 }

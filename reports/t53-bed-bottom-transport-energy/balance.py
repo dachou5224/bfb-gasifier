@@ -175,6 +175,18 @@ def main():
         parts[i] = {tag: solid_h(q[f"char_{d}"][c], q[f"ash_{d}"][c], q[f"fuel_{d}"][c], t, f)
                     for tag, d, c, t in (("down_14", "down", 14, float(s8.bed_temperature_k[14])), ("up_15", "up", 15, t_ref),
                                          ("down_14_at_Tref", "down", 14, t_ref), ("up_15_at_Tref", "up", 15, t_ref))}
+        # 逐向逐物种焓流（按流出格温度）：焦炭、灰、燃料各自的质量流 × 比焓
+        t14 = float(s8.bed_temperature_k[14])
+        b3[i]["species_h_w"] = {
+            "down_char": float(q["char_down"][14]) * char_specific_enthalpy_j_per_kg(t14),
+            "down_ash": float(q["ash_down"][14]) * ash_specific_heat_j_per_kg_k() * (t14 - AMBIENT),
+            "down_fuel": fuel_h(float(q["fuel_down"][14]), t14, f),
+            "up_char": float(q["char_up"][15]) * char_specific_enthalpy_j_per_kg(t_ref),
+            "up_ash": float(q["ash_up"][15]) * ash_specific_heat_j_per_kg_k() * (t_ref - AMBIENT),
+            "up_fuel": fuel_h(float(q["fuel_up"][15]), t_ref, f), "up_gas": b3[i]["gas_up_15_w"]}
+        sh = b3[i]["species_h_w"]
+        gate(f"B3_species_enthalpy_sum_down_precalc_{i}", "energy", sh["down_char"] + sh["down_ash"] + sh["down_fuel"] - q["h_down"][14], list(sh.values()))
+        gate(f"B3_species_enthalpy_sum_up_precalc_{i}", "energy", sh["up_char"] + sh["up_ash"] + sh["up_fuel"] + sh["up_gas"] - q["h_up"][15], list(sh.values()))
         gate(f"B3_listed_sum_vs_archive_precalc_{i}", "energy", b3[i]["sum_listed_w"] - (float(r3["F"][list(r3["names"]).index("bed[b=15,geo=0].temperature")]) if i == 7 else float(r4["F0"][list(names4).index("bed[b=15,geo=0].temperature")])), [b3[i]["sum_listed_w"]])
     name = "bed[b=15,geo=0].temperature"
     f3, f0 = float(r3["F"][list(r3["names"]).index(name)]), float(r4["F0"][list(names4).index(name)])
@@ -199,6 +211,8 @@ def main():
         row("B3", f"split_{tag}_donor_T", "W", None, split[tag]["donor_T_difference_w"])
     for key in ("T_b14", "T_b15", "k_w", "gas_up_15_w", "fuel_feed_h_b14_w"):
         row("B3", key, "", b3[7][key], b3[8][key])
+    for key in b3[7]["species_h_w"]:
+        row("B3", f"species_h_{key}", "W", b3[7]["species_h_w"][key], b3[8]["species_h_w"][key], "逐向逐物种焓流，按流出格温度；上行含气体")
     timing["B3_s"] = time.perf_counter() - t3
 
     raw["checks"], timing["total_s"] = CHECKS, time.perf_counter() - T0

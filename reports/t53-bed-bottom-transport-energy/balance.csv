@@ -67,6 +67,13 @@ B3,T_b15,,1258.935646436931,1258.935646436931,0.0,
 B3,k_w,,10.780656792470584,11.057847680804974,0.2771908883343901,
 B3,gas_up_15_w,,-55700.574199716146,-55700.574199716146,0.0,
 B3,fuel_feed_h_b14_w,,-50954.15823625948,-50954.15823625948,0.0,
+B3,species_h_down_char,W,142590.86618504382,181229.20149892315,38638.33531387933,逐向逐物种焓流，按流出格温度；上行含气体
+B3,species_h_down_ash,W,233256.42420501818,287044.66004442226,53788.23583940408,逐向逐物种焓流，按流出格温度；上行含气体
+B3,species_h_down_fuel,W,-42720.53409158606,-38291.53592612224,4428.998165463818,逐向逐物种焓流，按流出格温度；上行含气体
+B3,species_h_up_char,W,155878.69024622595,204118.41971177422,48239.72946554827,逐向逐物种焓流，按流出格温度；上行含气体
+B3,species_h_up_ash,W,244412.1982900731,305462.0910313435,61049.89274127039,逐向逐物种焓流，按流出格温度；上行含气体
+B3,species_h_up_fuel,W,-33594.946901158,-29118.281048087316,4476.6658530706845,逐向逐物种焓流，按流出格温度；上行含气体
+B3,species_h_up_gas,W,-55700.574199716146,-55700.574199716146,0.0,逐向逐物种焓流，按流出格温度；上行含气体
 check,selfcheck_two_cell_mass,,0.0,1e-10,,PASS
 check,selfcheck_two_cell_energy,,0.0,0.001061,,PASS
 check,selfcheck_char_enthalpy_unit,,0.0,0.0010000001,,PASS
@@ -80,7 +87,11 @@ check,B2_b15_outflow_equals_b14_inflow_up_precalc_7,,0.0,1e-10,,PASS
 check,B2_up_components_vs_U15_precalc_8,,0.0,1e-10,,PASS
 check,B2_down_components_vs_D14_precalc_8,,-5.551115123125783e-17,1e-10,,PASS
 check,B2_b15_outflow_equals_b14_inflow_up_precalc_8,,0.0,1e-10,,PASS
+check,B3_species_enthalpy_sum_down_precalc_7,,0.0,0.0010908154234118821,,PASS
+check,B3_species_enthalpy_sum_up_precalc_7,,0.0,0.0010908154234118821,,PASS
 check,B3_listed_sum_vs_archive_precalc_7,,-1.1482370609883219e-11,0.0010000000000000057,,PASS
+check,B3_species_enthalpy_sum_down_precalc_8,,0.0,0.0011100964763460389,,PASS
+check,B3_species_enthalpy_sum_up_precalc_8,,0.0,0.0011100964763460389,,PASS
 check,B3_listed_sum_vs_archive_precalc_8,,-6.912159733474255e-11,0.0010016920131303126,,PASS
 check,B3_split_closure_down_14,,0.0,0.0010096855569318747,,PASS
 check,B3_split_closure_up_15,,0.0,0.0010113766288059889,,PASS
