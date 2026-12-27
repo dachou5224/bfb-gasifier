@@ -1,5 +1,5 @@
 """外层对齐与工况求解。每轮重算预计算，内层从上一轮单元解出发。
-求解手段：ADR 0012；ADR 0017 第 10、14 项；ADR 0035 第 2 项；ADR 0045；ADR 0054；ADR 0056。
+求解手段：ADR 0012；ADR 0017 第 10、14 项；ADR 0035 第 2 项；ADR 0045；ADR 0054；ADR 0056；ADR 0068。
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from hamel.solver.initial import DomainRejected, InitialStateError, construct
 from hamel.solver.newton import SolveTimeout, build_rule, build_transform, damped_newton, normalized_merit
 from hamel.solver.precalc import PrecalcError, precalculate
 from hamel.solver.residual import evaluate_residual, wall_area_m2
-from hamel.solver.vector import PathPeaks, jacobian_layout, pack_state, unknown_slots, unpack_state
+from hamel.solver.vector import PathPeaks, ReactorState, jacobian_layout, pack_state, unknown_slots, unpack_state
 
 # ADR 0029。不是新的阈值。
 _AMBIENT_K = 298.15
@@ -38,6 +38,42 @@ _WALL_RELATIVE = 1.0e-4
 _DRY_GAS = ("CO", "CO2", "CH4", "C2H4", "C6H6", "C10H8")
 # 求解手段：ADR 0056。0,3 取自 S18，是 φ_init 的上限，不是为本工况另选。
 PHI_INIT_CAP = 0.3
+_RELAX_FROM = 4
+_STATE_ARRAYS = (
+    "bed_gas_mol_s", "freeboard_gas_mol_s", "bed_temperature_k", "freeboard_temperature_k",
+    "bed_char_kg", "freeboard_char_free_kg", "freeboard_char_hover_kg",
+    "freeboard_ash_free_kg", "freeboard_ash_hover_kg",
+)
+
+
+def copy_reactor_state(state: ReactorState) -> ReactorState:
+    """复制九个同形数组。求解手段：ADR 0068。"""
+    return ReactorState(*(np.array(getattr(state, name), copy=True) for name in _STATE_ARRAYS))
+
+
+def project_inactive_slots(state: ReactorState, frozen) -> ReactorState:
+    """按已知冻结量把不存在的自由态、悬停态槽置零。求解手段：ADR 0068。"""
+    out = copy_reactor_state(state)
+    absent = np.asarray(frozen.free_absent, dtype=bool)
+    hover = np.asarray(frozen.hover, dtype=bool)
+    out.freeboard_char_free_kg[absent] = 0.0
+    out.freeboard_ash_free_kg[absent] = 0.0
+    out.freeboard_char_hover_kg[~hover] = 0.0
+    out.freeboard_ash_hover_kg[~hover] = 0.0
+    return out
+
+
+def mix_precalc_input(previous: ReactorState, solved: ReactorState, omega: float, frozen) -> ReactorState:
+    """物理单位混合后再按本轮冻结量投影。ω=1 直接返回真实解副本。求解手段：ADR 0068。"""
+    if float(omega) == 1.0:
+        return copy_reactor_state(solved)
+    mixed = copy_reactor_state(previous)
+    weight = float(omega)
+    for name in _STATE_ARRAYS:
+        old = np.asarray(getattr(previous, name), dtype=float)
+        new = np.asarray(getattr(solved, name), dtype=float)
+        setattr(mixed, name, old + weight * (new - old))
+    return project_inactive_slots(mixed, frozen)
 
 
 @dataclass
@@ -54,7 +90,7 @@ class SolveResult:
     x: np.ndarray | None = None
 
 
-def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline=None, journal=None, gate_from=2, switch_at=None, first_config=None) -> SolveResult:
+def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline=None, journal=None, gate_from=2, switch_at=None, first_config=None, extra_gate=None) -> SolveResult:
     """refresh(x, round, consistency) 给出本轮起点。x 为 None 时是第一次。
     (a) 比较相邻两轮结束时的监测量。(b) 用最终单元解重算预计算，再查内层门。
     """
@@ -103,6 +139,8 @@ def solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, 
             monitor, previous, m_dot_ref=refs[1], n_dot_ref=refs[0], m_tot=refs[3],
             temperature_tolerance=config.outer_temperature_tolerance_k, relative_tolerance=config.outer_relative_tolerance,
         ) and ash_met(monitor, ASH_RELATIVE_TOLERANCE)
+        if extra_gate is not None:
+            aligned = bool(extra_gate(round_index, monitor, previous, refs, aligned))
         if previous is not None:
             # 只报告：本轮外层判据的四个量，供交替诊断。不参与判定。
             row["outer"] = {
@@ -153,7 +191,8 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     case_phi = bounded_share("fly_ash_fraction", _case_field(path, case_id, "fly_ash_fraction"), exclude_zero=True)
     phi_init = min(case_phi, PHI_INIT_CAP)
     switching = phi_init != case_phi
-    holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None, "exchange": []}
+    holder = {"state": None, "reaction": None, "drain": 0.0, "fuel_return": 0.0, "release": None, "records": [], "redirect": (0.0, 0.0, 0.0, 0.0), "fine": None, "exchange": [],
+              "precalc_input": None, "p_used": None, "relaxing": False, "withdrawn_round": None, "unrelaxed_done": 0}
     source = restart if restart is not None else nested_start
     if source is not None:
         if nested_start is not None:
@@ -197,9 +236,13 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
 
         求解手段：ADR 0054 第 3 项（回馈排灰；原 ADR 0052 第 1 项第 5 步）。
         """
-        used = holder["state"] if state is None else state
         if state is not None:
+            used = state
             _feedback(state)
+        elif not consistency and holder.get("precalc_input") is not None:
+            used = holder["precalc_input"]
+        else:
+            used = holder["state"]
         if drain is not None:
             holder["drain"] = float(drain[0] + np.sum(drain[1]))
         bed_return, _ash_out, fuel_out = redirect_feedback(config.hover_closure, holder["redirect"])
@@ -250,10 +293,24 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
 
     def refresh(x, iteration, consistency):
         del x
+        omega = float(config.outer_precalc_relax)
         if holder["state"] is None and not consistency:
+            holder["precalc_input"] = None
             result = _initial(iteration)
-        else:
-            result = _precalc(iteration, consistency)
+            holder["p_used"] = copy_reactor_state(result.state)
+            return _Opened(pack_state(result.state, result.frozen), _info(result))
+        relaxing_now = (not consistency) and omega != 1.0 and iteration >= _RELAX_FROM and holder.get("withdrawn_round") is None
+        if relaxing_now:
+            holder["relaxing"] = True
+            holder["precalc_input"] = holder["p_used"]
+            holder["relax_input"] = copy_reactor_state(holder["p_used"])
+            result = _precalc(iteration, False)
+            # 牛顿起点必须是上一轮真实解，不能打包混合输入。ADR 0068 第 4 节。
+            return _Opened(pack_state(holder["state"], result.frozen), _info(result))
+        holder["precalc_input"] = None
+        result = _precalc(iteration, consistency)
+        holder["p_used"] = copy_reactor_state(result.state)
+        holder["relax_input"] = copy_reactor_state(result.state)
         return _Opened(pack_state(result.state, result.frozen), _info(result))
 
     def evaluate(trial, opened):
@@ -289,7 +346,35 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
         holder["reaction"] = -assembly.char_consumption_bed_kg_s.sum(axis=1)
         holder["redirect"] = _redirect_tuple(assembly)
         peaks.append({"round": len(peaks) + 1, **_peak_row(state.bed_temperature_k)})  # 第 2a 项：本轮内层收敛解
+        omega = float(config.outer_precalc_relax)
+        if holder.get("relaxing") and omega != 1.0:
+            holder["p_used"] = mix_precalc_input(holder["relax_input"], state, omega, frozen)
+        else:
+            holder["p_used"] = copy_reactor_state(state)
         return _monitor(state, frozen, assembly)
+
+    def extra_gate(round_index, monitor, previous, refs, aligned):
+        del monitor, previous
+        omega = float(config.outer_precalc_relax)
+        if omega == 1.0 or round_index < _RELAX_FROM:
+            return aligned
+        frozen = holder["records"][-1].frozen
+        step_ok = outer_met(
+            _monitor(holder["state"], frozen), _monitor(holder["relax_input"], frozen),
+            m_dot_ref=refs[1], n_dot_ref=refs[0], m_tot=refs[3],
+            temperature_tolerance=config.outer_temperature_tolerance_k, relative_tolerance=config.outer_relative_tolerance,
+        )
+        if holder.get("relaxing"):
+            if aligned and step_ok:
+                holder["relaxing"] = False
+                holder["withdrawn_round"] = int(round_index)
+                holder["unrelaxed_done"] = 0
+            return False
+        if holder.get("withdrawn_round") is not None:
+            holder["unrelaxed_done"] = int(holder.get("unrelaxed_done") or 0) + 1
+            if holder["unrelaxed_done"] < 2:
+                return False
+        return aligned
 
     def consistent(values, iteration):
         state = unpack_state(values, holder["records"][-1].frozen)
@@ -309,7 +394,8 @@ def solve_case(path, case_id: str = "1", *, adiabatic: bool = False, deadline=No
     # 仅标准冷启动第 1 轮用 cold_start_first_nu_max；restart/nested_start 不传。ADR 0066。
     first = None if source is not None else replace(config, nu_max=config.cold_start_first_nu_max)
     outcome = solve_aligned(refresh, evaluate, prepare, monitor_from, consistent, config, deadline, journal,
-                            gate_from=3 if switching else 2, switch_at=2 if switching else None, first_config=first)
+                            gate_from=3 if switching else 2, switch_at=2 if switching else None, first_config=first,
+                            extra_gate=None if float(config.outer_precalc_relax) == 1.0 else extra_gate)
     outcome.diagnostics["initial"] = {**(holder.get("initial") or {}), "phi_init": phi_init, "phi": case_phi}
     if nested_start is not None:
         outcome.diagnostics["nested_initial"] = {

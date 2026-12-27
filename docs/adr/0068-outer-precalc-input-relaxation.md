@@ -168,7 +168,7 @@ p_{r+1}=P_r\bigl[p_r+\omega(s_r-p_r)\bigr],\qquad \omega=1/4.
 
 阶段 B 允许改动：
 
-- 生产修改限 [`hamel/solver/driver.py`](../../hamel/solver/driver.py) 及确有必要的求解配置定义（预计 [`hamel/cases/config.py`](../../hamel/cases/config.py) 增加显式 \(\omega\) 字段，默认 1）；
+- 生产修改限 [`hamel/solver/driver.py`](../../hamel/solver/driver.py) 及求解配置字段 `outer_precalc_relax`（[`hamel/cases/config.py`](../../hamel/cases/config.py)，默认 `1.0`，只接受 `0`、`0.25`、`1.0`）；
 - 测试入 `tests/`；
 - 一次性入口留在 `reports/t54-outer-input-relaxation/`。
 

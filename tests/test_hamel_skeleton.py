@@ -114,6 +114,7 @@ def test_physical_config_has_no_defaults_and_solver_fields_match_registered_adrs
         "serio_pair",
         "corella_high_temperature",
         "freeboard_gas_velocity",
+        "outer_precalc_relax",
     }
     assert solver.pyrolysis_radial_intervals == 24
     assert solver.pyrolysis_time_rtol == 1.0e-6
@@ -147,6 +148,7 @@ def test_physical_config_has_no_defaults_and_solver_fields_match_registered_adrs
     assert solver.hover_closure == "A"
     assert solver.serio_pair == "first"
     assert solver.freeboard_gas_velocity == "ghost_bubble"
+    assert solver.outer_precalc_relax == 1.0
     with pytest.raises(TypeError):
         PhysicalConfig()
     with pytest.raises(TypeError):
