@@ -1,12 +1,12 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # 外层预计算输入欠松弛：固定四分之一系数，撤除后回到原系统
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **proposed**（2026-12-27 起草；同日按 Codex 对 `0f04dee` 的审查修订。待复审与批准。本草案不授权实施） |
+| 状态 | **accepted**（2026-12-27 起草；同日 Codex 复审 `6379086` 通过；目标所有者确认并放行阶段 B。批准仅覆盖本求解手段，不放行阶段 C） |
 | 任务卡 | [`docs/tasks/T54-outer-input-relaxation.md`](../tasks/T54-outer-input-relaxation.md) §2 A1 |
 | 原文答卷 | [`refs/hamel/answers/T54-outer-input-relaxation.md`](../../refs/hamel/answers/T54-outer-input-relaxation.md) |
 | 决定类型 | 求解手段（章程 §5：阻尼与外层路径）。不改方程、残差、闭合、冻结值定义、收敛门与有效域 |
@@ -191,5 +191,6 @@ p_{r+1}=P_r\bigl[p_r+\omega(s_r-p_r)\bigr],\qquad \omega=1/4.
 ## 11. 审批
 
 - 2026-12-27：执行者起草为 `proposed`，与阶段 A 答卷一并提交独立审查。
-- 2026-12-27：按 Codex 对 `0f04dee` 的审查修订 §1–5、§7–9。答卷与冻结摘录未改。状态仍为 `proposed`。
-- 本草案未经批准，不得实施，不得改 `hamel/`。
+- 2026-12-27：按 Codex 对 `0f04dee` 的审查修订 §1–5、§7–9。答卷与冻结摘录未改。
+- **2026-12-27：Codex 独立复审 `6379086` 通过**（PR #233）。P1a、P1b、P2 均关闭。建议批准本 ADR 后放行阶段 B。
+- **2026-12-27：目标所有者确认阶段 A 通过并放行阶段 B。** 状态转 `accepted`。本批准只授权阶段 B 的最小实施、合成测试与运行计划；不放行阶段 C，不授权全炉求解、历史全炉回放或合并。
