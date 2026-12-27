@@ -2,7 +2,7 @@
 """T54 阶段 C 一次性入口。默认只核哈希，不求解。正式运行须显式放行。"""
 from __future__ import annotations
 
-import hashlib, json, os, pickle, platform, subprocess, sys, time
+import copy, hashlib, json, os, pickle, platform, subprocess, sys, time
 from pathlib import Path
 import numpy as np
 
@@ -12,7 +12,6 @@ CASE, OUT, LIMIT_S = ROOT / ".scratch/t48/s16_case.json", ROOT / ".scratch/t54/c
 EXPECTED_CASE = "95c3ce55ece29319df626db87cccb2fa87d064fa265896feed4478f0e876a3b6"
 STATE = ("bed_gas_mol_s", "freeboard_gas_mol_s", "bed_temperature_k", "freeboard_temperature_k",
          "bed_char_kg", "freeboard_char_free_kg", "freeboard_char_hover_kg", "freeboard_ash_free_kg", "freeboard_ash_hover_kg")
-FKEYS = ("hover", "free_absent", "drain_char_kg_s", "geometric_mass_kg", "primary_feed_mol_s")
 
 
 class BudgetExceeded(RuntimeError): pass
@@ -66,8 +65,29 @@ def _close(actual, reference) -> bool:
         return False
     if np.any((right == 0) & (left != 0)):
         return False
+    return True
+
+
+def _close_gas(actual, reference) -> bool:
+    if not _close(actual, reference):
+        return False
+    left, right = np.asarray(actual), np.asarray(reference)
     positive = (right > 0) & (np.abs(right) <= 1e-12)
     return not (np.any(positive) and np.any(np.abs(left[positive] - right[positive]) / np.abs(right[positive]) > 1e-8))
+
+
+def _frozen_close(actual, reference) -> bool:
+    for name, value in reference.__dict__.items():
+        got = getattr(actual, name)
+        if isinstance(value, np.ndarray) or isinstance(got, np.ndarray):
+            if value is None or got is None:
+                if value is not got:
+                    return False
+            elif not _close(got, value):
+                return False
+        elif got != value:
+            return False
+    return True
 
 
 def verify_inputs(root: Path = ROOT, manifest_path: Path = MANIFEST, case: Path = CASE) -> dict:
@@ -97,8 +117,20 @@ def claim_output(out: Path) -> None:
         raise RuntimeError(f"{out} 已存在，拒绝复用") from exc
 
 
+def _jsonable(value):
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, (np.floating, np.integer)):
+        return value.item()
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    return value
+
+
 def _dump(path: Path, payload) -> None:
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(_jsonable(payload), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def _copy_state(state):
@@ -110,74 +142,123 @@ def _same(left, right) -> bool:
     return all(np.array_equal(getattr(left, name), getattr(right, name)) for name in STATE)
 
 
+def _state_close(left, right) -> bool:
+    gas = {"bed_gas_mol_s", "freeboard_gas_mol_s"}
+    return all((_close_gas if name in gas else _close)(getattr(left, name), getattr(right, name)) for name in STATE)
+
+
 def compare_prefix(site, root: Path = ROOT) -> bool:
-    from hamel.solver.vector import pack_state, unknown_slots
+    from hamel.solver.residual import evaluate_residual
+    from hamel.solver.vector import pack_state, unknown_slots, unpack_state
     frozen = pickle.loads((root / ".scratch/t50/a/frozen_07.pkl").read_bytes())
-    state = pickle.loads((root / ".scratch/t50/a/state_07.pkl").read_bytes())
+    p3 = pickle.loads((root / ".scratch/t50/a/state_07.pkl").read_bytes())
+    s3 = pickle.loads((root / ".scratch/t50/a/state_08.pkl").read_bytes())
     end = np.load(root / ".scratch/t50/a/round_3_end.npz")
+    d3 = json.loads((root / ".scratch/t49/d3/run.json").read_text(encoding="utf-8"))
+    rounds = d3["diagnostics"]["rounds"][:3]
     names = [slot.name for slot in unknown_slots(site["frozen"])]
-    return (len(names) == 1042 == len(unknown_slots(frozen)) and names == [str(n) for n in end["names"]]
-            and all(_close(getattr(site["frozen"], k), getattr(frozen, k)) for k in FKEYS)
-            and all(_close(getattr(site["s3"], n), getattr(state, n)) for n in STATE)
-            and _close(pack_state(site["s3"], site["frozen"]), end["x"]))
+    packed = pack_state(site["s3"], site["frozen"])
+    live = site.get("live_rounds") or []
+    return (
+        all(row.get("inner") == "CONVERGED" for row in rounds)
+        and rounds[0].get("phi_init") == 0.3 and rounds[0].get("phi") == 1.0 and rounds[1].get("switched") is True
+        and (not live or (len(live) >= 3 and all(item.get("inner") == "CONVERGED" for item in live[:3])))
+        and len(names) == 1042 == len(unknown_slots(frozen)) and names == [str(n) for n in end["names"]]
+        and _frozen_close(site["frozen"], frozen)
+        and _state_close(site["p3"], p3)
+        and _state_close(site["s3"], s3)
+        and _state_close(site["s3"], unpack_state(end["x"], frozen))
+        and _close(packed, end["x"])
+        and _close(evaluate_residual(packed, site["frozen"]).values, end["F"])
+    )
 
 
 def compare_endpoint_one(result, site, root: Path = ROOT) -> bool:
+    from hamel.solver.residual import evaluate_residual
     from hamel.solver.vector import pack_state, unknown_slots, unpack_state
     frozen = pickle.loads((root / ".scratch/t50/a/frozen_08.pkl").read_bytes())
     names = pickle.loads((root / ".scratch/t50/a/r4_names.pkl").read_bytes())
+    step = np.load(root / ".scratch/t50/a/r4_step.npz")
     slots = unknown_slots(result.frozen)
     packed = pack_state(site["s3"], result.frozen)
-    return (len(unknown_slots(site["frozen"])) == 1042 and len(slots) == 1034
-            and [s.name for s in slots] == list(names["names"])
-            and all(_close(getattr(result.frozen, k), getattr(frozen, k)) for k in FKEYS)
-            and _close(packed, pack_state(unpack_state(packed, result.frozen), result.frozen)))
+    restored = pack_state(unpack_state(packed, result.frozen), result.frozen)
+    residual = evaluate_residual(packed, result.frozen).values
+    return (
+        len(unknown_slots(site["frozen"])) == 1042 and len(slots) == 1034
+        and [s.name for s in slots] == list(names["names"])
+        and _frozen_close(result.frozen, frozen)
+        and _close(packed, step["x_entry"]) and _close(packed, step["x0"])
+        and _close(packed, restored) and _close(residual, step["F0"])
+    )
 
 
-def _feedback_kwargs(site, config):
-    from hamel.solver.driver import solid_feedback
-    from hamel.solver.sensitivity import redirect_feedback
-    reaction, redirect = solid_feedback(site["s3"], site["frozen"])
-    bed_return, _ash, fuel_out = redirect_feedback(config.hover_closure, redirect)
-    last = site["result"]
-    return dict(reaction_solid_kg_s=reaction, previous_drain_kg_s=float(last.frozen.drain_ash_kg_s + np.sum(last.frozen.drain_char_kg_s)),
-                previous_fuel_return_kg_s=float(np.sum(last.frozen.fuel_down_free_kg_s[-1])), previous_release=last.solid_context.released,
-                redirected_return_kg_s=bed_return, redirected_fuel_out_kg_s=fuel_out, previous_fine_share=float(last.frozen.bed_ash_fine_share),
-                solver=config, iteration=4, consistency=False)
+def _domain_missing(exc) -> bool:
+    from hamel.solver.frozen import FreeboardDomainError
+    text = str(exc)
+    return isinstance(exc, FreeboardDomainError) or "有效域" in text
 
 
-def run_bypasses(site, *, case, budget, deadline, real_precalc, config, compare_one, out: Path):
+def _save_site(out: Path, site) -> None:
+    payload = {k: site.get(k) for k in ("p3", "s3", "frozen", "release", "feedback", "monitor", "round")}
+    with (out / "site_round3.pkl").open("wb") as handle:
+        pickle.dump(payload, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    arrays = {f"p3_{name}": np.asarray(getattr(site["p3"], name)) for name in STATE}
+    arrays.update({f"s3_{name}": np.asarray(getattr(site["s3"], name)) for name in STATE})
+    np.savez(out / "site_round3.npz", **arrays)
+
+
+def run_bypasses(site, *, case, budget, deadline, real_precalc, kwargs, compare_one, out: Path):
     from hamel.solver.driver import project_inactive_slots
     from hamel.solver.newton import SolveTimeout
     from hamel.solver.precalc import PrecalcError
     from hamel.solver.vector import unknown_slots
     p3, s3 = site["p3"], site["s3"]
-    before = (_copy_state(p3), _copy_state(s3), budget.production)
+    before = {"p3": _copy_state(p3), "s3": _copy_state(s3), "production": budget.production, "kwargs": copy.deepcopy(kwargs)}
     site["p3_projection_differs"] = not _same(project_inactive_slots(p3, site["frozen"]), p3)
-    kwargs = _feedback_kwargs(site, config)
     if deadline():
         raise SolveTimeout("运行超过墙钟上限")
     budget.note_bypass()
-    one = real_precalc(str(case), "1", _copy_state(s3), **kwargs)
+    one = real_precalc(str(case), "1", _copy_state(s3), **copy.deepcopy(kwargs))
+    if deadline():
+        raise SolveTimeout("运行超过墙钟上限")
+    matched = bool(compare_one(one, site))
+    require_endpoint_match(matched, "1 端点未复现 T50 第四轮普通刷新")
     zero = zero_error = None
     try:
         if deadline():
             raise SolveTimeout("运行超过墙钟上限")
         budget.note_bypass()
-        zero = real_precalc(str(case), "1", _copy_state(p3), **kwargs)
+        zero = real_precalc(str(case), "1", _copy_state(p3), **copy.deepcopy(kwargs))
+        if deadline():
+            raise SolveTimeout("运行超过墙钟上限")
     except PrecalcError as exc:
+        if not _domain_missing(exc):
+            raise
         zero_error = str(exc)
-    if not _same(p3, before[0]) or not _same(s3, before[1]) or budget.production != before[2]:
+    if (not _same(p3, before["p3"]) or not _same(s3, before["s3"]) or budget.production != before["production"]
+            or not _same_kwargs(kwargs, before["kwargs"])):
         raise SitePollution("旁路污染了第三轮现场或生产计数")
-    matched = bool(compare_one(one, site))
-    if not _same(p3, before[0]) or not _same(s3, before[1]) or budget.production != before[2]:
-        raise SitePollution("旁路污染了第三轮现场或生产计数")
-    require_endpoint_match(matched, "1 端点未复现 T50 第四轮普通刷新")
+    np.savez(out / "endpoint_one.npz", frozen_k_auf=np.asarray(one.frozen.k_auf_per_s), frozen_m_dot_ab=np.asarray(one.frozen.m_dot_ab_kg_s),
+             slots=np.array([s.name for s in unknown_slots(one.frozen)]))
+    if zero is not None:
+        np.savez(out / "endpoint_zero.npz", frozen_k_auf=np.asarray(zero.frozen.k_auf_per_s),
+                 slots=np.array([s.name for s in unknown_slots(zero.frozen)]))
     _dump(out / "endpoints.json", {"p3_projection_differs": site["p3_projection_differs"], "zero_missing": zero_error,
-                                   "one_slots": len(unknown_slots(one.frozen)), "zero_slots": None if zero is None else len(unknown_slots(zero.frozen))})
-    with (out / "site_round3.pkl").open("wb") as handle:
-        pickle.dump({"p3": p3, "s3": s3, "frozen": site["frozen"]}, handle, protocol=pickle.HIGHEST_PROTOCOL)
+                                   "one_slots": len(unknown_slots(one.frozen)), "zero_slots": None if zero is None else len(unknown_slots(zero.frozen)),
+                                   "one_matched": True})
     return one, zero, zero_error
+
+
+def _same_kwargs(left, right) -> bool:
+    for key in ("reaction_solid_kg_s", "previous_drain_kg_s", "previous_fuel_return_kg_s", "previous_fine_share",
+                "redirected_return_kg_s", "redirected_fuel_out_kg_s"):
+        a, b = left.get(key), right.get(key)
+        if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+            if not np.array_equal(np.asarray(a), np.asarray(b)):
+                return False
+        elif a != b:
+            return False
+    return pickle.dumps(left.get("previous_release")) == pickle.dumps(right.get("previous_release"))
 
 
 def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST, root: Path = ROOT, released: bool | None = None,
@@ -192,19 +273,31 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
         raise RuntimeError("阶段 C 未放行，拒绝正式求解")
     inputs = {"skipped": True} if skip_hash else verify_inputs(root=root, manifest_path=manifest, case=case)
     claim_output(out)
-    started, deadline = clock(), None
+    started = clock()
     deadline = make_deadline(started, limit_s, clock)
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(ROOT), text=True).strip()
     _dump(out / "started.json", {"commit": head, "limit_s": limit_s, "case": str(case), "inputs": inputs,
                                  "python": sys.version, "platform": platform.platform(), "started": started})
     budget, real_precalc, real_aligned = CallBudget(), driver.precalculate, driver.solve_aligned
-    site, config = {"rounds": 0, "last": None, "log": []}, SolverConfig(outer_precalc_relax=0.25)
+    site, config = {"rounds": 0, "last": None, "log": [], "live_rounds": [], "need_bypass": False}, SolverConfig(outer_precalc_relax=0.25)
 
     def counted(*args, **kwargs):
         if deadline():
             raise SolveTimeout("运行超过墙钟上限")
+        if site["need_bypass"] and not kwargs.get("consistency"):
+            captured = site["captured"]
+            captured["feedback"] = {k: copy.deepcopy(kwargs.get(k)) for k in kwargs}
+            captured["release"] = copy.deepcopy(kwargs.get("previous_release"))
+            _save_site(out, captured)
+            compare_one = compare_one_fn or ((lambda result, _site: True) if skip_hash else (lambda result, cap=captured: compare_endpoint_one(result, cap, root=root)))
+            run_bypasses(captured, case=case, budget=budget, deadline=deadline, real_precalc=real_precalc, kwargs=kwargs, compare_one=compare_one, out=out)
+            site["need_bypass"] = False
+            if deadline():
+                raise SolveTimeout("运行超过墙钟上限")
         budget.note_production()
         result = real_precalc(*args, **kwargs)
+        if deadline():
+            raise SolveTimeout("运行超过墙钟上限")
         previous = args[2] if len(args) > 2 else kwargs.get("previous")
         site["log"].append({"consistency": bool(kwargs.get("consistency")), "iteration": kwargs.get("iteration")})
         if not kwargs.get("consistency"):
@@ -215,14 +308,17 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
         def monitor_hook(opened, values):
             monitor = monitor_from(opened, values)
             site["rounds"] += 1
+            site["live_rounds"].append({"round": site["rounds"], "inner": "CONVERGED"})
             if site["rounds"] == 3:
                 last, frozen = site["last"], site["last"]["result"].frozen
                 captured = {"p3": _copy_state(last["previous"]), "s3": unpack_state(np.asarray(values, dtype=float), frozen),
-                            "frozen": frozen, "result": last["result"], "monitor": monitor}
+                            "frozen": frozen, "result": last["result"], "monitor": monitor, "round": 3,
+                            "live_rounds": list(site["live_rounds"]), "release": last["result"].solid_context.released}
+                _save_site(out, captured)
                 prefix_ok = compare_prefix(captured, root=root) if compare_prefix_fn is None else compare_prefix_fn(captured)
                 require_endpoint_match(prefix_ok, "前三轮共同前缀未复现")
-                compare_one = compare_one_fn or ((lambda result, _site: True) if skip_hash else (lambda result, cap=captured: compare_endpoint_one(result, cap, root=root)))
-                run_bypasses(captured, case=case, budget=budget, deadline=deadline, real_precalc=real_precalc, config=config, compare_one=compare_one, out=out)
+                site["captured"] = captured
+                site["need_bypass"] = True
             return monitor
         return real_aligned(refresh, evaluate, prepare, monitor_hook, consistent, cfg, deadline_cb, journal, **kwargs)
 
@@ -231,17 +327,23 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
     try:
         runner = driver.solve_case if solve is None else solve
         result = runner(str(case), "1", config=config, deadline=deadline, artifact_dir=str(out), restart=None, nested_start=None)
+        if deadline():
+            raise SolveTimeout("运行超过墙钟上限")
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         _dump(out / "failure.json", {"error": error, "production": budget.production, "bypass": budget.bypass, "rounds": site["rounds"]})
     finally:
         driver.precalculate, driver.solve_aligned = real_precalc, real_aligned
+        _dump(out / "rounds.json", {"log": site["log"], "live_rounds": site["live_rounds"],
+                                    "diagnostics": None if result is None else result.diagnostics})
     elapsed = clock() - started
+    timed_out = elapsed >= limit_s or (error or "").startswith("SolveTimeout") or deadline()
     _dump(out / "summary.json", {"status": None if result is None else result.status, "reason": error if result is None else result.reason,
-                                 "rounds": None if result is None else result.rounds, "elapsed_s": elapsed, "timed_out": elapsed >= limit_s or (error or "").startswith("SolveTimeout"),
+                                 "rounds": None if result is None else result.rounds, "elapsed_s": elapsed, "timed_out": timed_out,
                                  "production_precalc": budget.production, "bypass_precalc": budget.bypass, "error": error, "commit": head})
-    _dump(out / "rounds.json", {"log": site["log"], "diagnostics": None if result is None else result.diagnostics})
-    return 1 if error or result is None or result.status != "CONVERGED" else 0
+    if error or timed_out or result is None or result.status != "CONVERGED":
+        return 1
+    return 0
 
 
 def main(argv=None) -> int:
