@@ -39,14 +39,15 @@ def _patch(monkeypatch, temperatures, frozen=None):
                                 "reaction": None if kwargs.get("reaction_solid_kg_s") is None else np.array(kwargs["reaction_solid_kg_s"], copy=True)})
         return _result(frozen, state)
 
-    def fake_newton(x0, *args, **kwargs):
+    def fake_newton(x0, evaluate, scales, converged, feasible, merit_of, config, deadline=None, journal=None, *args, **kwargs):
+        residual = np.asarray(evaluate(x0), dtype=float)
         index = min(cursor["i"], len(temperatures) - 1); cursor["i"] += 1
         packed = pack_state(make_state(frozen, temperature=float(temperatures[index])), frozen)
         seen["newton"].append(float(unpack_state(np.asarray(x0, dtype=float), frozen).bed_temperature_k[0]))
-        journal = kwargs.get("journal")
         if journal is not None:
-            journal.setdefault("iterations", []).append({"iteration": 1, "trials": [], "merit": 0.0})
-        return NewtonResult("CONVERGED", "", packed, np.zeros_like(packed), 1, 0.0)
+            journal.setdefault("iterations", []).append({"iteration": 1, "trials": [{"accepted": True}], "merit": 0.0, "blocks": {"gas": 0.0, "solid": 0.0, "energy": 0.0}, "jacobian_ok": True})
+            journal.setdefault("names", [slot.name for slot in unknown_slots(frozen)])
+        return NewtonResult("CONVERGED", "", packed, residual, 1, 0.0)
 
     def fake_residual(unknown, quantity, ledger=False):
         assembly = _Assembly(len(unknown_slots(quantity)))
@@ -162,17 +163,12 @@ def test_mask_exit_stays_inactive_then_reentry_does_not_revive_inventory():
 def test_run_entry_hash_budget_timeout_and_endpoint_block():
     module = _load_run_c()
     ledger = module.CallBudget()
-    for _ in range(40):
-        ledger.note_production()
-    with pytest.raises(module.BudgetExceeded):
-        ledger.note_production()
+    for _ in range(40): ledger.note_production()
+    with pytest.raises(module.BudgetExceeded): ledger.note_production()
     bypass = module.CallBudget(); bypass.note_bypass(); bypass.note_bypass()
-    with pytest.raises(module.BudgetExceeded):
-        bypass.note_bypass()
-    with pytest.raises(module.BudgetExceeded):
-        module.check_deadline(0.0, limit_s=0.0, now=1.0)
-    with pytest.raises(module.EndpointMismatch):
-        module.require_endpoint_match(False, "1 端点未复现")
+    with pytest.raises(module.BudgetExceeded): bypass.note_bypass()
+    with pytest.raises(module.BudgetExceeded): module.check_deadline(0.0, limit_s=0.0, now=1.0)
+    with pytest.raises(module.EndpointMismatch): module.require_endpoint_match(False, "1 端点未复现")
     assert callable(module.make_deadline(0.0, limit_s=1.0, clock=lambda: 2.0))
 
 def test_formal_orchestration_uses_callable_deadline_and_real_clock(tmp_path):
@@ -189,24 +185,18 @@ def test_formal_orchestration_uses_callable_deadline_and_real_clock(tmp_path):
 def test_formal_orchestration_blocks_hash_existing_dir_budget_pollution_and_endpoint(tmp_path, monkeypatch):
     module = _load_run_c()
     bad_case = tmp_path / "bad.json"; bad_case.write_text("{}", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="哈希"):
-        module.run_formal(out=tmp_path / "hash", case=bad_case, released=True, skip_hash=False)
+    with pytest.raises(RuntimeError, match="哈希"): module.run_formal(out=tmp_path / "hash", case=bad_case, released=True, skip_hash=False)
     existing = tmp_path / "used"; existing.mkdir()
-    with pytest.raises(RuntimeError, match="拒绝复用"):
-        module.run_formal(out=existing, case=_CASE, released=True, skip_hash=True, solve=lambda *a, **k: None)
-
+    with pytest.raises(RuntimeError, match="拒绝复用"): module.run_formal(out=existing, case=_CASE, released=True, skip_hash=True, solve=lambda *a, **k: None)
     def boom_budget(path, case_id, *, deadline=None, **kwargs):
-        for _ in range(41):
-            driver.precalculate(path, case_id, None)
+        for _ in range(41): driver.precalculate(path, case_id, None)
         return driver.SolveResult("NOT_CONVERGED", "budget", 0)
-
     frozen = make_frozen(ash_target_kg_s=0.0)
     monkeypatch.setattr(driver, "precalculate", lambda *a, **k: _result(frozen, make_state(frozen)))
     assert module.run_formal(out=tmp_path / "budget", case=_CASE, released=True, skip_hash=True, solve=boom_budget) == 1
     seen, _ = _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0])
     assert module.run_formal(out=tmp_path / "endpoint", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: False, solve=_stub_solve) == 1
-    assert all(row["temperature"] != pytest.approx(1025.0) for row in _ordinary(seen))
-    assert (tmp_path / "endpoint" / "site_round3.pkl").is_file()
+    assert all(row["temperature"] != pytest.approx(1025.0) for row in _ordinary(seen)) and (tmp_path / "endpoint" / "site_round3.pkl").is_file()
     _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0])
     assert module.run_formal(out=tmp_path / "pollute", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: site["p3"].bed_temperature_k.__setitem__(0, -1.0) or True, solve=_stub_solve) == 1
     assert "SitePollution" in json.loads((tmp_path / "pollute" / "failure.json").read_text(encoding="utf-8"))["error"]
@@ -224,14 +214,13 @@ def test_formal_orchestration_same_site_bypass_then_quarter_refresh(tmp_path, mo
     monkeypatch.setattr(driver, "precalculate", tracking)
     assert module.run_formal(out=tmp_path / "ok", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=_stub_solve) == 1
     assert 1100.0 in temps and 1000.0 in temps and 1025.0 in temps
-    summary = json.loads((tmp_path / "ok" / "summary.json").read_text(encoding="utf-8"))
-    assert summary["bypass_precalc"] == 2 and (tmp_path / "ok" / "site_round3.npz").is_file()
     recovered = module.recover_evidence(tmp_path / "ok")
-    assert "endpoint_one" in recovered["points"] and "formal_quarter" in recovered["points"]
-    one = recovered["points"]["endpoint_one"]
-    assert "geometric_mass_kg" in one and "F" in one and "x0" in one
-    assert recovered["table"]["one"]["U_15"] is not None
-    assert recovered["rounds"]["live_rounds"][0]["phi"] is not None
+    s3 = pickle.loads((tmp_path / "ok" / "site_round3.pkl").read_bytes())["s3"]
+    for tag in ("endpoint_one", "endpoint_zero", "formal_quarter"):
+        frozen_i = pickle.loads((tmp_path / "ok" / f"{tag}_frozen.pkl").read_bytes())
+        assert np.allclose(recovered["points"][tag]["x_entry"], pack_state(s3, frozen_i))
+        assert recovered["points"][tag]["F"].shape == recovered["points"][tag]["x0"].shape
+    assert recovered["table"]["one"]["U_15"] is not None and recovered["r4_first"] is not None
 
 def _require_t50():
     module = _load_run_c()
@@ -249,39 +238,23 @@ def test_t50_prefix_and_endpoint_comparators_accept_originals_and_reject_swaps(m
     s3 = pickle.loads((_ROOT / ".scratch/t50/a/state_08.pkl").read_bytes())
     live = [{"inner": "CONVERGED", "phi": 0.3}, {"inner": "CONVERGED", "phi": 1.0}, {"inner": "CONVERGED", "phi": 1.0}]
     site = {"p3": p3, "s3": s3, "frozen": frozen3, "live_rounds": live}
-    assert module.compare_prefix(site)
-    assert not module.compare_prefix({"p3": s3, "s3": p3, "frozen": frozen3, "live_rounds": live})
-    assert not module.compare_prefix({"p3": p3, "s3": s3, "frozen": frozen3})
-    bad_phi = [{"inner": "CONVERGED", "phi": 0.9}] * 3
-    assert not module.compare_prefix({"p3": p3, "s3": s3, "frozen": frozen3, "live_rounds": bad_phi})
-    seen = []
-    real = __import__("hamel.solver.residual", fromlist=["evaluate_residual"]).evaluate_residual
-
-    def spy(unknown, frozen, ledger=False):
-        seen.append(np.array(unknown, copy=True))
-        return real(unknown, frozen, ledger=ledger)
-
-    monkeypatch.setattr("hamel.solver.residual.evaluate_residual", spy)
+    assert module.compare_prefix(site) and not module.compare_prefix({"p3": s3, "s3": p3, "frozen": frozen3, "live_rounds": live})
+    assert not module.compare_prefix({"p3": p3, "s3": s3, "frozen": frozen3}) and not module.compare_prefix({"p3": p3, "s3": s3, "frozen": frozen3, "live_rounds": [{"inner": "CONVERGED", "phi": 0.9}] * 3})
+    seen, real = [], __import__("hamel.solver.residual", fromlist=["evaluate_residual"]).evaluate_residual
+    monkeypatch.setattr("hamel.solver.residual.evaluate_residual", lambda unknown, frozen, ledger=False: seen.append(np.array(unknown, copy=True)) or real(unknown, frozen, ledger=ledger))
     result = _result(frozen4, s3)
-    assert module.compare_endpoint_one(result, site)
-    assert seen and np.array_equal(seen[-1], np.load(_ROOT / ".scratch/t50/a/r4_step.npz")["x0"])
+    assert module.compare_endpoint_one(result, site) and seen and np.array_equal(seen[-1], np.load(_ROOT / ".scratch/t50/a/r4_step.npz")["x0"])
     perturbed = driver.copy_reactor_state(s3); perturbed.bed_temperature_k[-1] += 50.0
     assert not module.compare_endpoint_one(result, {"p3": p3, "s3": perturbed, "frozen": frozen3, "live_rounds": live})
     assert module.classify_c2(-1.6, -16.9, True, True) == "strong_veto"
 
 def test_release_deepcopy_blocks_bypasses_from_mutating_production_site(tmp_path, monkeypatch):
     module, release = _load_run_c(), SimpleNamespace(mark=0)
-    _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0, 1140.0])
-    real = driver.precalculate
-
+    _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0, 1140.0]); real = driver.precalculate
     def wrapped(*args, **kwargs):
         rel = kwargs.get("previous_release")
-        if rel is not None and hasattr(rel, "mark"):
-            rel.mark += 1
-        result = real(*args, **kwargs)
-        result.solid_context = SolidContext(SimpleNamespace(), release)
-        return result
-
+        if rel is not None and hasattr(rel, "mark"): rel.mark += 1
+        result = real(*args, **kwargs); result.solid_context = SolidContext(SimpleNamespace(), release); return result
     monkeypatch.setattr(driver, "precalculate", wrapped)
     assert module.run_formal(out=tmp_path / "release", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=_stub_solve) == 1
     saved = pickle.loads((tmp_path / "release" / "site_round3.pkl").read_bytes())
@@ -299,3 +272,11 @@ def test_timeout_after_last_precalc_cannot_return_success(tmp_path, monkeypatch)
         return driver.SolveResult("CONVERGED", "", 1)
     assert module.run_formal(out=tmp_path / "late_ok", case=_CASE, released=True, skip_hash=True, solve=solve, clock=clock, limit_s=1.0) == 1
     assert json.loads((tmp_path / "late_ok" / "summary.json").read_text(encoding="utf-8"))["timed_out"] is True
+
+def test_recover_withdrawal_consistent_and_round4_log_peak(tmp_path, monkeypatch):
+    module = _load_run_c(); _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1025.0, 1025.0, 1025.0, 1025.0, 1025.0])
+    module.run_formal(out=tmp_path / "gate", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True,
+                      solve=lambda path, case_id, **kwargs: driver.solve_case(path, case_id, config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=8, nu_max=1), deadline=kwargs.get("deadline"), artifact_dir=kwargs.get("artifact_dir")))
+    recovered = module.recover_evidence(tmp_path / "gate")
+    assert recovered["withdrawn_round"] == 5 and recovered["first_consistent"] == 7
+    assert recovered["r4_first"] is not None and recovered["r4_first"].get("zero_step") is not True

@@ -120,22 +120,12 @@ def compare_prefix(site, root: Path = ROOT) -> bool:
     end = np.load(root / ".scratch/t50/a/round_3_end.npz")
     d3 = json.loads((root / ".scratch/t49/d3/run.json").read_text(encoding="utf-8"))
     rounds = d3["diagnostics"]["rounds"][:3]
-    names = [slot.name for slot in unknown_slots(site["frozen"])]
-    packed = pack_state(site["s3"], site["frozen"])
-    live = site.get("live_rounds") or []
-    return (
-        all(row.get("inner") == "CONVERGED" for row in rounds)
-        and rounds[0].get("phi_init") == 0.3 and rounds[0].get("phi") == 1.0 and rounds[1].get("switched") is True
-        and len(live) >= 3 and all(item.get("inner") == "CONVERGED" for item in live[:3])
-        and live[0].get("phi") == 0.3 and all(item.get("phi") == 1.0 for item in live[1:3])
-        and len(names) == 1042 == len(unknown_slots(frozen)) and names == [str(n) for n in end["names"]]
-        and _frozen_close(site["frozen"], frozen)
-        and _state_close(site["p3"], p3)
-        and _state_close(site["s3"], s3)
-        and _state_close(site["s3"], unpack_state(end["x"], frozen))
-        and _close(packed, end["x"])
-        and _close(evaluate_residual(packed, site["frozen"]).values, end["F"])
-    )
+    names, packed, live = [slot.name for slot in unknown_slots(site["frozen"])], pack_state(site["s3"], site["frozen"]), site.get("live_rounds") or []
+    return (all(row.get("inner") == "CONVERGED" for row in rounds) and rounds[0].get("phi_init") == 0.3 and rounds[0].get("phi") == 1.0 and rounds[1].get("switched") is True
+            and len(live) >= 3 and all(item.get("inner") == "CONVERGED" for item in live[:3]) and live[0].get("phi") == 0.3 and all(item.get("phi") == 1.0 for item in live[1:3])
+            and len(names) == 1042 == len(unknown_slots(frozen)) and names == [str(n) for n in end["names"]] and _frozen_close(site["frozen"], frozen)
+            and _state_close(site["p3"], p3) and _state_close(site["s3"], s3) and _state_close(site["s3"], unpack_state(end["x"], frozen))
+            and _close(packed, end["x"]) and _close(evaluate_residual(packed, site["frozen"]).values, end["F"]))
 
 def _n_ref(root: Path = ROOT) -> float:
     from hamel.cases.assemble import assemble_case
@@ -158,15 +148,9 @@ def compare_endpoint_one(result, site, root: Path = ROOT) -> bool:
     packed = pack_state(site["s3"], result.frozen)
     x0 = same_representation(packed, result.frozen, _n_ref(root))
     residual = evaluate_residual(x0, result.frozen).values
-    site["endpoint_eval_x"] = np.array(x0, copy=True)
-    site["endpoint_eval_F"] = np.array(residual, copy=True)
-    return (
-        len(unknown_slots(site["frozen"])) == 1042 and len(slots) == 1034
-        and [s.name for s in slots] == list(names["names"])
-        and _frozen_close(result.frozen, frozen)
-        and np.array_equal(packed, step["x_entry"]) and np.array_equal(x0, step["x0"])
-        and np.array_equal(residual, step["F0"])
-    )
+    site["endpoint_eval_x"], site["endpoint_eval_F"] = np.array(x0, copy=True), np.array(residual, copy=True)
+    return (len(unknown_slots(site["frozen"])) == 1042 and len(slots) == 1034 and [s.name for s in slots] == list(names["names"])
+            and _frozen_close(result.frozen, frozen) and np.array_equal(packed, step["x_entry"]) and np.array_equal(x0, step["x0"]) and np.array_equal(residual, step["F0"]))
 
 def _domain_missing(exc) -> bool:
     from hamel.solver.frozen import FreeboardDomainError
@@ -181,11 +165,11 @@ def _save_site(out: Path, site) -> None:
     arrays.update({f"s3_{name}": np.asarray(getattr(site["s3"], name)) for name in STATE})
     np.savez(out / "site_round3.npz", **arrays)
 
-def save_point(out: Path, tag: str, result, state, n_ref: float, x0=None, residual=None) -> dict:
+def save_point(out: Path, tag: str, result, state, n_ref: float, x0=None, residual=None, x_entry=None) -> dict:
     from hamel.solver.residual import evaluate_residual
     from hamel.solver.vector import pack_state, unknown_slots
     frozen = result.frozen
-    x_entry = pack_state(state, frozen)
+    x_entry = pack_state(state, frozen) if x_entry is None else np.asarray(x_entry, dtype=float)
     x0 = same_representation(x_entry, frozen, n_ref) if x0 is None else np.asarray(x0, dtype=float)
     residual = evaluate_residual(x0, frozen).values if residual is None else np.asarray(residual, dtype=float)
     names = [slot.name for slot in unknown_slots(frozen)]
@@ -209,8 +193,9 @@ def recover_evidence(out: Path) -> dict:
             data = np.load(path); points[tag] = {k: data[k] for k in data.files}
     rounds = json.loads((out / "rounds.json").read_text(encoding="utf-8")) if (out / "rounds.json").is_file() else {}
     table = json.loads((out / "endpoints.json").read_text(encoding="utf-8")) if (out / "endpoints.json").is_file() else {}
-    withdrawn = next((row.get("round") for row in rounds.get("live_rounds") or [] if row.get("withdrawn")), None)
-    return {"points": points, "table": table, "rounds": rounds, "withdrawn_round": withdrawn, "r4_first": rounds.get("r4_first")}
+    withdrawn = rounds.get("withdrawn_round") or next((row.get("round") for row in rounds.get("live_rounds") or [] if row.get("withdrawn")), None)
+    consistent = next((row.get("iteration") for row in rounds.get("log") or [] if row.get("consistency")), None)
+    return {"points": points, "table": table, "rounds": rounds, "withdrawn_round": withdrawn, "first_consistent": consistent, "r4_first": rounds.get("r4_first")}
 
 def classify_c2(jump_quarter, jump_one, singular, same_cols) -> str:
     if not jump_one: return "undetermined"
@@ -223,51 +208,37 @@ def run_bypasses(site, *, case, budget, deadline, real_precalc, kwargs, compare_
     from hamel.solver.driver import project_inactive_slots
     from hamel.solver.newton import SolveTimeout
     from hamel.solver.precalc import PrecalcError
-    from hamel.solver.vector import unknown_slots
     p3, s3 = site["p3"], site["s3"]
     before = {"p3": _copy_state(p3), "s3": _copy_state(s3), "production": budget.production, "kwargs": copy.deepcopy(kwargs)}
     site["p3_projection_differs"] = not _same(project_inactive_slots(p3, site["frozen"]), p3)
-    if deadline():
-        raise SolveTimeout("运行超过墙钟上限")
-    budget.note_bypass()
-    one = real_precalc(str(case), "1", _copy_state(s3), **copy.deepcopy(kwargs))
-    if deadline():
-        raise SolveTimeout("运行超过墙钟上限")
-    n_ref = site.get("n_ref") or 1.0
-    matched = bool(compare_one(one, site))
+    if deadline(): raise SolveTimeout("运行超过墙钟上限")
+    budget.note_bypass(); one = real_precalc(str(case), "1", _copy_state(s3), **copy.deepcopy(kwargs))
+    if deadline(): raise SolveTimeout("运行超过墙钟上限")
+    n_ref, matched = site.get("n_ref") or 1.0, bool(compare_one(one, site))
     if not _same(p3, before["p3"]) or not _same(s3, before["s3"]) or budget.production != before["production"] or not _same_kwargs(kwargs, before["kwargs"]):
         raise SitePollution("旁路污染了第三轮现场或生产计数")
     one_row = save_point(out, "endpoint_one", one, s3, n_ref, site.get("endpoint_eval_x"), site.get("endpoint_eval_F"))
     require_endpoint_match(matched, "1 端点未复现 T50 第四轮普通刷新")
     zero = zero_error = zero_row = None
     try:
-        if deadline():
-            raise SolveTimeout("运行超过墙钟上限")
-        budget.note_bypass()
-        zero = real_precalc(str(case), "1", _copy_state(p3), **copy.deepcopy(kwargs))
-        if deadline():
-            raise SolveTimeout("运行超过墙钟上限")
-        zero_row = save_point(out, "endpoint_zero", zero, p3, n_ref)
+        if deadline(): raise SolveTimeout("运行超过墙钟上限")
+        budget.note_bypass(); zero = real_precalc(str(case), "1", _copy_state(p3), **copy.deepcopy(kwargs))
+        if deadline(): raise SolveTimeout("运行超过墙钟上限")
+        zero_row = save_point(out, "endpoint_zero", zero, s3, n_ref)
     except PrecalcError as exc:
-        if not _domain_missing(exc):
-            raise
+        if not _domain_missing(exc): raise
         zero_error = str(exc)
-    if (not _same(p3, before["p3"]) or not _same(s3, before["s3"]) or budget.production != before["production"]
-            or not _same_kwargs(kwargs, before["kwargs"])):
+    if not _same(p3, before["p3"]) or not _same(s3, before["s3"]) or budget.production != before["production"] or not _same_kwargs(kwargs, before["kwargs"]):
         raise SitePollution("旁路污染了第三轮现场或生产计数")
-    _dump(out / "endpoints.json", {"p3_projection_differs": site["p3_projection_differs"], "zero_missing": zero_error,
-                                   "one": one_row, "zero": zero_row, "one_matched": True})
+    _dump(out / "endpoints.json", {"p3_projection_differs": site["p3_projection_differs"], "zero_missing": zero_error, "one": one_row, "zero": zero_row, "one_matched": True})
     return one, zero, zero_error
 
 def _same_kwargs(left, right) -> bool:
-    for key in ("reaction_solid_kg_s", "previous_drain_kg_s", "previous_fuel_return_kg_s", "previous_fine_share",
-                "redirected_return_kg_s", "redirected_fuel_out_kg_s"):
+    for key in ("reaction_solid_kg_s", "previous_drain_kg_s", "previous_fuel_return_kg_s", "previous_fine_share", "redirected_return_kg_s", "redirected_fuel_out_kg_s"):
         a, b = left.get(key), right.get(key)
         if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
-            if not np.array_equal(np.asarray(a), np.asarray(b)):
-                return False
-        elif a != b:
-            return False
+            if not np.array_equal(np.asarray(a), np.asarray(b)): return False
+        elif a != b: return False
     return pickle.dumps(left.get("previous_release")) == pickle.dumps(right.get("previous_release"))
 
 def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST, root: Path = ROOT, released: bool | None = None,
@@ -289,70 +260,98 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
                                  "python": sys.version, "platform": platform.platform(), "started": started})
     budget, real_precalc, real_aligned = CallBudget(), driver.precalculate, driver.solve_aligned
     real_eval, real_newton = driver.evaluate_residual, driver.damped_newton
+    from hamel.solver import newton as newton_mod
+    real_note = newton_mod._note
+    def note_hook(journal, iteration, merit, residual, delta, trials, scales, jacobian_ok=True):
+        if site.get("newton_calls") == 4 and site.get("r4_delta") is None and delta is not None:
+            site["r4_delta"] = np.array(delta, copy=True)
+            names = [] if journal is None else (journal.get("names") or [])
+            site["r4_log"] = np.array([i for i, name in enumerate(names) if ".gas_outflow." in str(name) and not str(name).endswith(".O2")], dtype=int)
+        return real_note(journal, iteration, merit, residual, delta, trials, scales, jacobian_ok)
+    newton_mod._note = note_hook
     n_ref = 1.0 if skip_hash else _n_ref(root)
     site, config = {"rounds": 0, "last": None, "log": [], "live_rounds": [], "need_bypass": False, "n_ref": n_ref, "phi": None}, SolverConfig(outer_precalc_relax=0.25)
 
     def counted(*args, **kwargs):
-        if deadline():
-            raise SolveTimeout("运行超过墙钟上限")
+        if deadline(): raise SolveTimeout("运行超过墙钟上限")
         site["phi"] = kwargs.get("fly_ash_fraction")
         if site["need_bypass"] and not kwargs.get("consistency"):
             captured = site["captured"]
             captured["feedback"] = {k: copy.deepcopy(kwargs.get(k)) for k in kwargs}
-            captured["release"] = copy.deepcopy(kwargs.get("previous_release"))
-            captured["n_ref"] = n_ref
+            captured["release"] = copy.deepcopy(kwargs.get("previous_release")); captured["n_ref"] = n_ref
             _save_site(out, captured)
             compare_one = compare_one_fn or ((lambda result, _site: True) if skip_hash else (lambda result, cap=captured: compare_endpoint_one(result, cap, root=root)))
             run_bypasses(captured, case=case, budget=budget, deadline=deadline, real_precalc=real_precalc, kwargs=kwargs, compare_one=compare_one, out=out)
-            site["need_bypass"] = False
-            site["formal_pending"] = True
-            if deadline():
-                raise SolveTimeout("运行超过墙钟上限")
-        budget.note_production()
-        result = real_precalc(*args, **kwargs)
-        if deadline():
-            raise SolveTimeout("运行超过墙钟上限")
+            site["need_bypass"] = False; site["formal_pending"] = True
+            if deadline(): raise SolveTimeout("运行超过墙钟上限")
+        budget.note_production(); result = real_precalc(*args, **kwargs)
+        if deadline(): raise SolveTimeout("运行超过墙钟上限")
         previous = args[2] if len(args) > 2 else kwargs.get("previous")
         site["log"].append({"consistency": bool(kwargs.get("consistency")), "iteration": kwargs.get("iteration"),
                             "phi": kwargs.get("fly_ash_fraction"), "elapsed_s": clock() - started,
-                            "temperature": None if previous is None else float(np.asarray(previous.bed_temperature_k)[0])})
+                            "temperature": None if previous is None else float(np.asarray(previous.bed_temperature_k)[0]),
+                            "reaction": None if kwargs.get("reaction_solid_kg_s") is None else np.asarray(kwargs.get("reaction_solid_kg_s")).tolist()})
         if not kwargs.get("consistency"):
             site["last"] = {"previous": None if previous is None else _copy_state(previous), "result": result}
         return result
 
     def eval_hook(unknown, quantity, ledger=False):
         assembly = real_eval(unknown, quantity, ledger=ledger)
-        if site.get("formal_pending") and not ledger:
+        if site.get("formal_pending") and site.get("formal_armed") and not ledger:
             last = site.get("last") or {}
             result = last.get("result")
-            state = unpack_state(np.asarray(unknown, dtype=float), quantity)
             row = save_point(out, "formal_quarter", result if result is not None else type("R", (), {"frozen": quantity, "bottom_residual_kg_s": 0.0})(),
-                             state, n_ref, unknown, assembly.values)
+                             site["s3"], n_ref, unknown, assembly.values, x_entry=site.get("opened_x"))
             site["formal_row"] = row
             site["formal_pending"] = False
         return assembly
 
     def newton_hook(x0, *args, **kwargs):
-        journal = kwargs.get("journal")
+        journal = kwargs.get("journal") if "journal" in kwargs else (args[7] if len(args) > 7 else None)
+        site["journal"] = journal
+        site["newton_calls"] = int(site.get("newton_calls") or 0) + 1
+        site["formal_armed"] = site.get("newton_calls") == 4
         mark = 0 if journal is None else len(journal.get("iterations") or [])
         result = real_newton(x0, *args, **kwargs)
-        if site.get("formal_pending") is False and site.get("r4_first") is None and journal is not None:
-            rows = journal.get("iterations") or []
-            if len(rows) > mark:
-                first = rows[mark]
-                site["r4_first"] = {"merit": first.get("merit"), "largest": first.get("largest"), "blocks": first.get("blocks"),
-                                    "trials": first.get("trials"), "jacobian_ok": first.get("jacobian_ok")}
+        if site.get("newton_calls") == 4 and site.get("r4_first") is None:
+            rows = [] if journal is None else (journal.get("iterations") or [])
+            if result.iterations == 0 or len(rows) <= mark:
+                site["r4_first"] = {"iterations": int(result.iterations), "zero_step": True}
+            else:
+                first, second = rows[mark], (rows[mark + 1] if len(rows) > mark + 1 else None)
+                delta, log, names = site.get("r4_delta"), site.get("r4_log"), ([] if journal is None else (journal.get("names") or []))
+                peak = None
+                if delta is not None and log is not None and len(log):
+                    idx = int(log[int(np.argmax(np.abs(np.asarray(delta)[log])))])
+                    peak = {"index": idx, "name": names[idx] if idx < len(names) else str(idx), "value": float(np.asarray(delta)[idx])}
+                site["r4_first"] = {"iterations": int(result.iterations), "merit": first.get("merit"), "blocks_before": first.get("blocks"),
+                                    "blocks_after": None if not first.get("trials") else (first.get("trials") or [{}])[-1], "max_log": peak,
+                                    "second": None if second is None else {"merit": second.get("merit"), "jacobian_ok": second.get("jacobian_ok"), "reason": result.reason}}
+        site["formal_armed"] = False
         return result
 
     def aligned_hook(refresh, evaluate, prepare, monitor_from, consistent, cfg, deadline_cb=None, journal=None, **kwargs):
+        site["journal"] = journal
+        extra = kwargs.get("extra_gate")
+        def refresh_wrap(x, iteration, consistency):
+            opened = refresh(x, iteration, consistency)
+            site["opened_x"] = np.array(opened.x, copy=True)
+            return opened
         def monitor_hook(opened, values):
             monitor = monitor_from(opened, values)
             site["rounds"] += 1
-            site["live_rounds"].append({"round": site["rounds"], "inner": "CONVERGED", "phi": site.get("phi"),
-                                        "ash_relative": getattr(monitor, "ash_relative", None), "elapsed_s": clock() - started})
+            last = site.get("last") or {}
+            previous = last.get("previous")
+            solved = unpack_state(np.asarray(values, dtype=float), last["result"].frozen)
+            gap = None if previous is None else float(np.max(np.abs(solved.bed_temperature_k - previous.bed_temperature_k)))
+            omega = 1.0 if site["rounds"] < 4 or site.get("withdrawn_round") else 0.25
+            site["live_rounds"].append({"round": site["rounds"], "inner": "CONVERGED", "phi": site.get("phi"), "omega": omega,
+                                        "gap_k": gap, "ash_relative": getattr(monitor, "ash_relative", None), "elapsed_s": clock() - started,
+                                        "s_temp": float(solved.bed_temperature_k[0])})
+            site["s_last"] = _copy_state(solved)
             if site["rounds"] == 3:
-                last, frozen = site["last"], site["last"]["result"].frozen
-                captured = {"p3": _copy_state(last["previous"]), "s3": unpack_state(np.asarray(values, dtype=float), frozen),
+                frozen = last["result"].frozen
+                captured = {"p3": _copy_state(last["previous"]), "s3": solved,
                             "frozen": frozen, "result": last["result"], "monitor": monitor, "round": 3,
                             "live_rounds": list(site["live_rounds"]), "release": last["result"].solid_context.released, "n_ref": n_ref}
                 _save_site(out, captured)
@@ -360,8 +359,21 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
                 require_endpoint_match(prefix_ok, "前三轮共同前缀未复现")
                 site["captured"] = captured
                 site["need_bypass"] = True
+                site["s3"] = _copy_state(solved)
             return monitor
-        return real_aligned(refresh, evaluate, prepare, monitor_hook, consistent, cfg, deadline_cb, journal, **kwargs)
+        def gate_hook(round_index, monitor, previous, refs, aligned):
+            out_gate = extra(round_index, monitor, previous, refs, aligned) if extra is not None else aligned
+            row = site["live_rounds"][-1]
+            row.update(aligned_in=bool(aligned), aligned_out=bool(out_gate), omega=1.0 if site.get("withdrawn_round") or round_index < 4 else 0.25)
+            if site.get("pending_withdraw") is None and site.get("withdrawn_round") is None and round_index >= 4 and aligned and not out_gate and (row.get("gap_k") or 0) <= 0.1:
+                site["pending_withdraw"] = int(round_index)
+            if site.get("pending_withdraw") and round_index > site["pending_withdraw"] and site.get("last") and site.get("s_last") is not None and np.allclose(site["last"]["previous"].bed_temperature_k, site["s_last"].bed_temperature_k):
+                site["withdrawn_round"] = site["pending_withdraw"]
+                next(item for item in site["live_rounds"] if item["round"] == site["withdrawn_round"])["withdrawn"] = True
+            row["withdrawn"] = site.get("withdrawn_round") == round_index
+            return out_gate
+        kwargs["extra_gate"] = gate_hook if extra is not None else None
+        return real_aligned(refresh_wrap, evaluate, prepare, monitor_hook, consistent, cfg, deadline_cb, journal, **kwargs)
 
     driver.precalculate, driver.solve_aligned = counted, aligned_hook
     driver.evaluate_residual, driver.damped_newton = eval_hook, newton_hook
@@ -377,8 +389,12 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
     finally:
         driver.precalculate, driver.solve_aligned = real_precalc, real_aligned
         driver.evaluate_residual, driver.damped_newton = real_eval, real_newton
+        newton_mod._note = real_note
+        journal = site.get("journal") or {}
         _dump(out / "rounds.json", {"log": site["log"], "live_rounds": site["live_rounds"], "r4_first": site.get("r4_first"),
-                                    "formal": site.get("formal_row"), "diagnostics": None if result is None else result.diagnostics})
+                                    "formal": site.get("formal_row"), "withdrawn_round": site.get("withdrawn_round"),
+                                    "journal": None if not journal else {"iterations": journal.get("iterations"), "names": journal.get("names")},
+                                    "diagnostics": None if result is None else result.diagnostics})
     elapsed = clock() - started
     timed_out = elapsed >= limit_s or (error or "").startswith("SolveTimeout") or deadline()
     _dump(out / "summary.json", {"status": None if result is None else result.status, "reason": error if result is None else result.reason,
