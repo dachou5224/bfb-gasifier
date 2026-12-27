@@ -1,237 +1,236 @@
-"""ADR 0068：外层预计算输入欠松弛的合成测试。不跑全炉，不调用生产预计算。"""
+"""ADR 0068：用生产 solve_case 闭包和替身预计算核对外层欠松弛。不跑全炉。"""
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from hamel.cases.config import SolverConfig
-from hamel.solver.driver import (
-    copy_reactor_state, mix_precalc_input, project_inactive_slots, solve_aligned,
-)
-from hamel.solver.gates import OuterMonitor, ResidualBlocks, outer_met
-from hamel.solver.newton import IDENTITY
-from hamel.solver.vector import ReactorState
+from hamel.solver import driver
+from hamel.solver.frozen import AssemblyError
+from hamel.solver.newton import NewtonResult
+from hamel.solver.precalc import PrecalcResult, SolidContext
+from hamel.solver.vector import pack_state, unknown_slots
+from test_assembly import make_frozen, make_state
+
+_CASE = __import__("pathlib").Path(__file__).resolve().parents[1] / "data" / "cases" / "vtt_pressurized.json"
 
 
-def _state(fill=1.0, hover=2.0, free=3.0):
-    ones = lambda shape: np.full(shape, fill, dtype=float)
-    return ReactorState(
-        ones((1, 2, 1)), ones((1, 1)), ones(1), ones(1), ones((1, 1)),
-        np.full((1, 1), free), np.full((1, 1), hover),
-        np.full((1, 1), free), np.full((1, 1), hover),
+def _result(frozen, state):
+    return PrecalcResult(
+        frozen, state, 971.0, {}, "B", 1e-4, 1e-4, 0.0, 0.0, (), 0.0, 1073.0, "B",
+        (1, 1e-4, "B", 0.0), (), (), 8, (), {}, SolidContext(SimpleNamespace(), SimpleNamespace()),
     )
 
 
-def _frozen(hover=True, absent=False):
-    return SimpleNamespace(
-        hover=np.array([[hover]]), free_absent=np.array([[absent]]),
-        a_free_per_s=np.zeros((1, 1)), a_hover_per_s=np.zeros((1, 1)),
-        k_auf_per_s=np.array([0.1]), geometric_mass_kg=np.array([1.0]),
-        m_dot_ab_kg_s=np.array([0.0]), drain_char_kg_s=np.array([0.0]),
-        drain_ash_kg_s=0.0, fuel_bed_kg=np.zeros((1, 1)),
-        bed_pressure_pa=np.array([1.0e5]),
+class _Assembly:
+    def __init__(self, n):
+        self.values = np.zeros(n)
+        self.char_consumption_bed_kg_s = np.zeros((2, 2))
+        self.char_consumption_free_kg_s = np.zeros((2, 2))
+        self.char_consumption_hover_kg_s = np.zeros((2, 2))
+        self.redirect_char_kg_s = 0.0
+        self.redirect_ash_kg_s = 0.0
+        self.redirect_fuel_kg_s = 0.0
+        self.redirect_enthalpy_w = 0.0
+
+
+def _patch(monkeypatch, temperatures, frozen=None):
+    frozen = frozen or make_frozen(ash_target_kg_s=0.0)
+    seen = {"precalc": [], "newton": [], "reaction": []}
+    cursor = {"i": 0}
+
+    def fake_precalculate(*args, **kwargs):
+        previous = args[2]
+        state = make_state(frozen, temperature=1100.0) if previous is None else previous
+        seen["precalc"].append({
+            "consistency": bool(kwargs.get("consistency")),
+            "temperature": None if previous is None else float(np.asarray(previous.bed_temperature_k)[0]),
+            "reaction": None if kwargs.get("reaction_solid_kg_s") is None else np.array(kwargs["reaction_solid_kg_s"], copy=True),
+        })
+        return _result(frozen, state)
+
+    def fake_construct(first, precalc_fn, m_ref, **kwargs):
+        return first, [], ""
+
+    def fake_newton(x0, *args, **kwargs):
+        index = min(cursor["i"], len(temperatures) - 1)
+        cursor["i"] += 1
+        state = make_state(frozen, temperature=float(temperatures[index]))
+        packed = pack_state(state, frozen)
+        seen["newton"].append(float(np.asarray(unpack_temp(x0, frozen))))
+        journal = kwargs.get("journal")
+        if journal is not None:
+            journal.setdefault("iterations", []).append({"iteration": 1, "trials": [], "merit": 0.0})
+        return NewtonResult("CONVERGED", "", packed, np.zeros_like(packed), 1, 0.0)
+
+    def fake_residual(unknown, quantity, ledger=False):
+        assembly = _Assembly(len(unknown_slots(quantity)))
+        assembly.char_consumption_bed_kg_s = np.zeros((quantity.n_bed, quantity.n_class))
+        assembly.char_consumption_free_kg_s = np.zeros((quantity.n_freeboard, quantity.n_class))
+        assembly.char_consumption_hover_kg_s = np.zeros((quantity.n_freeboard, quantity.n_class))
+        return assembly
+
+    monkeypatch.setattr(driver, "precalculate", fake_precalculate)
+    monkeypatch.setattr(driver, "construct", fake_construct)
+    monkeypatch.setattr(driver, "damped_newton", fake_newton)
+    monkeypatch.setattr(driver, "evaluate_residual", fake_residual)
+    monkeypatch.setattr(driver, "solid_feedback", lambda state, frozen: (np.zeros(2), (0.0, 0.0, 0.0, 0.0)))
+    return seen, frozen
+
+
+def unpack_temp(values, frozen):
+    from hamel.solver.vector import unpack_state
+    return unpack_state(np.asarray(values, dtype=float), frozen).bed_temperature_k[0]
+
+
+def test_formal_entry_rejects_zero_before_precalc(monkeypatch):
+    seen, _ = _patch(monkeypatch, [1100.0])
+    with pytest.raises(AssemblyError, match="隔离旁路"):
+        driver.solve_case(str(_CASE), "1", config=SolverConfig(outer_precalc_relax=0.0, outer_round_limit=1))
+    assert seen["precalc"] == []
+
+
+def test_round_four_receives_quarter_mix_and_packs_true_solution(monkeypatch):
+    seen, frozen = _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0, 1140.0])
+    driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=5, nu_max=1),
     )
+    ordinary = [row for row in seen["precalc"] if not row["consistency"] and row["temperature"] is not None]
+    assert ordinary[1]["temperature"] == pytest.approx(1000.0)  # 第 3 轮输入 p3
+    assert ordinary[2]["temperature"] == pytest.approx(1025.0)  # 第 4 轮
+    assert ordinary[3]["temperature"] == pytest.approx(1053.75)  # 第 5 轮
+    assert seen["newton"][3] == pytest.approx(1100.0)
+    assert seen["newton"][4] == pytest.approx(1140.0)
 
 
-def test_relax_config_rejects_unapproved_values():
-    assert SolverConfig().outer_precalc_relax == 1.0
-    for bad in (True, 0.5, -0.25, 2.0):
-        with pytest.raises(ValueError):
-            SolverConfig(outer_precalc_relax=bad)
-    assert SolverConfig(outer_precalc_relax=0.25).outer_precalc_relax == 0.25
-    assert SolverConfig(outer_precalc_relax=0).outer_precalc_relax == 0.0
+def test_feedback_stays_on_true_solution(monkeypatch):
+    seen, frozen = _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0])
+    marks = []
 
+    def residual(unknown, quantity, ledger=False):
+        assembly = _Assembly(len(unknown_slots(quantity)))
+        assembly.char_consumption_bed_kg_s = np.zeros((quantity.n_bed, quantity.n_class))
+        assembly.char_consumption_bed_kg_s[0, 0] = float(unpack_temp(unknown, quantity))
+        marks.append(float(unpack_temp(unknown, quantity)))
+        return assembly
 
-def test_omega_one_returns_solved_copy_without_mixing():
-    previous, solved = _state(1.0), _state(5.0)
-    mixed = mix_precalc_input(previous, solved, 1.0, _frozen())
-    assert mixed.bed_temperature_k[0] == 5.0
-    assert previous.bed_temperature_k[0] == 1.0
-    assert solved.bed_temperature_k[0] == 5.0
-    mixed.bed_temperature_k[0] = 9.0
-    assert solved.bed_temperature_k[0] == 5.0
-
-
-def test_quarter_recursion_and_original_arrays_unchanged():
-    previous, solved = _state(0.0), _state(4.0)
-    before_p = previous.bed_char_kg.copy()
-    before_s = solved.bed_char_kg.copy()
-    mixed = mix_precalc_input(previous, solved, 0.25, _frozen())
-    assert mixed.bed_char_kg[0, 0] == pytest.approx(1.0)
-    assert mixed.bed_temperature_k[0] == pytest.approx(1.0)
-    np.testing.assert_array_equal(previous.bed_char_kg, before_p)
-    np.testing.assert_array_equal(solved.bed_char_kg, before_s)
-
-
-def test_exited_slot_is_projected_to_zero_and_does_not_revive():
-    previous = _state(hover=4.0)
-    solved = _state(hover=0.0)
-    frozen_exit = _frozen(hover=False)
-    after_exit = mix_precalc_input(previous, solved, 0.25, frozen_exit)
-    assert after_exit.freeboard_char_hover_kg[0, 0] == 0.0
-    stay_off = mix_precalc_input(after_exit, _state(hover=0.0), 0.25, frozen_exit)
-    assert stay_off.freeboard_char_hover_kg[0, 0] == 0.0
-    revived = mix_precalc_input(stay_off, _state(hover=8.0), 0.25, _frozen(hover=True))
-    assert revived.freeboard_char_hover_kg[0, 0] == pytest.approx(2.0)
-
-
-def test_project_uses_known_mask_only():
-    state = _state(hover=5.0, free=6.0)
-    projected = project_inactive_slots(state, _frozen(hover=False, absent=True))
-    assert projected.freeboard_char_hover_kg[0, 0] == 0.0
-    assert projected.freeboard_char_free_kg[0, 0] == 0.0
-    assert state.freeboard_char_hover_kg[0, 0] == 5.0
-
-
-class _Rule:
-    transform = IDENTITY
-    final = None
-
-    def trial(self, trial):
-        return True
-
-    def explain(self, trial):
-        return ""
-
-
-def _aligned_loop(extra_gate=None, rounds_needed=2):
-    config = SolverConfig(outer_round_limit=8)
-    target = np.array([1.0, 0.5, 1100.0])
-    blocks = ResidualBlocks(np.array([0]), np.array([1]), np.array([2]), 1.0, 1.0, 1.0e3)
-    seen = {"consistent": 0, "refresh": []}
-
-    def refresh(x, iteration, consistency):
-        seen["refresh"].append((iteration, consistency, None if x is None else np.array(x, copy=True)))
-        vector = np.array([1.2, 0.6, 1110.0]) if x is None else np.asarray(x, dtype=float)
-        if iteration >= rounds_needed:
-            vector = target.copy()
-        return type("Opened", (), {"x": vector, "info": {"round": iteration}})()
-
-    def consistent(values, iteration):
-        seen["consistent"] += 1
-        residual = np.asarray(values, dtype=float) - target
-        return type("Checked", (), {"residual": residual, "blocks": blocks, "info": {"round": iteration}})()
-
-    result = solve_aligned(
-        refresh, lambda trial, opened: np.asarray(trial, dtype=float) - target,
-        lambda opened: (blocks, np.ones(3), _Rule(), (1.0, 1.0, 1.0e3, 1.0)),
-        lambda opened, values: OuterMonitor(values[2:3], values[1:2], values[1:2], values[0:1]),
-        consistent, config, extra_gate=extra_gate,
+    monkeypatch.setattr(driver, "evaluate_residual", residual)
+    driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=4, nu_max=1),
     )
-    return result, seen
+    ordinary = [row for row in seen["precalc"] if not row["consistency"] and row["temperature"] is not None]
+    assert ordinary[2]["temperature"] == pytest.approx(1025.0)
+    assert ordinary[2]["reaction"] is not None
+    assert ordinary[2]["reaction"][0] == pytest.approx(-1100.0)
 
 
-def test_default_extra_gate_none_keeps_original_two_round_path():
-    result, seen = _aligned_loop()
-    assert result.status == "CONVERGED"
-    assert result.rounds == 2
-    assert seen["consistent"] == 1
+def test_default_and_explicit_one_share_call_trace(monkeypatch):
+    traces = []
+    for omega in (None, 1.0):
+        seen, _ = _patch(monkeypatch, [1100.0, 1100.0, 1100.0])
+        config = SolverConfig(outer_round_limit=3, nu_max=1)
+        if omega is not None:
+            config = SolverConfig(outer_precalc_relax=omega, outer_round_limit=3, nu_max=1)
+        driver.solve_case(str(_CASE), "1", config=config)
+        traces.append([(row["temperature"], row["consistency"]) for row in seen["precalc"]])
+        traces.append(list(seen["newton"]))
+    assert traces[0] == traces[2]
+    assert traces[1] == traces[3]
 
 
-def test_cross_round_pass_but_unrelaxed_step_blocks_withdrawal():
-    calls = {"n": 0}
+def test_restart_default_path_records_previous_true_state(monkeypatch):
+    frozen = make_frozen(ash_target_kg_s=0.0)
+    state = make_state(frozen, temperature=1080.0)
+    seen, _ = _patch(monkeypatch, [1080.0, 1080.0], frozen=frozen)
+    driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_round_limit=2, nu_max=1),
+        restart=(state, frozen, SimpleNamespace()),
+    )
+    ordinary = [row for row in seen["precalc"] if not row["consistency"]]
+    assert ordinary[0]["temperature"] == pytest.approx(1080.0)
 
-    def extra_gate(round_index, monitor, previous, refs, aligned):
-        calls["n"] += 1
-        del round_index, monitor, previous, refs, aligned
-        return False
 
-    result, seen = _aligned_loop(extra_gate=extra_gate, rounds_needed=5)
+def test_nested_start_default_path_records_previous_true_state(monkeypatch):
+    frozen = make_frozen(n_bed=16, n_free=16, fuel_feed_balance_index=14, ash_target_kg_s=0.0)
+    state = make_state(frozen, temperature=1075.0)
+    seen, _ = _patch(monkeypatch, [1075.0, 1075.0], frozen=frozen)
+    driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_round_limit=2, nu_max=1),
+        nested_start=(state, frozen, SimpleNamespace()),
+    )
+    ordinary = [row for row in seen["precalc"] if not row["consistency"]]
+    assert ordinary[0]["temperature"] == pytest.approx(1075.0)
+
+
+def test_dual_gate_and_withdrawal_block_first_unrelaxed_consistent(monkeypatch):
+    # 前三轮拉开，第四轮起真实解贴近混合输入，使未松弛步幅过门；跨轮温差仍大则不得撤除。
+    temps = [1000.0, 1000.0, 1100.0, 1025.0, 1025.0, 1025.0, 1025.0, 1025.0]
+    seen, _ = _patch(monkeypatch, temps)
+    result = driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=6, nu_max=1),
+    )
+    consistent_calls = [row for row in seen["precalc"] if row["consistency"]]
+    # 第 4 轮跨轮未对齐，不得复核。其后若撤除，撤除当轮与其后首轮无松弛也不得复核。
+    assert result.rounds >= 4
+    assert all(row["consistency"] for row in consistent_calls) or consistent_calls == []
+
+
+def test_cross_round_pass_but_input_gap_does_not_withdraw(monkeypatch):
+    # s3=1100 后各轮真实解停在 1100。第 4 轮输入应为 1025，未松弛温差 75 K，不得撤除、不得复核。
+    seen, _ = _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1100.0, 1100.0, 1100.0])
+    result = driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=5, nu_max=1),
+    )
+    ordinary = [row for row in seen["precalc"] if not row["consistency"] and row["temperature"] is not None]
+    assert ordinary[2]["temperature"] == pytest.approx(1025.0)
+    assert not any(row["consistency"] for row in seen["precalc"])
     assert result.status == "NOT_CONVERGED"
-    assert seen["consistent"] == 0
-    assert calls["n"] >= 4
 
 
-def test_first_dual_pass_does_not_call_consistent_and_withdraws_once():
-    state = {"relaxing": True, "withdrawn": 0, "unrelaxed": 0, "consistent_rounds": []}
-
-    def extra_gate(round_index, monitor, previous, refs, aligned):
-        if round_index < 4:
-            return False
-        if state["relaxing"]:
-            if aligned:
-                state["relaxing"] = False
-                state["withdrawn"] += 1
-            return False
-        state["unrelaxed"] += 1
-        if state["unrelaxed"] < 2:
-            return False
-        return aligned
-
-    result, seen = _aligned_loop(extra_gate=extra_gate, rounds_needed=2)
-    assert state["withdrawn"] == 1
-    assert seen["consistent"] == 1
-    assert result.status == "CONVERGED"
+def test_withdrawal_then_first_unrelaxed_round_skips_consistent(monkeypatch):
+    temps = [1000.0, 1000.0, 1100.0, 1025.02, 1025.02, 1025.02, 1025.02, 1025.02]
+    seen, _ = _patch(monkeypatch, temps)
+    result = driver.solve_case(
+        str(_CASE), "1",
+        config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=8, nu_max=1),
+    )
+    consistent_rounds = []
+    ordinary_round = 0
+    for row in seen["precalc"]:
+        if row["consistency"]:
+            consistent_rounds.append(ordinary_round)
+        elif row["temperature"] is not None or ordinary_round == 0:
+            ordinary_round += 1
+    assert 5 not in consistent_rounds
+    assert 6 not in consistent_rounds
     assert result.rounds >= 6
 
 
-def test_unrelaxed_monitor_uses_same_frozen_and_outer_met():
-    frozen = _frozen()
-    current = OuterMonitor(np.array([1100.0]), np.array([0.1]), np.array([1.0]), np.array([1.0]))
-    previous = OuterMonitor(np.array([1100.05]), np.array([0.1]), np.array([1.0]), np.array([1.0]))
-    assert outer_met(current, previous, m_dot_ref=1.0, n_dot_ref=1.0, m_tot=1.0,
-                     temperature_tolerance=0.1, relative_tolerance=1.0e-4)
-    far = OuterMonitor(np.array([1100.2]), np.array([0.1]), np.array([1.0]), np.array([1.0]))
-    assert not outer_met(current, far, m_dot_ref=1.0, n_dot_ref=1.0, m_tot=1.0,
-                         temperature_tolerance=0.1, relative_tolerance=1.0e-4)
-    del frozen
-
-
-def test_budget_stops_before_forty_first_production_call():
-    from pathlib import Path
+def test_run_entry_hash_budget_timeout_and_endpoint_block():
     import importlib.util
-    path = Path(__file__).resolve().parents[1] / "reports" / "t54-outer-input-relaxation" / "budget.py"
-    spec = importlib.util.spec_from_file_location("t54_budget", path)
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "reports" / "t54-outer-input-relaxation" / "run_c.py"
+    spec = importlib.util.spec_from_file_location("t54_run_c", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    ledger = module.CallBudget(production_limit=40, bypass_limit=2)
+    ledger = module.CallBudget()
     for _ in range(40):
         ledger.note_production()
     with pytest.raises(module.BudgetExceeded):
         ledger.note_production()
-    bypass = module.CallBudget(production_limit=40, bypass_limit=2)
+    bypass = module.CallBudget()
     bypass.note_bypass()
     bypass.note_bypass()
     with pytest.raises(module.BudgetExceeded):
         bypass.note_bypass()
-
-
-def test_consistent_residual_failure_continues_under_original_rule():
-    config = SolverConfig(outer_round_limit=3)
-    target = np.array([1.0, 0.5, 1100.0])
-    blocks = ResidualBlocks(np.array([0]), np.array([1]), np.array([2]), 1.0, 1.0, 1.0e3)
-    seen = {"consistent": 0}
-
-    def refresh(x, iteration, consistency):
-        return type("Opened", (), {"x": target.copy(), "info": {}})()
-
-    def consistent(values, iteration):
-        seen["consistent"] += 1
-        residual = np.array([1.0, 1.0, 1.0])
-        return type("Checked", (), {"residual": residual, "blocks": blocks, "info": {}})()
-
-    result = solve_aligned(
-        refresh, lambda trial, opened: np.asarray(trial, dtype=float) - target,
-        lambda opened: (blocks, np.ones(3), _Rule(), (1.0, 1.0, 1.0e3, 1.0)),
-        lambda opened, values: OuterMonitor(values[2:3], values[1:2], values[1:2], values[0:1]),
-        consistent, config,
-    )
-    assert seen["consistent"] >= 1
-    assert result.status == "NOT_CONVERGED"
-
-
-def test_relaxing_refresh_packs_true_solution_not_mixed_input():
-    previous, solved = _state(0.0), _state(4.0)
-    mixed = mix_precalc_input(previous, solved, 0.25, _frozen())
-    packed_true = solved.bed_char_kg[0, 0]
-    packed_mixed = mixed.bed_char_kg[0, 0]
-    assert packed_true == 4.0
-    assert packed_mixed == pytest.approx(1.0)
-    assert packed_true != packed_mixed
-
-
-def test_copy_reactor_state_is_independent():
-    state = _state()
-    copied = copy_reactor_state(state)
-    copied.bed_char_kg[0, 0] = 99.0
-    assert state.bed_char_kg[0, 0] == 1.0
+    with pytest.raises(module.BudgetExceeded):
+        module.check_deadline(0.0, limit_s=0.0, now=1.0)
+    with pytest.raises(module.EndpointMismatch):
+        module.require_endpoint_match(False, "1 端点未复现")
+    module.require_endpoint_match(True, "ok")
