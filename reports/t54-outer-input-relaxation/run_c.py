@@ -34,12 +34,10 @@ def make_deadline(started: float, limit_s: float = LIMIT_S, clock=time.monotonic
     return lambda: clock() >= stop
 
 def check_deadline(started: float, limit_s: float = LIMIT_S, now: float | None = None) -> None:
-    if (time.monotonic() if now is None else float(now)) - float(started) >= float(limit_s):
-        raise BudgetExceeded("超过 120 min 硬限")
+    if (time.monotonic() if now is None else float(now)) - float(started) >= float(limit_s): raise BudgetExceeded("超过 120 min 硬限")
 
 def require_endpoint_match(ok: bool, reason: str) -> None:
-    if not ok:
-        raise EndpointMismatch(reason)
+    if not ok: raise EndpointMismatch(reason)
 
 def _close(actual, reference) -> bool:
     left, right = np.asarray(actual), np.asarray(reference)
@@ -60,15 +58,13 @@ def _frozen_close(actual, reference) -> bool:
         if isinstance(value, np.ndarray) or isinstance(got, np.ndarray):
             if (value is None or got is None) and value is not got: return False
             if value is not None and got is not None and not _close(got, value): return False
-        elif got != value:
-            return False
+        elif got != value: return False
     return True
 
 def verify_inputs(root: Path = ROOT, manifest_path: Path = MANIFEST, case: Path = CASE) -> dict:
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     expected = manifest["inputs"][".scratch/t48/s16_case.json"]
-    if expected != EXPECTED_CASE:
-        raise RuntimeError("T50 清单中的 S16 工况哈希与冻结值不一致")
+    if expected != EXPECTED_CASE: raise RuntimeError("T50 清单中的 S16 工况哈希与冻结值不一致")
     refs = {}
     for group in ("inputs", "stage_d_inputs"):
         for name, digest in manifest.get(group, {}).items():
@@ -81,20 +77,14 @@ def verify_inputs(root: Path = ROOT, manifest_path: Path = MANIFEST, case: Path 
     return {"case": expected, "refs": refs, "n_refs": len(refs)}
 
 def claim_output(out: Path) -> None:
-    try:
-        Path(out).mkdir(parents=True, exist_ok=False)
-    except FileExistsError as exc:
-        raise RuntimeError(f"{out} 已存在，拒绝复用") from exc
+    try: Path(out).mkdir(parents=True, exist_ok=False)
+    except FileExistsError as exc: raise RuntimeError(f"{out} 已存在，拒绝复用") from exc
 
 def _jsonable(value):
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    if isinstance(value, (np.floating, np.integer)):
-        return value.item()
-    if isinstance(value, dict):
-        return {str(k): _jsonable(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_jsonable(v) for v in value]
+    if isinstance(value, np.ndarray): return value.tolist()
+    if isinstance(value, (np.floating, np.integer)): return value.item()
+    if isinstance(value, dict): return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)): return [_jsonable(v) for v in value]
     return value
 
 def _dump(path: Path, payload) -> None:
@@ -173,24 +163,20 @@ def save_point(out: Path, tag: str, result, state, n_ref: float, x0=None, residu
     x0 = same_representation(x_entry, frozen, n_ref) if x0 is None else np.asarray(x0, dtype=float)
     residual = evaluate_residual(x0, frozen).values if residual is None else np.asarray(residual, dtype=float)
     names = [slot.name for slot in unknown_slots(frozen)]
-    with (out / f"{tag}_frozen.pkl").open("wb") as handle:
-        pickle.dump(frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
-    np.savez(out / f"{tag}.npz", x_entry=x_entry, x0=x0, F=residual, names=np.array(names),
-             geometric_mass_kg=np.asarray(frozen.geometric_mass_kg), k_auf_per_s=np.asarray(frozen.k_auf_per_s),
-             m_dot_ab_kg_s=np.asarray(frozen.m_dot_ab_kg_s), fuel_down_bed_kg_s=np.asarray(frozen.fuel_down_bed_kg_s),
+    with (out / f"{tag}_frozen.pkl").open("wb") as handle: pickle.dump(frozen, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    np.savez(out / f"{tag}.npz", x_entry=x_entry, x0=x0, F=residual, names=np.array(names), geometric_mass_kg=np.asarray(frozen.geometric_mass_kg),
+             k_auf_per_s=np.asarray(frozen.k_auf_per_s), m_dot_ab_kg_s=np.asarray(frozen.m_dot_ab_kg_s), fuel_down_bed_kg_s=np.asarray(frozen.fuel_down_bed_kg_s),
              fuel_up_bed_kg_s=np.asarray(frozen.fuel_up_bed_kg_s), bottom=np.array([result.bottom_residual_kg_s]))
-    u15 = float(frozen.k_auf_per_s[min(15, frozen.n_bed - 1)] * frozen.geometric_mass_kg[min(15, frozen.n_bed - 1)])
-    d14 = float(frozen.m_dot_ab_kg_s[min(14, frozen.n_bed - 1)])
+    i15, i14 = min(15, frozen.n_bed - 1), min(14, frozen.n_bed - 1)
+    u15, d14 = float(frozen.k_auf_per_s[i15] * frozen.geometric_mass_kg[i15]), float(frozen.m_dot_ab_kg_s[i14])
     energy = next((i for i, name in enumerate(names) if name.endswith(".temperature") and "bed[b=15" in name), None)
-    return {"tag": tag, "slots": len(names), "U_15": u15, "D_14": d14, "N": d14 - u15,
-            "bottom": float(result.bottom_residual_kg_s), "energy_row": None if energy is None else float(residual[energy])}
+    return {"tag": tag, "slots": len(names), "U_15": u15, "D_14": d14, "N": d14 - u15, "bottom": float(result.bottom_residual_kg_s), "energy_row": None if energy is None else float(residual[energy])}
 
 def recover_evidence(out: Path) -> dict:
     out, points = Path(out), {}
     for tag in ("endpoint_one", "endpoint_zero", "formal_quarter"):
         path = out / f"{tag}.npz"
-        if path.is_file():
-            data = np.load(path); points[tag] = {k: data[k] for k in data.files}
+        if path.is_file(): data = np.load(path); points[tag] = {k: data[k] for k in data.files}
     rounds = json.loads((out / "rounds.json").read_text(encoding="utf-8")) if (out / "rounds.json").is_file() else {}
     table = json.loads((out / "endpoints.json").read_text(encoding="utf-8")) if (out / "endpoints.json").is_file() else {}
     withdrawn = rounds.get("withdrawn_round") or next((row.get("round") for row in rounds.get("live_rounds") or [] if row.get("withdrawn")), None)
@@ -247,10 +233,8 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
     from hamel.solver import driver
     from hamel.solver.newton import SolveTimeout
     from hamel.solver.vector import unpack_state
-    if released is None:
-        released = os.environ.get("T54_C_RELEASED") == "1"
-    if not released:
-        raise RuntimeError("阶段 C 未放行，拒绝正式求解")
+    released = os.environ.get("T54_C_RELEASED") == "1" if released is None else released
+    if not released: raise RuntimeError("阶段 C 未放行，拒绝正式求解")
     inputs = {"skipped": True} if skip_hash else verify_inputs(root=root, manifest_path=manifest, case=case)
     claim_output(out)
     started = clock()
@@ -264,9 +248,19 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
     real_note = newton_mod._note
     def note_hook(journal, iteration, merit, residual, delta, trials, scales, jacobian_ok=True):
         if site.get("newton_calls") == 4 and site.get("r4_delta") is None and delta is not None:
+            from hamel.solver.gates import block_ratios
+            from hamel.solver.newton import build_transform
+            from hamel.solver.vector import unknown_slots
             site["r4_delta"] = np.array(delta, copy=True)
+            log = np.asarray(build_transform(unknown_slots(site["last"]["result"].frozen), np.asarray(site.get("opened_x"), dtype=float), n_ref).log, dtype=int)
             names = [] if journal is None else (journal.get("names") or [])
-            site["r4_log"] = np.array([i for i, name in enumerate(names) if ".gas_outflow." in str(name) and not str(name).endswith(".O2")], dtype=int)
+            peak = None if not len(log) else {"index": int(log[int(np.argmax(np.abs(site["r4_delta"][log])))]), "value": float(site["r4_delta"][int(log[int(np.argmax(np.abs(site["r4_delta"][log])))])])}
+            if peak is not None: peak["name"] = names[peak["index"]] if peak["index"] < len(names) else str(peak["index"])
+            accepted = any(item.get("accepted") for item in (trials or []))
+            blocks_before = None if journal is None or journal.get("blocks") is None else block_ratios(residual, journal["blocks"])
+            site["r4_log"] = log
+            site["r4_first"] = {"partial": True, "max_log": peak, "blocks_before": blocks_before, "blocks_after": None if not accepted else "pending", "accepted": accepted}
+            np.savez(out / "r4_delta.npz", delta=site["r4_delta"], log=log)
         return real_note(journal, iteration, merit, residual, delta, trials, scales, jacobian_ok)
     newton_mod._note = note_hook
     n_ref = 1.0 if skip_hash else _n_ref(root)
@@ -312,21 +306,28 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
         site["newton_calls"] = int(site.get("newton_calls") or 0) + 1
         site["formal_armed"] = site.get("newton_calls") == 4
         mark = 0 if journal is None else len(journal.get("iterations") or [])
-        result = real_newton(x0, *args, **kwargs)
-        if site.get("newton_calls") == 4 and site.get("r4_first") is None:
+        site.setdefault("newton_spans", []).append({"call": site["newton_calls"], "start": mark, "attempted_round": site.get("attempted_round")})
+        try:
+            result = real_newton(x0, *args, **kwargs)
+        except Exception:
+            site["newton_spans"][-1]["end"] = 0 if journal is None else len(journal.get("iterations") or [])
+            site["newton_spans"][-1]["failed"] = True
+            site["failed_round"] = site.get("attempted_round")
+            raise
+        site["newton_spans"][-1]["end"] = 0 if journal is None else len(journal.get("iterations") or [])
+        if site.get("newton_calls") == 4:
             rows = [] if journal is None else (journal.get("iterations") or [])
+            first = site.get("r4_first") or {}
             if result.iterations == 0 or len(rows) <= mark:
                 site["r4_first"] = {"iterations": int(result.iterations), "zero_step": True}
             else:
-                first, second = rows[mark], (rows[mark + 1] if len(rows) > mark + 1 else None)
-                delta, log, names = site.get("r4_delta"), site.get("r4_log"), ([] if journal is None else (journal.get("names") or []))
-                peak = None
-                if delta is not None and log is not None and len(log):
-                    idx = int(log[int(np.argmax(np.abs(np.asarray(delta)[log])))])
-                    peak = {"index": idx, "name": names[idx] if idx < len(names) else str(idx), "value": float(np.asarray(delta)[idx])}
-                site["r4_first"] = {"iterations": int(result.iterations), "merit": first.get("merit"), "blocks_before": first.get("blocks"),
-                                    "blocks_after": None if not first.get("trials") else (first.get("trials") or [{}])[-1], "max_log": peak,
-                                    "second": None if second is None else {"merit": second.get("merit"), "jacobian_ok": second.get("jacobian_ok"), "reason": result.reason}}
+                second = rows[mark + 1] if len(rows) > mark + 1 else None
+                blocks_after = "missing" if not first.get("accepted") else None
+                if first.get("accepted") and result.residual is not None and journal is not None and journal.get("blocks") is not None:
+                    from hamel.solver.gates import block_ratios
+                    blocks_after = block_ratios(result.residual, journal["blocks"]) if result.iterations == 1 or second is None else second.get("blocks")
+                site["r4_first"] = {"iterations": int(result.iterations), "merit": rows[mark].get("merit"), "blocks_before": rows[mark].get("blocks"),
+                                    "blocks_after": blocks_after, "max_log": first.get("max_log"), "second": None if second is None else {"merit": second.get("merit"), "jacobian_ok": second.get("jacobian_ok")}}
         site["formal_armed"] = False
         return result
 
@@ -334,8 +335,11 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
         site["journal"] = journal
         extra = kwargs.get("extra_gate")
         def refresh_wrap(x, iteration, consistency):
+            site["attempted_round"] = int(iteration)
+            site["omega"] = 0.25 if (not consistency and int(iteration) >= 4 and site.get("withdrawn_round") is None) else 1.0
             opened = refresh(x, iteration, consistency)
             site["opened_x"] = np.array(opened.x, copy=True)
+            site.setdefault("attempts", []).append({"round": int(iteration), "consistency": bool(consistency), "omega": site["omega"]})
             return opened
         def monitor_hook(opened, values):
             monitor = monitor_from(opened, values)
@@ -344,8 +348,8 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
             previous = last.get("previous")
             solved = unpack_state(np.asarray(values, dtype=float), last["result"].frozen)
             gap = None if previous is None else float(np.max(np.abs(solved.bed_temperature_k - previous.bed_temperature_k)))
-            omega = 1.0 if site["rounds"] < 4 or site.get("withdrawn_round") else 0.25
-            site["live_rounds"].append({"round": site["rounds"], "inner": "CONVERGED", "phi": site.get("phi"), "omega": omega,
+            omega = site.get("omega", 1.0)
+            site["live_rounds"].append({"round": site["rounds"], "inner": "CONVERGED", "phi": site.get("phi"), "omega": omega, "completed": True,
                                         "gap_k": gap, "ash_relative": getattr(monitor, "ash_relative", None), "elapsed_s": clock() - started,
                                         "s_temp": float(solved.bed_temperature_k[0])})
             site["s_last"] = _copy_state(solved)
@@ -362,15 +366,16 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
                 site["s3"] = _copy_state(solved)
             return monitor
         def gate_hook(round_index, monitor, previous, refs, aligned):
+            from hamel.solver.driver import _monitor
+            from hamel.solver.gates import outer_met
+            last, step_ok = site.get("last") or {}, None
+            if round_index >= 4 and site.get("withdrawn_round") is None and site.get("s_last") is not None and last.get("previous") is not None:
+                step_ok = bool(outer_met(_monitor(site["s_last"], last["result"].frozen), _monitor(last["previous"], last["result"].frozen), m_dot_ref=refs[1], n_dot_ref=refs[0], m_tot=refs[3], temperature_tolerance=cfg.outer_temperature_tolerance_k, relative_tolerance=cfg.outer_relative_tolerance))
             out_gate = extra(round_index, monitor, previous, refs, aligned) if extra is not None else aligned
             row = site["live_rounds"][-1]
-            row.update(aligned_in=bool(aligned), aligned_out=bool(out_gate), omega=1.0 if site.get("withdrawn_round") or round_index < 4 else 0.25)
-            if site.get("pending_withdraw") is None and site.get("withdrawn_round") is None and round_index >= 4 and aligned and not out_gate and (row.get("gap_k") or 0) <= 0.1:
-                site["pending_withdraw"] = int(round_index)
-            if site.get("pending_withdraw") and round_index > site["pending_withdraw"] and site.get("last") and site.get("s_last") is not None and np.allclose(site["last"]["previous"].bed_temperature_k, site["s_last"].bed_temperature_k):
-                site["withdrawn_round"] = site["pending_withdraw"]
-                next(item for item in site["live_rounds"] if item["round"] == site["withdrawn_round"])["withdrawn"] = True
-            row["withdrawn"] = site.get("withdrawn_round") == round_index
+            row.update(aligned_in=bool(aligned), aligned_out=bool(out_gate), step_ok=step_ok, omega=site.get("omega", 1.0), withdrawn=False)
+            if site.get("withdrawn_round") is None and round_index >= 4 and aligned and step_ok:
+                site["withdrawn_round"] = int(round_index); row["withdrawn"] = True
             return out_gate
         kwargs["extra_gate"] = gate_hook if extra is not None else None
         return real_aligned(refresh_wrap, evaluate, prepare, monitor_hook, consistent, cfg, deadline_cb, journal, **kwargs)
@@ -381,18 +386,18 @@ def run_formal(*, out: Path = OUT, case: Path = CASE, manifest: Path = MANIFEST,
     try:
         runner = driver.solve_case if solve is None else solve
         result = runner(str(case), "1", config=config, deadline=deadline, artifact_dir=str(out), restart=None, nested_start=None)
-        if deadline():
-            raise SolveTimeout("运行超过墙钟上限")
+        if deadline(): raise SolveTimeout("运行超过墙钟上限")
     except Exception as exc:
-        error = f"{type(exc).__name__}: {exc}"
-        _dump(out / "failure.json", {"error": error, "production": budget.production, "bypass": budget.bypass, "rounds": site["rounds"]})
+        error = f"{type(exc).__name__}: {exc}"; site["failed_round"] = site.get("failed_round") or site.get("attempted_round")
+        _dump(out / "failure.json", {"error": error, "production": budget.production, "bypass": budget.bypass, "rounds": site["rounds"], "failed_round": site.get("failed_round")})
     finally:
         driver.precalculate, driver.solve_aligned = real_precalc, real_aligned
         driver.evaluate_residual, driver.damped_newton = real_eval, real_newton
         newton_mod._note = real_note
         journal = site.get("journal") or {}
-        _dump(out / "rounds.json", {"log": site["log"], "live_rounds": site["live_rounds"], "r4_first": site.get("r4_first"),
-                                    "formal": site.get("formal_row"), "withdrawn_round": site.get("withdrawn_round"),
+        _dump(out / "rounds.json", {"log": site["log"], "live_rounds": site["live_rounds"], "attempts": site.get("attempts"),
+                                    "r4_first": site.get("r4_first"), "formal": site.get("formal_row"), "withdrawn_round": site.get("withdrawn_round"),
+                                    "failed_round": site.get("failed_round"), "newton_spans": site.get("newton_spans"),
                                     "journal": None if not journal else {"iterations": journal.get("iterations"), "names": journal.get("names")},
                                     "diagnostics": None if result is None else result.diagnostics})
     elapsed = clock() - started
@@ -411,10 +416,8 @@ def main(argv=None) -> int:
         print(json.dumps({"status": "CHECKED", "formal": False, "case": inputs["case"], "n_refs": inputs["n_refs"]}, ensure_ascii=False)); return 0
     if os.environ.get("T54_C_RELEASED") != "1":
         print("阶段 C 未放行，拒绝正式求解", file=sys.stderr); return 2
-    try:
-        return run_formal()
-    except Exception as exc:
-        print(f"{type(exc).__name__}: {exc}", file=sys.stderr); return 1
+    try: return run_formal()
+    except Exception as exc: print(f"{type(exc).__name__}: {exc}", file=sys.stderr); return 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
