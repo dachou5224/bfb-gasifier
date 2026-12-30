@@ -54,8 +54,7 @@ def _patch(monkeypatch, temperatures, frozen=None):
     def fake_residual(unknown, quantity, ledger=False):
         assembly = _Assembly(len(unknown_slots(quantity)))
         assembly.char_consumption_bed_kg_s = np.zeros((quantity.n_bed, quantity.n_class))
-        assembly.char_consumption_free_kg_s = np.zeros((quantity.n_freeboard, quantity.n_class))
-        assembly.char_consumption_hover_kg_s = np.zeros((quantity.n_freeboard, quantity.n_class))
+        assembly.char_consumption_free_kg_s = assembly.char_consumption_hover_kg_s = np.zeros((quantity.n_freeboard, quantity.n_class))
         return assembly
 
     monkeypatch.setattr(driver, "precalculate", fake_precalculate)
@@ -101,10 +100,8 @@ def test_round_four_receives_quarter_mix_and_packs_true_solution(monkeypatch):
 def test_feedback_stays_on_true_solution(monkeypatch):
     seen, frozen = _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0])
     def residual(unknown, quantity, ledger=False):
-        assembly = _Assembly(len(unknown_slots(quantity)))
-        assembly.char_consumption_bed_kg_s = np.zeros((quantity.n_bed, quantity.n_class))
-        assembly.char_consumption_bed_kg_s[0, 0] = float(unpack_state(np.asarray(unknown, dtype=float), quantity).bed_temperature_k[0])
-        return assembly
+        assembly = _Assembly(len(unknown_slots(quantity))); assembly.char_consumption_bed_kg_s = np.zeros((quantity.n_bed, quantity.n_class))
+        assembly.char_consumption_bed_kg_s[0, 0] = float(unpack_state(np.asarray(unknown, dtype=float), quantity).bed_temperature_k[0]); return assembly
     monkeypatch.setattr(driver, "evaluate_residual", residual)
     driver.solve_case(str(_CASE), "1", config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=4, nu_max=1))
     assert _ordinary(seen)[2]["temperature"] == pytest.approx(1025.0) and _ordinary(seen)[2]["reaction"][0] == pytest.approx(-1100.0)
@@ -169,8 +166,7 @@ def test_formal_orchestration_uses_callable_deadline_and_real_clock(tmp_path):
     assert seen["precalc"] == 0 and "SolveTimeout" in json.loads((tmp_path / "late" / "failure.json").read_text(encoding="utf-8"))["error"]
 
 def test_formal_orchestration_blocks_hash_existing_dir_budget_pollution_and_endpoint(tmp_path, monkeypatch):
-    module = _load_run_c()
-    bad_case = tmp_path / "bad.json"; bad_case.write_text("{}", encoding="utf-8")
+    module = _load_run_c(); bad_case = tmp_path / "bad.json"; bad_case.write_text("{}", encoding="utf-8")
     with pytest.raises(RuntimeError, match="哈希"): module.run_formal(out=tmp_path / "hash", case=bad_case, released=True, skip_hash=False)
     existing = tmp_path / "used"; existing.mkdir()
     with pytest.raises(RuntimeError, match="拒绝复用"): module.run_formal(out=existing, case=_CASE, released=True, skip_hash=True, solve=lambda *a, **k: None)
@@ -188,20 +184,17 @@ def test_formal_orchestration_blocks_hash_existing_dir_budget_pollution_and_endp
     assert "SitePollution" in json.loads((tmp_path / "pollute" / "failure.json").read_text(encoding="utf-8"))["error"]
 
 def test_formal_orchestration_same_site_bypass_then_quarter_refresh(tmp_path, monkeypatch):
-    module = _load_run_c()
-    _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0, 1140.0])
+    module = _load_run_c(); _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1140.0, 1140.0])
     temps, real = [], driver.precalculate
     def tracking(*args, **kwargs):
         previous = args[2]; temps.append(None if previous is None else float(np.asarray(previous.bed_temperature_k)[0])); return real(*args, **kwargs)
     monkeypatch.setattr(driver, "precalculate", tracking)
     assert module.run_formal(out=tmp_path / "ok", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=_stub_solve) == 1
     assert 1100.0 in temps and 1000.0 in temps and 1025.0 in temps
-    recovered = module.recover_evidence(tmp_path / "ok")
-    s3 = pickle.loads((tmp_path / "ok" / "site_round3.pkl").read_bytes())["s3"]
+    recovered = module.recover_evidence(tmp_path / "ok"); s3 = pickle.loads((tmp_path / "ok" / "site_round3.pkl").read_bytes())["s3"]
     for tag in ("endpoint_one", "endpoint_zero", "formal_quarter"):
         frozen_i = pickle.loads((tmp_path / "ok" / f"{tag}_frozen.pkl").read_bytes())
-        assert np.allclose(recovered["points"][tag]["x_entry"], pack_state(s3, frozen_i))
-        assert recovered["points"][tag]["F"].shape == recovered["points"][tag]["x0"].shape
+        assert np.allclose(recovered["points"][tag]["x_entry"], pack_state(s3, frozen_i)) and recovered["points"][tag]["F"].shape == recovered["points"][tag]["x0"].shape
     assert recovered["table"]["one"]["U_15"] is not None and recovered["r4_first"] is not None
 
 def _require_t50():
@@ -212,10 +205,8 @@ def _require_t50():
 
 def test_t50_prefix_and_endpoint_comparators_accept_originals_and_reject_swaps(monkeypatch):
     module = _require_t50()
-    frozen3 = pickle.loads((_ROOT / ".scratch/t50/a/frozen_07.pkl").read_bytes())
-    frozen4 = pickle.loads((_ROOT / ".scratch/t50/a/frozen_08.pkl").read_bytes())
-    p3 = pickle.loads((_ROOT / ".scratch/t50/a/state_07.pkl").read_bytes())
-    s3 = pickle.loads((_ROOT / ".scratch/t50/a/state_08.pkl").read_bytes())
+    frozen3, frozen4 = pickle.loads((_ROOT / ".scratch/t50/a/frozen_07.pkl").read_bytes()), pickle.loads((_ROOT / ".scratch/t50/a/frozen_08.pkl").read_bytes())
+    p3, s3 = pickle.loads((_ROOT / ".scratch/t50/a/state_07.pkl").read_bytes()), pickle.loads((_ROOT / ".scratch/t50/a/state_08.pkl").read_bytes())
     live = [{"inner": "CONVERGED", "phi": 0.3}, {"inner": "CONVERGED", "phi": 1.0}, {"inner": "CONVERGED", "phi": 1.0}]
     site = {"p3": p3, "s3": s3, "frozen": frozen3, "live_rounds": live}
     assert module.compare_prefix(site) and not module.compare_prefix({"p3": s3, "s3": p3, "frozen": frozen3, "live_rounds": live})
@@ -237,12 +228,10 @@ def test_release_deepcopy_blocks_bypasses_from_mutating_production_site(tmp_path
         result = real(*args, **kwargs); result.solid_context = SolidContext(SimpleNamespace(), release); return result
     monkeypatch.setattr(driver, "precalculate", wrapped)
     assert module.run_formal(out=tmp_path / "release", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=_stub_solve) == 1
-    saved = pickle.loads((tmp_path / "release" / "site_round3.pkl").read_bytes())
-    assert release.mark == 3 and saved["feedback"]["previous_release"].mark == 2
+    assert release.mark == 3 and pickle.loads((tmp_path / "release" / "site_round3.pkl").read_bytes())["feedback"]["previous_release"].mark == 2
 
 def test_timeout_after_last_precalc_cannot_return_success(tmp_path, monkeypatch):
-    module, ticks = _load_run_c(), {"n": 0}
-    frozen = make_frozen(ash_target_kg_s=0.0)
+    module, ticks, frozen = _load_run_c(), {"n": 0}, make_frozen(ash_target_kg_s=0.0)
     monkeypatch.setattr(driver, "precalculate", lambda *a, **k: _result(frozen, make_state(frozen)))
     def clock():
         ticks["n"] += 1; return 0.0 if ticks["n"] <= 3 else 10.0
@@ -254,25 +243,48 @@ def test_timeout_after_last_precalc_cannot_return_success(tmp_path, monkeypatch)
 def _gate_solve(path, case_id, **kwargs):
     return driver.solve_case(path, case_id, config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=8, nu_max=1), deadline=kwargs.get("deadline"), artifact_dir=kwargs.get("artifact_dir"))
 
+def _r4_blocks(out, monkeypatch, *, interrupt, fail_second):
+    from hamel.cases.assemble import assemble_case
+    from hamel.solver import newton as newton_mod
+    from hamel.solver.newton import SolveTimeout
+    module = _load_run_c(); _patch(monkeypatch, [1000.0, 1000.0, 1100.0, 1025.02])
+    fake, real_note = driver.damped_newton, newton_mod._note
+    frozen = make_frozen(ash_target_kg_s=0.0); n_ref = float(driver._references(assemble_case(str(_CASE), "1").physical)[0])
+    slots = unknown_slots(frozen); t_idx = next(slot.index for slot in slots if slot.kind == "temperature")
+    gas = [slot.index for slot in slots if slot.kind == "gas_outflow"]; mark = {"x0": None, "notes": 0, "steps": 0, "calls": 0}
+    def residual(unknown, quantity, ledger=False):
+        assembly = _Assembly(len(unknown_slots(quantity))); x = np.asarray(unknown, dtype=float)
+        if mark["calls"] >= 4:
+            if mark["x0"] is None: mark["x0"] = x.copy()
+            scale = 1.0 - min(1.0, abs(float(x[t_idx] - mark["x0"][t_idx]))) * (1.0 - (0.1 if fail_second else 1e-8))
+            assembly.values[gas[0]], assembly.values[gas[1]] = 3.0 * n_ref * scale, 4.0 * n_ref * scale
+        assembly.char_consumption_bed_kg_s = np.zeros((quantity.n_bed, quantity.n_class))
+        assembly.char_consumption_free_kg_s = assembly.char_consumption_hover_kg_s = np.zeros((quantity.n_freeboard, quantity.n_class))
+        return assembly
+    def step(matrix, residual, y, scales, blocks):
+        mark["steps"] += 1
+        if fail_second and mark["steps"] >= 2: raise np.linalg.LinAlgError("second")
+        delta = np.zeros_like(np.asarray(y, dtype=float)); delta[t_idx] = -1.0; return delta
+    def wrapped(x0, *args, **kwargs):
+        mark["calls"] += 1
+        return (newton_mod.damped_newton if mark["calls"] >= 4 else fake)(x0, *args, **kwargs)
+    def note(journal, iteration, merit, residual, delta, trials, scales, jacobian_ok=True):
+        real_note(journal, iteration, merit, residual, delta, trials, scales, jacobian_ok); mark["notes"] += 1
+        if interrupt and mark["notes"] == 4: raise SolveTimeout("r4 first note")
+    monkeypatch.setattr(driver, "evaluate_residual", residual); monkeypatch.setattr(newton_mod, "_newton_step", step)
+    monkeypatch.setattr(driver, "damped_newton", wrapped); monkeypatch.setattr(newton_mod, "_note", note)
+    solve = lambda path, case_id, **kwargs: driver.solve_case(path, case_id, config=SolverConfig(outer_precalc_relax=0.25, outer_round_limit=4, nu_max=2), deadline=kwargs.get("deadline"), artifact_dir=kwargs.get("artifact_dir"))
+    module.run_formal(out=out, case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=solve)
+    return module.recover_evidence(out)["r4_first"]["blocks_after"]
+
 def test_recover_normal_round4_interrupt_and_round6_interrupt(tmp_path, monkeypatch):
-    module = _load_run_c(); temps = [1000.0, 1000.0, 1100.0, 1025.02, 1025.02, 1025.02, 1025.02, 1025.02]
-    _patch(monkeypatch, temps)
+    module = _load_run_c(); temps = [1000.0, 1000.0, 1100.0, 1025.02, 1025.02, 1025.02, 1025.02, 1025.02]; _patch(monkeypatch, temps)
     module.run_formal(out=tmp_path / "gate", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=_gate_solve)
     recovered = module.recover_evidence(tmp_path / "gate"); live = recovered["rounds"]["live_rounds"]
     assert recovered["withdrawn_round"] == 5 and recovered["first_consistent"] == 7 and live[5]["omega"] == 1.0 and live[4]["step_ok"] is True
     assert recovered["r4_first"]["max_log"]["name"].endswith(".H2") and recovered["r4_first"]["max_log"]["value"] == pytest.approx(-5e-6) and (tmp_path / "gate" / "r4_delta.npz").is_file()
-    _patch(monkeypatch, temps); real_newton = driver.damped_newton; calls = {"n": 0}
-    def boom_note(x0, *args, **kwargs):
-        calls["n"] += 1
-        if calls["n"] < 4: return real_newton(x0, *args, **kwargs)
-        journal = kwargs.get("journal") if "journal" in kwargs else args[7]
-        from hamel.solver import newton as newton_mod
-        newton_mod._note(journal, 1, 0.0, np.asarray(args[0](x0), dtype=float), np.zeros_like(np.asarray(x0, dtype=float)), [{"accepted": True}], np.ones_like(np.asarray(x0, dtype=float)))
-        raise RuntimeError("r4 first note interrupt")
-    monkeypatch.setattr(driver, "damped_newton", boom_note)
-    assert module.run_formal(out=tmp_path / "r4cut", case=_CASE, released=True, skip_hash=True, compare_prefix_fn=lambda site: True, compare_one_fn=lambda result, site: True, solve=_gate_solve) == 1
-    cut = module.recover_evidence(tmp_path / "r4cut")
-    assert cut["r4_first"] is not None and cut["r4_first"].get("max_log") is not None and (tmp_path / "r4cut" / "r4_delta.npz").is_file() and cut["rounds"]["failed_round"] == 4
+    after = [_r4_blocks(tmp_path / tag, monkeypatch, interrupt=interrupt, fail_second=fail_second) for tag, interrupt, fail_second in (("one", False, False), ("cut", True, False), ("second", False, True))]
+    assert after[0]["gas"] == pytest.approx(5e-8, rel=1e-6) and after[0] == after[1] and after[2]["gas"] == pytest.approx(0.5)
     _patch(monkeypatch, temps); calls = {"n": 0}; real_newton = driver.damped_newton
     def boom_r6(x0, *args, **kwargs):
         calls["n"] += 1
