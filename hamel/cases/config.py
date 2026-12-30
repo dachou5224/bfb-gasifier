@@ -106,6 +106,8 @@ class SolverConfig:
     corella_high_temperature: str = "extrapolate"
     # 敏感性 S17：自由空间轨迹的格内气速。ADR 0048 第 3 项。
     freeboard_gas_velocity: str = "ghost_bubble"
+    # 外层预计算输入欠松弛系数。默认 1 走原路径。求解手段：ADR 0068。
+    outer_precalc_relax: float = 1.0
 
     def __post_init__(self) -> None:
         """非法值报错。解释性选择：ADR 0058。"""
@@ -117,6 +119,9 @@ class SolverConfig:
         first = self.cold_start_first_nu_max
         if isinstance(first, bool) or not isinstance(first, int) or first < 1:
             raise ValueError(f"cold_start_first_nu_max 须为正整数：{first}")
+        relax = self.outer_precalc_relax
+        if isinstance(relax, bool) or not isinstance(relax, (int, float)) or float(relax) not in (0.0, 0.25, 1.0):
+            raise ValueError(f"outer_precalc_relax 只能取 0、1/4 或 1：{relax}")
 
 
 # 已批准的 ε_P、Serio 对与 Corella 高温段处理。不是新的可调物理参数。ADR 0017 第 17 项；表 5.4，S. 97；ADR 0059 第 5 项。
